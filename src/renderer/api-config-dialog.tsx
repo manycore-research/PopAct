@@ -32,7 +32,9 @@ export function ApiConfigDialog<S extends string>({ open, finalFocus, title, ico
   onClose, saving, formId, note, error, children }: ApiConfigDialogProps<S>) {
   const { t } = useLanguage();
   function sourceButton(value: S | 'official') {
-    const label = value === 'official' && officialSourceLabel ? t(officialSourceLabel) : value;
+    let label: string = value;
+    if (value === 'official' && officialSourceLabel) label = t(officialSourceLabel);
+    if (value === '火山方舟') label = t('api.volcanoArk');
     return <button key={value} type="button" className="api-source" aria-current={source === value}
       onClick={() => onSourceChange(value)}>
       <span>{label}</span>

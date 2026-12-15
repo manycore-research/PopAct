@@ -50,7 +50,7 @@ export class OfficialMediaGeneration {
 
   constructor(private readonly directory: string, private readonly io: OfficialMediaDependencies) {
     this.settings = new GenerationJournal(join(directory, 'settings.json'), value => officialSettings.parse(value),
-      () => ({ image: { enabled: false, model: null }, video: { enabled: false, model: null } }));
+      () => ({ image: { enabled: true, model: null }, video: { enabled: false, model: null } }));
   }
   preferences() { return this.settings.read(); }
   save(raw: unknown) {

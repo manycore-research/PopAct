@@ -37,12 +37,14 @@ async function fixture(t) {
   const input = { kind: 'image', provider: 'LuxReal', requestId: randomUUID(), prompt: 'Lighten this scene' };
   return { io, open, directory, input, state, calls, service };
 }
-test('image and enhancement settings persist across restarts', async t => {
+test('image generation starts enabled and saved choices persist across restarts', async t => {
   const { service, open, input } = await fixture(t);
-  await assert.rejects(service.start(input), /PROFILE_DISABLED/);
+  assert.deepEqual(await service.preferences(), { image: { enabled: true, model: null }, video: { enabled: false, model: null } });
   await service.save({ kind: 'video', enabled: true, model: 'video:16' });
-  await service.save({ kind: 'image', enabled: true, model: null });
-  assert.deepEqual(await open().preferences(), { image: { enabled: true, model: null }, video: { enabled: true, model: 'video:16' } });
+  await service.save({ kind: 'image', enabled: false, model: null });
+  const restored = open();
+  assert.deepEqual(await restored.preferences(), { image: { enabled: false, model: null }, video: { enabled: true, model: 'video:16' } });
+  await assert.rejects(restored.start(input), /PROFILE_DISABLED/);
 });
 test('cancelled quote creates no task; restart and simultaneous retries replay the original confirmed quote', async t => {
   const { service, open, input, state, calls } = await fixture(t);

@@ -18,7 +18,7 @@ import type { publicServices } from './public-services';
 import { addedModels, enabledGenerationIds, configurableGenerationProviders, isConfigurableGenerationProfile,
   type GenerationAccess, type GenerationProfileBatch, type ConfigurableGenerationProvider } from '../shared/generation-profiles';
 
-const officialModelName = 'Lux3D G1';
+const officialModelName = 'Aholo3D';
 
 function OfficialModelDetails({ signedIn }: { signedIn: boolean }) {
   const { t } = useLanguage();
@@ -120,7 +120,6 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
   const videoExampleTitleId = formId + '-video-example';
   const form = useRef<HTMLFormElement>(null);
   const generation = capability.id === 'generation';
-  const officialSourceLabel = generation ? 'api.aholoOfficial' : 'api.luxRealOfficial';
   const CapabilityIcon = capability.icon;
   const [drafts, setDrafts] = useState<Draft[]>(() => generation
     ? settings.profiles.filter(isConfigurableGenerationProfile).map(profile => ({ profile, access: initialAccess(settings, profile.id) }))
@@ -237,7 +236,7 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
 
   return <ApiConfigDialog<ConfigurableGenerationProvider> open={open} finalFocus={finalFocus} title={capability.name}
     icon={capability.icon} providers={generation ? configurableGenerationProviders : []}
-    officialSourceLabel={officialSourceLabel}
+    officialSourceLabel="api.luxRealOfficial"
     source={source} enabledSources={enabledSources} onSourceChange={selectSource} onClose={onClose}
     saving={saving} formId={formId} error={error}
     note={draft && generation ? 'api.billingHint' : undefined}>
@@ -297,7 +296,7 @@ export function PluginEditor({ open, capability, settings, finalFocus, onClose, 
               <dl className="api-fields">
                 <div>
                   <dt>{t('api.provider')}</dt>
-                  <dd className="api-connection-value">{t(officialSourceLabel)}</dd>
+                  <dd className="api-connection-value">{t('api.luxRealOfficial')}</dd>
                 </div>
                 <div>
                   <dt>{t('api.connectionAccount')}</dt>
