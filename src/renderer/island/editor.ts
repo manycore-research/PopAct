@@ -31,7 +31,7 @@ const initialYaw = -150;
 
 export function openSceneEditor(canvas: HTMLCanvasElement, studio: boolean,
   reportEditFailure: () => void, reportAssetFailure: (failed: boolean) => void) {
-  const app = createViewportApp(canvas);
+  const app = createViewportApp(canvas, true);
   try {
     return mountEditor(app, canvas, studio, reportEditFailure, reportAssetFailure);
   } catch (error) {
@@ -226,7 +226,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
       syncUnderwater(project.modeling?.underwater);
       const modeling = project.modeling;
       studioLighting?.apply(modeling?.reflectionEnvironment, !!modeling?.softboxes?.some(light =>
-        light.type === 'sun' && !!modeling.underwater));
+        light.type === 'sun' && (modeling.underwater || light.objectId === 'imported-water-key')));
     }
     const surface = project.modeling?.ground;
     if (surface) {

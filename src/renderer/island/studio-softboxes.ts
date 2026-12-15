@@ -22,8 +22,16 @@ function pose(panel: Entity, box: Softbox, position: Vector3, target: Vector3) {
 function configureEmitter(emitter: Entity, box: Softbox) {
   const light = emitter.light!;
   const source = lightSource(box);
+  const importedSun = source.type === 'sun' && box.objectId === 'imported-water-key';
+  const importedBeam = source.type === 'spot' && box.objectId?.startsWith('imported-water-beam-');
   light.type = source.type === 'sun' ? 'directional' : (source.type === 'spot' || source.type === 'ies') ? 'spot' : 'omni';
-  light.castShadows = box.castShadows ?? (source.type !== 'area' && source.type !== 'disk');
+  light.castShadows = box.castShadows ?? (!importedBeam && source.type !== 'area' && source.type !== 'disk');
+  // Match the outdoor sun's offsets to keep imported meshes from shadowing themselves.
+  light.shadowBias = importedSun ? 0.15 : 0.05;
+  light.normalOffsetBias = importedSun ? 0.025 : 0;
+  light.shadowResolution = importedSun ? 2048 : 1024;
+  light.numCascades = importedSun ? 2 : 1;
+  light.shadowDistance = importedSun ? box.range : 40;
   let shape: number = LIGHTSHAPE_PUNCTUAL;
   let scale: Vector3 = [1, 1, 1];
   light.shadowType = source.type === 'sun' && source.angle > 0 ? SHADOW_PCSS_32F : SHADOW_PCF3_32F;

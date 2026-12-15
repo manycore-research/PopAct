@@ -24,6 +24,40 @@ function loadRenderer(name, imports, globals = {}) {
   return exports;
 }
 
+test('imported underwater lights use the shadow settings for their role', t => {
+  const canvas = { id: 'underwater-light-shadows', width: 1, height: 1, addEventListener() {} };
+  const app = new pc.AppBase(canvas);
+  app.init({ graphicsDevice: new pc.NullGraphicsDevice(canvas), resourceHandlers: [],
+    componentSystems: [pc.LightComponentSystem] });
+  t.after(() => app.destroy());
+  const { studioSoftboxes } = loadRenderer('island/studio-softboxes', {
+    '../../shared/light-animation': require('../dist/node/shared/light-animation'),
+    '../../shared/softbox-motion': require('../dist/node/shared/softbox-motion'),
+    '../../shared/studio-light': require('../dist/node/shared/studio-light'),
+    '../viewport-controls/subject-bounds': { refreshSubjectGeometry() {} },
+    './softbox-body': { softboxBody: () => new pc.Entity('Fixture body', app) },
+    './ltc/area-light-luts.json': {}
+  });
+  const rig = studioSoftboxes(app, () => undefined);
+  const key = { objectId: 'imported-water-key', name: 'Sun', type: 'sun', color: '#ffffff',
+    position: [2, 6, 1], target: [0, 0, 0], size: [1, 1], range: 45, intensity: 1 };
+  const beam = { ...key, objectId: 'imported-water-beam-0', name: 'Beam', type: 'spot' };
+  const regularSpot = { ...beam, objectId: 'studio-spot' };
+  const emitter = box => rig.panel(box.objectId).findByName('Emitter').light;
+
+  rig.sync([key, beam, regularSpot]);
+  const sun = emitter(key);
+  assert.deepEqual([sun.shadowBias, sun.normalOffsetBias, sun.shadowResolution, sun.numCascades, sun.shadowDistance],
+    [0.15, 0.025, 2048, 2, 45]);
+  assert.equal(emitter(beam).castShadows, false);
+  assert.equal(emitter(regularSpot).castShadows, true);
+
+  rig.sync([{ ...key, type: 'spot' }, { ...beam, castShadows: true }, regularSpot]);
+  assert.equal(emitter(beam).castShadows, true, 'Explicit shadow settings take precedence');
+  assert.deepEqual([sun.shadowBias, sun.normalOffsetBias, sun.shadowResolution, sun.numCascades, sun.shadowDistance],
+    [0.05, 0, 1024, 1, 40], 'Changing the key to a spot restores default shadow settings');
+});
+
 test('the first completed build frames the subject once and preserves a manually changed view', t => {
   const canvas = { id: 'initial-scene-framing', width: 800, height: 600, clientWidth: 800, clientHeight: 600,
     addEventListener() {}, parentElement: { addEventListener() {} } };
