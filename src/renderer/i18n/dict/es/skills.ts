@@ -1,0 +1,26 @@
+import type { Dictionary } from '../../locale';
+
+export default {
+  "skills.builtInSkills": "Habilidades integradas",
+  "skills.importTakesPriority": "Mis habilidades contiene una importación con este nombre. Al eliminarla, el agente usará la configuración integrada.",
+  "skills.mySkills": "Mis habilidades",
+  "skills.provider": "Proveedor de API: {source}",
+  "skills.emptyLocal": "Todavía no has importado habilidades locales.",
+  "skills.emptyBuiltin": "No hay habilidades integradas para mostrar.",
+  "skills.title": "Habilidades",
+  "skills.discoveryHint": "El agente puede descubrir las habilidades activadas y leer sus instrucciones cuando las necesite.",
+  "skills.addLocal": "Añadir habilidad local",
+  "skills.import": "Importar habilidad",
+  "skills.update": "Actualizar habilidad existente",
+  "skills.removeSkill": "Eliminar habilidad",
+  "skills.details": "Detalles de la habilidad",
+  "skills.operationFailed": "Error al gestionar la habilidad.",
+  "skills.refresh": "Actualizar lista",
+  "skills.enableNamed": "Activar la habilidad {name}",
+  "skills.enabled": "Activada",
+  "skills.disabled": "Desactivada",
+  "skills.remove": "Eliminar",
+  "skills.exampleHeading": "Prueba a decir",
+  "skills.examplePrompt": "Usa {name} para ayudarme con esta tarea.",
+  "skills.removeCopyHint": "Se eliminará la copia de PopAct y se conservará la carpeta original.",
+} satisfies Dictionary;

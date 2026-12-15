@@ -1,0 +1,168 @@
+{
+  "cairo-1.18.6.tar.xz": [
+    "cairo-1.18.6/AUTHORS",
+    "cairo-1.18.6/COPYING",
+    "cairo-1.18.6/COPYING-LGPL-2.1",
+    "cairo-1.18.6/COPYING-MPL-1.1"
+  ],
+  "cgif-v0.5.4.tar.gz": [
+    "cgif-0.5.4/AUTHORS",
+    "cgif-0.5.4/LICENSE"
+  ],
+  "cssparser-0.37.0.crate": [
+    "cssparser-0.37.0/LICENSE"
+  ],
+  "cssparser-color-0.5.0.crate": [
+    "cssparser-color-0.5.0/LICENSE"
+  ],
+  "cssparser-macros-0.7.1.crate": [
+    "cssparser-macros-0.7.1/LICENSE"
+  ],
+  "dtoa-short-0.3.5.crate": [
+    "dtoa-short-0.3.5/LICENSE"
+  ],
+  "expat-2.11.0.tar.xz": [
+    "expat-2.11.0/AUTHORS",
+    "expat-2.11.0/COPYING"
+  ],
+  "fontconfig-2.18.4.tar.gz": [
+    "fontconfig-2.18.4/AUTHORS",
+    "fontconfig-2.18.4/COPYING"
+  ],
+  "freetype-VER-2-15-0.tar.gz": [
+    "freetype-VER-2-15-0/LICENSE.TXT",
+    "freetype-VER-2-15-0/docs/FTL.TXT"
+  ],
+  "fribidi-1.0.18.tar.xz": [
+    "fribidi-1.0.18/AUTHORS",
+    "fribidi-1.0.18/COPYING"
+  ],
+  "glib-2.91.0.tar.xz": [
+    "glib-2.91.0/LICENSES/AFL-2.0.txt",
+    "glib-2.91.0/LICENSES/Apache-2.0.txt",
+    "glib-2.91.0/LICENSES/CC-BY-SA-3.0.txt",
+    "glib-2.91.0/LICENSES/CC0-1.0.txt",
+    "glib-2.91.0/LICENSES/GPL-2.0-or-later.txt",
+    "glib-2.91.0/LICENSES/LGPL-2.1-only.txt",
+    "glib-2.91.0/LICENSES/LGPL-2.1-or-later.txt",
+    "glib-2.91.0/LICENSES/LLVM-exception.txt",
+    "glib-2.91.0/LICENSES/LicenseRef-old-glib-tests.txt",
+    "glib-2.91.0/LICENSES/MIT.txt",
+    "glib-2.91.0/LICENSES/MPL-1.1.txt"
+  ],
+  "harfbuzz-15.2.0.tar.gz": [
+    "harfbuzz-15.2.0/AUTHORS",
+    "harfbuzz-15.2.0/COPYING"
+  ],
+  "highway-1.4.0.tar.gz": [
+    "highway-1.4.0/LICENSE"
+  ],
+  "lcms2-2.20.tar.gz": [
+    "lcms2-2.20/AUTHORS",
+    "lcms2-2.20/LICENSE"
+  ],
+  "libaom-3.15.3.tar.gz": [
+    "libaom-3.15.3/AUTHORS",
+    "libaom-3.15.3/LICENSE",
+    "libaom-3.15.3/PATENTS"
+  ],
+  "libarchive-3.8.11.tar.xz": [
+    "libarchive-3.8.11/COPYING"
+  ],
+  "libexif-0.6.26.tar.xz": [
+    "libexif-0.6.26/AUTHORS",
+    "libexif-0.6.26/COPYING"
+  ],
+  "libffi-3.8.2.tar.gz": [
+    "libffi-3.8.2/LICENSE",
+    "libffi-3.8.2/LICENSE-BUILDTOOLS"
+  ],
+  "libheif-1.23.7.tar.gz": [
+    "libheif-1.23.7/COPYING"
+  ],
+  "libimagequant-v2.4.1.tar.gz": [
+    "libimagequant-2.4.1/COPYRIGHT"
+  ],
+  "libpng-v1.6.59.tar.gz": [
+    "libpng-1.6.59/AUTHORS",
+    "libpng-1.6.59/LICENSE"
+  ],
+  "librsvg-2.63.4.tar.xz": [
+    "librsvg-2.63.4/AUTHORS",
+    "librsvg-2.63.4/COPYING.LIB"
+  ],
+  "libtiff-v4.7.2.tar.gz": [
+    "libtiff-v4.7.2/LICENSE.md"
+  ],
+  "libultrahdr-v2.0.2.tar.gz": [
+    "libultrahdr-2.0.2/LICENSE",
+    "libultrahdr-2.0.2/LICENSE-APACHE",
+    "libultrahdr-2.0.2/LICENSE-MIT",
+    "libultrahdr-2.0.2/adobe-hdr-gain-map-license/NOTICE",
+    "libultrahdr-2.0.2/third_party/image_io/LICENSE",
+    "libultrahdr-2.0.2/third_party/image_io/src/modp_b64/LICENSE"
+  ],
+  "libwebp-1.6.0.tar.gz": [
+    "libwebp-1.6.0/AUTHORS",
+    "libwebp-1.6.0/COPYING",
+    "libwebp-1.6.0/PATENTS"
+  ],
+  "libxml2-2.15.4.tar.xz": [
+    "libxml2-2.15.4/Copyright"
+  ],
+  "mozjpeg-0826579.tar.gz": [
+    "mozjpeg-08265790774cd0714832c9e675522acbe5581437/LICENSE.md",
+    "mozjpeg-08265790774cd0714832c9e675522acbe5581437/README-turbo.txt",
+    "mozjpeg-08265790774cd0714832c9e675522acbe5581437/README.ijg",
+    "mozjpeg-08265790774cd0714832c9e675522acbe5581437/jmorecfg.h",
+    "mozjpeg-08265790774cd0714832c9e675522acbe5581437/simd/nasm/jsimdext.inc"
+  ],
+  "pango-1.58.2.tar.xz": [
+    "pango-1.58.2/COPYING"
+  ],
+  "pixman-0.46.4.tar.gz": [
+    "pixman-0.46.4/COPYING"
+  ],
+  "proxy-libintl-0.5.tar.gz": [
+    "proxy-libintl-0.5/COPYING"
+  ],
+  "selectors-0.40.0.crate": [
+    "selectors-0.40.0/lib.rs"
+  ],
+  "vips-8.18.8.tar.xz": [
+    "vips-8.18.8/LICENSE",
+    "vips-8.18.8/libvips/foreign/libnsgif/COPYING"
+  ],
+  "win-fontconfig-2.18.4.tar.xz": [
+    "fontconfig-2.18.4/AUTHORS",
+    "fontconfig-2.18.4/COPYING"
+  ],
+  "win-freetype-2.15.0.tar.xz": [
+    "freetype-2.15.0/LICENSE.TXT",
+    "freetype-2.15.0/docs/FTL.TXT"
+  ],
+  "win-harfbuzz-15.2.0.tar.xz": [
+    "harfbuzz-15.2.0/AUTHORS",
+    "harfbuzz-15.2.0/COPYING"
+  ],
+  "win-highway-1.4.0.tar.gz": [
+    "highway-1.4.0/LICENSE"
+  ],
+  "win-libpng-1.6.59.tar.xz": [
+    "libpng-1.6.59/AUTHORS",
+    "libpng-1.6.59/LICENSE"
+  ],
+  "win-mozjpeg-0826579.tar.gz": [
+    "mozilla-mozjpeg-0826579/LICENSE.md",
+    "mozilla-mozjpeg-0826579/README-turbo.txt",
+    "mozilla-mozjpeg-0826579/README.ijg",
+    "mozilla-mozjpeg-0826579/jmorecfg.h",
+    "mozilla-mozjpeg-0826579/simd/nasm/jsimdext.inc"
+  ],
+  "win-tiff-4.7.2.tar.xz": [
+    "tiff-4.7.2/LICENSE.md"
+  ],
+  "zlib-ng-2.3.3.tar.gz": [
+    "zlib-ng-2.3.3/LICENSE.md"
+  ]
+}

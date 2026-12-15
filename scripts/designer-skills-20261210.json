@@ -1,0 +1,54 @@
+{
+  "product-video-orchestration": {
+    "studio": "product-video-orchestration",
+    "source_digest": "08887232e6d98e4bc438f19a43103751ff4d535403b69ced8ee5cd7aa2d7b779",
+    "replaced_provider_files": [],
+    "adapted": {
+      "SKILL.md": "765e5aad17bdaf2d2b9433abdb7d991b7a27e6d31ed1421ef31c4aa92baf0e8c",
+      "references/hard-tech/production-handoff.md": "6fe613f08690f120560fab64dd28452cb51430aa3ab3c9d92f8c495dc9cf4163"
+    },
+    "studio_adapters": {
+      "blender/preview_batch.py": "1c28950dbfaed4beceffde3a5a434686a6930e966405cd82c52b74b1fbf76659"
+    }
+  },
+  "camera-motion-draft": {
+    "studio": "studio-camera-motion",
+    "source_digest": "aa38dffbc754c7bdc8eb5f67ff39bb1ffe9db767799e6a4f083ba84d388f5ffa",
+    "replaced_provider_files": [],
+    "adapted": {
+      "scripts/motion_handoff.py": "264ce7b17b527f47af5e641652bdf43823a9ad89bc061b588a83503068b16661",
+      "SKILL.md": "ff424653c8fa554d347d3545dfca004a00add129af94bae616cb0dde638dbdd6"
+    },
+    "studio_adapters": {
+      "blender/workflow.md": "279402d3b5ddc84cf8536e2a4a121aeff89431f3d39306bdea4cea6d204d5fcd",
+      "references/shot-review.md": "89795e0d2ec3e04232482f9ecf7bcda77e4d61f5495072cecd3243d1cd0a9cb8"
+    }
+  },
+  "scene-build-draft": {
+    "studio": "studio-scene-build",
+    "source_digest": "54b9f45ca19e98957907b0c9e23a20536fe3b1459662d33c63793502cb676571",
+    "replaced_provider_files": [
+      "references/external-routing.md",
+      "scripts/dispatch_assets.py",
+      "scripts/lux3d_api.py",
+      "scripts/meshy_image.py",
+      "scripts/tripo-image.ps1"
+    ],
+    "adapted": {
+      "SKILL.md": "28bfa7b34c420943eb8dfdc1ade682754e7c499b94222ec47dfcbc403e36cb69",
+      "references/runtime.md": "00b5f388fbfc39b78ae29223d6fe6fb01dd5a6375691db5ea02773fca1565c2a",
+      "scripts/prepare_inputs.py": "af23b5419ff3bd38d9a4a18a4f9720618bdc1cdb3a7953333737b4d15d2a3061"
+    },
+    "studio_adapters": {
+      "blender/references/asset-review.md": "1c8cf3969085e249d48f2692344a62f08a4d895d7c3e1d43a45ec8b034806d5c",
+      "blender/references/asset-routes.json": "0953bfdc215a7f9192c3246b5cdc67903ecbf737783eb99e2630a3d60bd6da04",
+      "blender/scripts/plan_generation.py": "eec2b81c633cc69a4fa6f1d7cc1c1259e55fe1e97d57a35ab1466f5aab3cfa83",
+      "blender/workflow.md": "2d189faccc84d63b8f4005fc8ae35314189cdcfb08612d9e61d900f50cee9575",
+      "references/configured-generation.md": "17c150c08bd1119e8768617a796835e33cc1270134655bc077d84749b0e4f8fe",
+      "references/geometry-and-surfaces.md": "bf0830829b5b7b83129029bf4cf7ec9558c63b17a00e36e8fd27fdaee1ff0b7e",
+      "references/profile-modeling.md": "b2464b9f64eb8af2093ad67455ca5aa289b37c1302bb417731f9eef5945b964c",
+      "references/scene-review.md": "efcf5fbbf1d8304bc0d6b761b9eb26d2692b7cdb047c5d2b73174c2c12a7a12b",
+      "scripts/profile_parts.py": "ed96228eb921a087490731efe017eda201da0d5aaeea28e1c369af7c3b1c19fd"
+    }
+  }
+}

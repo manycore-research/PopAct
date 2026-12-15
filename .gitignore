@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+/.codex/config.toml
+/vendor/sharp-libvips/sources/*.tar.gz
+/vendor/sharp-libvips/sources/*.tar.xz
+/logs/
+/output/*
+!/output/pdf/
+__pycache__/
+*.pyc

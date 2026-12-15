@@ -1,0 +1,42 @@
+.skill-instructions {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.skill-instructions > * + * { margin-block-start: 0.85rem; }
+.skill-instructions :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 600;
+  line-height: 1.4;
+}
+.skill-instructions h1 { font-size: 1.25rem; }
+.skill-instructions h2 { font-size: 1.125rem; }
+.skill-instructions h3 { font-size: 1rem; }
+.skill-instructions > * + :is(h1, h2, h3, h4, h5, h6) { margin-block-start: 1.5rem; }
+.skill-instructions :is(ul, ol) { padding-inline-start: 1.5rem; }
+.skill-instructions ul { list-style: disc; }
+.skill-instructions ol { list-style: decimal; }
+.skill-instructions li + li { margin-block-start: 0.25rem; }
+.skill-instructions :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.3rem;
+  background: var(--muted);
+  font-size: 0.9em;
+  box-decoration-break: clone;
+}
+.skill-instructions pre {
+  overflow-x: auto;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  tab-size: 4;
+}
+.skill-instructions blockquote {
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 1rem;
+  color: var(--muted-foreground);
+}
+.skill-instructions table { display: block; overflow-x: auto; }
+.skill-instructions :is(th, td) { border: 1px solid var(--border); padding: 0.4rem 0.65rem; text-align: start; }
+.skill-instructions th { background: var(--muted); }

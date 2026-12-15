@@ -1,0 +1,136 @@
+import type { Softbox } from '../../shared/softbox-motion';
+import { canScaleLight } from '../../shared/studio-light';
+import { Menu } from '@base-ui/react/menu';
+import { ArrowDownToLine, Check, ChevronDown, ChevronRight, CircleAlert, Combine, Crosshair, GripVertical, Library, LoaderCircle, Move3d, Scaling, Trash2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Button } from '../components/ui/button';
+import type { CameraPort } from '../shot-preview';
+import { useLanguage } from '../language';
+import { ViewportTooltip } from './viewport-tooltip';
+
+type Transform = 'simple' | 'scale' | 'combined';
+
+const popupClass = 'min-w-40 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none';
+const itemClass = 'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none select-none data-highlighted:bg-muted data-popup-open:bg-muted [&_svg]:size-4 [&_svg]:shrink-0';
+
+function SaveAssetButton({ save }: { save(): Promise<void> }) {
+  const { t } = useLanguage();
+  const [status, setStatus] = useState<'saving' | 'saved' | 'failed'>();
+  async function saveAsset() {
+    if (status === 'saving') return;
+    setStatus('saving');
+    try {
+      await save();
+      setStatus('saved');
+    } catch {
+      setStatus('failed');
+    }
+  }
+  const feedback = {
+    saving: { icon: LoaderCircle, message: 'assets.savingSelection' },
+    saved: { icon: Check, message: 'assets.selectionSaved' },
+    failed: { icon: CircleAlert, message: 'assets.catalogSaveFailed' }
+  } as const;
+  const Icon = status ? feedback[status].icon : Library;
+  const message = status && t(feedback[status].message);
+  const label = t('assets.saveSelection');
+  return <>
+    <ViewportTooltip label={message ? label + ' · ' + message : label} closeOnClick={false}>
+      <Button type="button" size="icon-sm" variant="ghost" aria-label={label} disabled={status === 'saving'} onClick={saveAsset}>
+        <Icon className={status === 'saving' ? 'animate-spin' : status === 'failed' ? 'text-destructive' : undefined}/>
+      </Button>
+    </ViewportTooltip>
+    <span role="status" className="sr-only">{message}</span>
+  </>;
+}
+
+export function ObjectToolbar({ port, editor, count, characterId, light, asset, locked, visible, remove }: {
+  port: CameraPort | null; editor: RefObject<HTMLDivElement | null>; count: number; characterId?: string; light?: Softbox;
+  asset?: { name: string; save(): Promise<void> };
+  locked: boolean; visible: boolean; remove(): void;
+}) {
+  const { t } = useLanguage();
+  const [mode, setMode] = useState<Transform>('simple');
+  const [equalRatio, setEqualRatio] = useState(true);
+  const controls = port?.objectControls;
+  const drag = useRef<{ id: number; x: number; y: number }>(undefined);
+  const shortcut = (label: string, key: string) => t('viewport.toolShortcut', { label, key });
+  useLayoutEffect(() => {
+    controls?.configure(mode, locked, !!characterId && equalRatio);
+  }, [controls, mode, locked, characterId, equalRatio]);
+  useLayoutEffect(() => {
+    const root = editor.current;
+    if (!root || !controls || !count || locked || !visible) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          event.isComposing || port?.interacting?.() || !(event.target instanceof Element) || !root.contains(event.target) ||
+          event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=dialog],[role=menu],.editor-box-selection')) return;
+      if (event.code === 'KeyR') {
+        if (light && !canScaleLight(light)) return;
+        if (count > 1) setMode('simple');
+        else setMode(mode === 'combined' ? 'simple' : mode === 'simple' ? 'scale' : 'combined');
+      } else if (event.code === 'KeyG' && count === 1 && !light) controls.ground();
+      else return;
+      event.preventDefault();
+    };
+    root.addEventListener('keydown', key);
+    return () => root.removeEventListener('keydown', key);
+  }, [editor, controls, count, locked, visible, mode, port, light]);
+  const characterMenu = !!characterId && count === 1;
+  if (!controls || !visible || locked || (!characterMenu && !asset)) return null;
+  const ModeIcon = { combined: Combine, simple: Move3d, scale: Scaling }[mode];
+  const transform = shortcut(t('viewport.transformMode'), 'R');
+  const ground = shortcut(t('viewport.groundModel'), 'G');
+  const deletion = shortcut(t('viewport.deleteCharacter'), window.studio.platform === 'darwin' ? '⌫' : 'Del');
+  function scale(proportional: boolean) {
+    setEqualRatio(proportional);
+    setMode('scale');
+  }
+  return <div ref={controls.setToolbar} className="object-toolbar gap-1 rounded-full border border-border bg-card p-1 text-card-foreground shadow-sm"
+    role="toolbar" aria-label={asset && !characterMenu ? t('assets.moreActionsFor', { name: asset.name }) : t('viewport.characterMenu')}>
+    <ViewportTooltip label={t('viewport.dragMenu')}>
+      <span className="object-toolbar-grip grid place-items-center self-stretch rounded-full px-1 text-muted-foreground hover:bg-muted hover:text-foreground" onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.preventDefault();
+      }} onPointerMove={event => {
+        const last = drag.current;
+        if (last?.id !== event.pointerId) return;
+        controls.moveToolbar(event.clientX - last.x, event.clientY - last.y);
+        last.x = event.clientX; last.y = event.clientY;
+      }} onLostPointerCapture={() => { drag.current = undefined; }}><GripVertical size={14}/></span>
+    </ViewportTooltip>
+    {characterMenu && <>
+      <ViewportTooltip label={t('viewport.focusModel')}>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={t('viewport.focusModel')} onClick={controls.focus}><Crosshair/></Button>
+      </ViewportTooltip>
+      <Menu.Root modal={false}>
+        <ViewportTooltip label={transform}>
+          <Menu.Trigger render={<Button size="icon-sm" variant="ghost" className="relative"/>} aria-label={transform}>
+            <ModeIcon/><ChevronDown className="absolute right-0.5 bottom-0.5 size-2.5"/>
+          </Menu.Trigger>
+        </ViewportTooltip>
+        <Menu.Portal><Menu.Positioner sideOffset={6} className="z-50"><Menu.Popup className={popupClass}>
+          <Menu.Item className={itemClass} onClick={() => setMode('simple')}><Move3d/>{t('viewport.simpleTransform')}{mode === 'simple' && <Check className="ml-auto"/>}</Menu.Item>
+          <Menu.SubmenuRoot>
+            <Menu.SubmenuTrigger className={itemClass}><Scaling/>{t('scene.scale')}{mode === 'scale' && <Check/>}<ChevronRight className="ml-auto"/></Menu.SubmenuTrigger>
+            <Menu.Portal><Menu.Positioner sideOffset={4} className="z-50"><Menu.Popup className={popupClass}>
+              <Menu.Item className={itemClass} onClick={() => scale(true)}>{t('viewport.equalScale')}{equalRatio && <Check className="ml-auto"/>}</Menu.Item>
+              <Menu.Item className={itemClass} onClick={() => scale(false)}>{t('viewport.axisScale')}{!equalRatio && <Check className="ml-auto"/>}</Menu.Item>
+            </Menu.Popup></Menu.Positioner></Menu.Portal>
+          </Menu.SubmenuRoot>
+          <Menu.Item className={itemClass} onClick={() => setMode('combined')}><Combine/>{t('viewport.combined')}{mode === 'combined' && <Check className="ml-auto"/>}</Menu.Item>
+        </Menu.Popup></Menu.Positioner></Menu.Portal>
+      </Menu.Root>
+      <ViewportTooltip label={deletion}>
+        <Button type="button" size="icon-sm" variant="ghost" className="hover:bg-destructive/10 hover:text-destructive"
+          aria-label={t('viewport.deleteCharacter')} onClick={remove}><Trash2/></Button>
+      </ViewportTooltip>
+      <ViewportTooltip label={ground}>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={t('viewport.groundModel')} onClick={controls.ground}><ArrowDownToLine/></Button>
+      </ViewportTooltip>
+    </>}
+    {asset && <SaveAssetButton save={asset.save}/>}
+  </div>;
+}

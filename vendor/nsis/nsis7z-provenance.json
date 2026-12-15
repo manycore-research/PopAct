@@ -1,0 +1,12 @@
+{
+  "version": "19.00.0.0",
+  "binary": {
+    "bundle": "https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-resources-3.4.1/nsis-resources-3.4.1.7z",
+    "path": "plugins/x86-unicode/nsis7z.dll",
+    "sha256": "b393f05e8ff919ef071181050e1873c9a776e1a0ae8329aefff7007d0cadf592"
+  },
+  "sources": {
+    "sources/nsis7z-19.00.tar.gz": "b536cb284dc7272ec5b0894ff7e5926241ede89b7be792fed17004492ca6d854",
+    "sources/lzma-sdk-19.00.tar.gz": "d5b27db91fcba88bc634f90559500fd88299ebf722f623d68667e1ade710f8fa"
+  }
+}

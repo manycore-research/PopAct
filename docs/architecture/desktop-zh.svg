@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="342" viewBox="0 0 1024 342" role="img" aria-labelledby="title desc" xml:lang="zh">
+  <title id="title">桌面原型的分层架构</title>
+  <desc id="desc">工作台通过 preload 和 IPC 调用 Electron 主进程。主进程通过本地 HTTP 读取启动项目，或通过本机项目库列出和创建项目。</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; text-anchor: middle; fill: #324658; }
+    .title { font-size: 20px; font-weight: bold; }
+    .body { font-size: 16px; }
+    .edge { font-size: 14px; fill: #475d69; }
+    rect { stroke-width: 1.4; }
+    .ui { fill: #eff6fb; stroke: #a2c5df; }
+    .desktop { fill: #fcf1df; stroke: #ddb47f; }
+    .service { fill: #f8f9fc; stroke: #b1bdcb; }
+    .data { fill: #eef5f3; stroke: #a1bfb7; }
+  </style>
+  <rect width="1024" height="342" fill="#fff"/>
+  <g fill="none" stroke="#677f8c" stroke-width="1.6">
+    <path d="M230 171H369"/>
+    <path d="M502 130V93"/>
+    <path d="M502 212V248"/>
+    <path d="M634 55H764"/>
+    <path d="M634 287H764"/>
+  </g>
+  <path fill="#677f8c" d="M369 171l-9 -5v10z M502 93l-5 9h10z M502 248l-5 -9h10z M764 55l-9 -5v10z M764 287l-9 -5v10z"/>
+  <g>
+    <rect x="14" y="18" width="216" height="306" rx="22" class="ui"/>
+    <text x="122" y="146" class="title">桌面工作台</text>
+    <text x="122" y="187" class="body">React 项目列表</text>
+    <text x="122" y="216" class="body">PlayCanvas 三维视口</text>
+  </g>
+  <g>
+    <rect x="370" y="131" width="264" height="80" rx="9" class="desktop"/>
+    <text x="502" y="164" class="title">Electron 主进程</text>
+    <text x="502" y="190" class="body">处理工作台的项目请求</text>
+  </g>
+  <g>
+    <rect x="370" y="18" width="264" height="74" rx="9" class="service"/>
+    <text x="502" y="49" class="title">Node.js Runtime</text>
+    <text x="502" y="73" class="body">校验项目，提供只读接口</text>
+  </g>
+  <g>
+    <rect x="370" y="250" width="264" height="74" rx="9" class="service"/>
+    <text x="502" y="281" class="title">本机项目库</text>
+    <text x="502" y="305" class="body">列出项目，创建空项目</text>
+  </g>
+  <g>
+    <rect x="766" y="18" width="244" height="74" rx="9" class="data"/>
+    <text x="888" y="49" class="title">启动项目</text>
+    <text x="888" y="73" class="body">启动时指定的 JSON 文件</text>
+  </g>
+  <g>
+    <rect x="766" y="250" width="244" height="74" rx="9" class="data"/>
+    <text x="888" y="281" class="title">本地项目文件</text>
+    <text x="888" y="305" class="body">用户数据目录下的 projects/</text>
+  </g>
+  <text x="300" y="160" class="edge">preload / IPC</text>
+  <text x="560" y="117" class="edge">本地 HTTP</text>
+  <text x="700" y="45" class="edge">读取</text>
+  <text x="700" y="277" class="edge">列出 / 创建</text>
+</svg>

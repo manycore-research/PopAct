@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="132" viewBox="0 0 744 132" role="img" aria-labelledby="title desc" xml:lang="en">
+  <title id="title">Creative workflow</title>
+  <desc id="desc">Start in the agent chat and refine the shot in PopAct. Return to the same chat for edits, or approve the shot and export an MP4.</desc>
+  <style>
+    text { font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; text-anchor: middle; fill: #111; }
+    .loop { font-size: 14px; }
+  </style>
+  <rect width="744" height="132" fill="white"/>
+  <g fill="none" stroke="#111" stroke-width="1.5">
+    <rect x="12" y="14" width="210" height="44" rx="5"/>
+    <rect x="267" y="14" width="210" height="44" rx="5"/>
+    <rect x="522" y="14" width="210" height="44" rx="5"/>
+    <path d="M222 36h44 M477 36h44 M372 58v32H117V60"/>
+  </g>
+  <path fill="#111" d="M266 36l-8 -4v8z M521 36l-8 -4v8z M117 59l-4 8h8z"/>
+  <text x="117" y="42">Start in the agent chat</text>
+  <text x="372" y="42">Refine the shot in PopAct</text>
+  <text x="627" y="42">Approve and export MP4</text>
+  <text x="245" y="114" class="loop">Ask for edits in the same chat</text>
+</svg>

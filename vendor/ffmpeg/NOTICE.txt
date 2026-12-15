@@ -1,0 +1,23 @@
+PopAct runs FFmpeg 8.1.4 as a separate executable for video export.
+FFmpeg is copyright the FFmpeg developers and is licensed under the GNU
+Lesser General Public License, version 2.1 or later. See COPYING.LGPLv2.1
+and FFmpeg-LICENSE.md. FFmpeg includes work of the Independent JPEG Group.
+
+The accompanying ffmpeg-8.1.4.tar.gz contains the complete unmodified source:
+https://github.com/FFmpeg/FFmpeg/tree/n8.1.4
+Signed release tag c76d21d928d5f6e10e3c7c896ce0c29681baacff,
+commit b591b1fc0f69af869a2462963b96ef8aeeb456b6.
+
+On macOS the encoder uses Apple's system frameworks and system zlib.
+On Windows it uses Media Foundation and statically linked zlib 1.4.
+The Windows distribution includes zlib-1.4.tar.gz, zlib-LICENSE.txt,
+and notices for the llvm-mingw runtime used to build the executable.
+https://github.com/madler/zlib/tree/v1.4
+https://github.com/mstorsjo/llvm-mingw/releases/tag/20261117
+
+To rebuild, use a POSIX shell with make, tar and a SHA-256 utility. For Mac
+targets use Xcode Command Line Tools (Apple clang 21, SDK 26.5 for this build).
+For Windows use the llvm-mingw 20261117 UCRT x86_64 toolchain on PATH.
+With the source archives and build.sh in the current directory, run:
+  FFMPEG_SOURCE_CACHE="$PWD" bash build.sh mac-arm64 ./output
+Use mac-x64 or win-x64 in place of mac-arm64 for the other targets.

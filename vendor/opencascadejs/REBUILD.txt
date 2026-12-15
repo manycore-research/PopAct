@@ -1,0 +1,28 @@
+PopAct ships Replicad 1.2.2 and the single-threaded bindings from
+replicad-opencascadejs 1.2.1. OCCT V8_0_1 is built by TauCAD's OpenCascade.js
+3.1.0. The upstream license texts are installed beside this file.
+
+Corresponding source is in the npm source attachment named in SOURCE-ACCESS.txt.
+In that ZIP, opencascadejs/sources/ contains the pinned source archives.
+opencascadejs/sources.json records their digests, the source-build image digest,
+and the packaged loader and WebAssembly digests. The archives include the
+Replicad build-source templates, TauCAD's build scripts and OCCT patches,
+OCCT itself, and the pinned Emscripten, RapidJSON, FreeType and zlib inputs.
+See the TauCAD source archive's Dockerfile, DEPS.json and BUILD_SYSTEM.md to
+rebuild the toolchain image and its OCCT libraries from source.
+
+To regenerate the bindings with the published build image, unpack
+replicad-bindings.tar.gz, enter packages/replicad-opencascadejs, and run
+`npm run generateConfig` with ytt available. From build-config, run the
+following with Docker, substituting the pinned image from sources.json:
+
+  docker run --rm -v "$PWD:/src" -u "$(id -u):$(id -g)" IMAGE link custom_build_single.yml
+
+The required runtime is replicad_single.js and replicad_single.wasm. Keep the
+CommonJS loader replicad_single.cjs alongside them. To use a rebuilt or
+interface-compatible copy, quit PopAct and replace those files together in
+Resources/app/node_modules/replicad-opencascadejs/dist on macOS or
+resources/app/node_modules/replicad-opencascadejs/dist on Windows in a writable
+copy of the installed application. On macOS, modifying application resources
+invalidates the existing signature. Re-sign the modified local copy as needed.
+These build tools are required only for rebuilding the library from source.

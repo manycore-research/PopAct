@@ -1,0 +1,3 @@
+interface:
+  display_name: "场景搭建初稿"
+  short_description: "场景搭建初稿，支持可编辑 Blender 工程与场景运镜交接。"

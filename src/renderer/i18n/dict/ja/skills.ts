@@ -1,0 +1,26 @@
+import type { Dictionary } from '../../locale';
+
+export default {
+  "skills.builtInSkills": "内蔵スキル",
+  "skills.importTakesPriority": "マイスキルに同名のスキルがあります。インポートしたスキルを削除すると、この設定が適用されます。",
+  "skills.mySkills": "マイスキル",
+  "skills.provider": "API 提供元：{source}",
+  "skills.emptyLocal": "ローカルスキルはまだインポートされていません。",
+  "skills.emptyBuiltin": "表示できる内蔵スキルはありません。",
+  "skills.title": "スキル",
+  "skills.discoveryHint": "エージェントは有効なスキルを見つけ、必要に応じて手順を読み取れます。",
+  "skills.addLocal": "ローカルスキルを追加",
+  "skills.import": "スキルをインポート",
+  "skills.update": "既存のスキルを更新",
+  "skills.removeSkill": "スキルを削除",
+  "skills.details": "スキルの詳細",
+  "skills.operationFailed": "スキルの操作に失敗しました。",
+  "skills.refresh": "一覧を更新",
+  "skills.enableNamed": "スキル {name} を有効にする",
+  "skills.enabled": "有効",
+  "skills.disabled": "無効",
+  "skills.remove": "削除",
+  "skills.exampleHeading": "依頼の例",
+  "skills.examplePrompt": "このタスクに {name} を使ってください。",
+  "skills.removeCopyHint": "PopAct のコピーを削除します。元のフォルダーは保持されます。",
+} satisfies Dictionary;

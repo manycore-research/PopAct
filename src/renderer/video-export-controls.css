@@ -1,0 +1,18 @@
+[data-slot="popover-content"].video-export-panel {
+  width: min(452px, calc(100vw - 16px));
+  max-height: var(--available-height);
+}
+.video-export-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(200px, 65%));
+  align-items: center;
+  gap: 8px;
+}
+.video-export-options, .video-export-range-fields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.video-export-options { gap: 10px; }
+.video-export-time { appearance: textfield; }
+.video-export-time::-webkit-inner-spin-button { appearance: none; }
