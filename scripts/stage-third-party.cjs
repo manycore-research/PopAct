@@ -2,10 +2,14 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } = require('node:fs');
+const {
+  closeSync, cpSync, createWriteStream, existsSync, lstatSync, mkdirSync, openSync,
+  readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync
+} = require('node:fs');
 const { join, resolve } = require('node:path');
 const { pipeline } = require('node:stream/promises');
 const { ZipFile } = require('yazl');
+const { getPath7za } = require('app-builder-lib/out/toolsets/7zip');
 const { packages } = require('../package-lock.json');
 const { stageRustNotices, rustAccess } = require('./librsvg-rust.cjs');
 const { checkCssparserLock, sourceAccess } = require('./cssparser-sources.cjs');
@@ -33,7 +37,28 @@ async function writeArchive(zip, output, name) {
   return { name: filename, sha256, fileCount: zip.entries.length };
 }
 
-function stageLibvips(stage, destination, zip, platform) {
+async function extractLibvipsNotices(input, downloads, destination, files) {
+  if (!input.endsWith('.tar.xz')) {
+    execFileSync('tar', ['-xf', input, '-C', destination, ...files]);
+    return;
+  }
+  // Windows tar can require an external xz executable. Decode with the packaging toolset.
+  const seven = await getPath7za();
+  const tar = join(downloads, 'notices.tar');
+  const fd = openSync(tar, 'wx');
+  try {
+    try {
+      execFileSync(seven, ['x', '-txz', '-so', input], { stdio: ['ignore', fd, 'pipe'] });
+    } finally {
+      closeSync(fd);
+    }
+    execFileSync('tar', ['-xf', tar, '-C', destination, ...files]);
+  } finally {
+    unlinkSync(tar);
+  }
+}
+
+async function stageLibvips(stage, destination, zip, platform) {
   const vendor = join(root, 'vendor/sharp-libvips');
   const legal = require('../vendor/sharp-libvips/notice-files.json');
   const inputs = require('../vendor/sharp-libvips/sources.json');
@@ -56,13 +81,16 @@ function stageLibvips(stage, destination, zip, platform) {
     }
     assert.equal(digest(input), sha256, 'Source checksum for ' + file);
     zip.addFile(input, 'sources/' + file, { ...zipOptions, compress: file.endsWith('.patch') });
-    if (component === 'rsvg') {
-      const lock = execFileSync('tar', ['-xOf', input, 'librsvg-' + version + '/Cargo.lock'], { encoding: 'utf8' });
-      checkCssparserLock(lock);
-    }
     if ((!component && !crate) || (inputPlatform && inputPlatform !== platform)) continue;
     assert.ok(legal[file]?.length, 'Review the binary notices from ' + file);
-    execFileSync('tar', ['-xf', input, '-C', destination, ...legal[file]]);
+    const files = legal[file];
+    const lock = 'librsvg-' + version + '/Cargo.lock';
+    await extractLibvipsNotices(input, downloads, destination, component === 'rsvg' ? [...files, lock] : files);
+    if (component === 'rsvg') {
+      const lockFile = join(destination, lock);
+      checkCssparserLock(readFileSync(lockFile, 'utf8'));
+      unlinkSync(lockFile);
+    }
     for (const notice of legal[file]) {
       const stat = lstatSync(join(destination, notice));
       assert.ok(stat.isFile() && stat.size > 0, 'Expected a standalone license or notice: ' + notice);
@@ -124,7 +152,7 @@ async function stageThirdParty(stage, target) {
     cpSync(join(root, 'vendor/ffmpeg/COPYING.LGPLv2.1'), join(nsis, 'COPYING.LGPLv2.1'));
   }
   const native = new ZipFile();
-  stageLibvips(stage, join(destination, 'sharp-libvips'), native, target === 'win-x64' ? 'win32' : 'darwin');
+  await stageLibvips(stage, join(destination, 'sharp-libvips'), native, target === 'win-x64' ? 'win32' : 'darwin');
   await stageRustNotices(join(destination, 'sharp-libvips'), target);
   const electron = new ZipFile();
   stageElectron(join(destination, 'electron'), electron);
