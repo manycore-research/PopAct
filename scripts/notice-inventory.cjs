@@ -5,8 +5,7 @@ const { packages } = require('../package-lock.json');
 const rootNotice = join(__dirname, '../NOTICE');
 const marker = '--- npm inventory (generated from package-lock.json) ---';
 
-function noticeWithLockedPackages() {
-  const notice = readFileSync(rootNotice, 'utf8');
+function noticeWithLockedPackages(notice) {
   const prefix = notice.split(marker);
   if (prefix.length !== 2) throw new Error('Expected one npm inventory marker in NOTICE');
   const rows = new Set();
@@ -21,10 +20,14 @@ function noticeWithLockedPackages() {
 }
 
 function checkNotice() {
-  if (readFileSync(rootNotice, 'utf8') !== noticeWithLockedPackages()) {
+  const notice = readFileSync(rootNotice, 'utf8').replaceAll('\r\n', '\n');
+  if (notice !== noticeWithLockedPackages(notice)) {
     throw new Error('Update NOTICE with node scripts/notice-inventory.cjs after changing dependencies');
   }
 }
 
-if (require.main === module) writeFileSync(rootNotice, noticeWithLockedPackages());
+if (require.main === module) {
+  const notice = readFileSync(rootNotice, 'utf8');
+  writeFileSync(rootNotice, noticeWithLockedPackages(notice));
+}
 module.exports = { checkNotice };

@@ -1,11 +1,29 @@
 const assert = require('node:assert/strict');
-const { mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { ZipFile } = require('yazl');
 const { archivePackage } = require('../scripts/package-notices.cjs');
 const { verifyNpmNotices } = require('../scripts/verify-release-sources.cjs');
+
+test('npm inventory accepts CRLF checkouts and rejects stale dependency rows', async t => {
+  const work = await mkdtemp(join(tmpdir(), 'studio-notice-inventory-'));
+  t.after(() => rm(work, { recursive: true, force: true }));
+  const root = join(__dirname, '..');
+  const script = join('scripts', 'notice-inventory.cjs');
+  const notice = join(work, 'NOTICE');
+  await mkdir(join(work, 'scripts'));
+  await copyFile(join(root, script), join(work, script));
+  await copyFile(join(root, 'package-lock.json'), join(work, 'package-lock.json'));
+  const original = await readFile(join(root, 'NOTICE'), 'utf8');
+  const crlf = original.replace(/\r?\n/g, '\r\n');
+  const { checkNotice } = require(join(work, script));
+  await writeFile(notice, crlf);
+  assert.doesNotThrow(checkNotice);
+  await writeFile(notice, crlf + 'stale dependency row\r\n');
+  assert.throws(checkNotice, /Update NOTICE/);
+});
 
 test('source ZIP keeps code while offline notices retain nested grants and mapped source headers', async t => {
   const work = await mkdtemp(join(tmpdir(), 'studio-notices-'));
