@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   CircleDollarSignIcon, CodeXmlIcon, DownloadIcon, GlobeIcon,
   CircleUserRoundIcon, FolderOpenIcon, LogOutIcon, SettingsIcon
@@ -27,7 +27,9 @@ function AccountAvatar({ src, className }: { src: string | null; className: stri
 
 type Panel = 'account.viewCredits' | 'settings.videoDirectory' | 'updates.title';
 
-export function AccountMenu({ collapsed, sceneOpen }: { collapsed: boolean; sceneOpen?: boolean }) {
+export function AccountMenu({ collapsed, sceneOpen, aboveAvatar }: {
+  collapsed: boolean; sceneOpen?: boolean; aboveAvatar: ReactNode;
+}) {
   const { t, language } = useLanguage();
   const { account, changeSession } = useSession();
   const name = account ? account.name || 'LuxReal' : t('session.signedOut');
@@ -38,6 +40,8 @@ export function AccountMenu({ collapsed, sceneOpen }: { collapsed: boolean; scen
   const [panel, setPanel] = useState<Panel | null>(null);
   const [githubFailed, setGitHubFailed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const avatarAlignment = collapsed ? 'justify-center px-0' : 'justify-start px-3';
+  const avatarSize = sceneOpen ? 'size-8' : 'size-7';
 
   function openPanel(next: Panel) {
     setGitHubFailed(false);
@@ -61,11 +65,14 @@ export function AccountMenu({ collapsed, sceneOpen }: { collapsed: boolean; scen
     }
   }
 
-  return <>
+  return <div className="relative">
+    <div className={cn('pointer-events-none absolute inset-x-0 -top-2 flex', avatarAlignment)}>
+      <div className={cn('relative', avatarSize)}>{aboveAvatar}</div>
+    </div>
     <Popover open={menuOpen} onOpenChange={open => { setMenuOpen(open); if (open) setGitHubFailed(false); }}>
       <PopoverTrigger ref={trigger} render={<SidebarMenuButton />} aria-label={t('navigation.accountSettings')}
-        title={t('navigation.accountSettings')} className={cn('h-auto py-2', collapsed && 'justify-center px-0')}>
-        <AccountAvatar key={avatar} src={avatar} className={sceneOpen ? 'size-8 rounded-full' : 'size-7 rounded-lg'} />
+        title={t('navigation.accountSettings')} className={cn('h-auto py-2', avatarAlignment)}>
+        <AccountAvatar key={avatar} src={avatar} className={cn(avatarSize, sceneOpen ? 'rounded-full' : 'rounded-lg')} />
         {!collapsed && <>
           <span className="grid min-w-0 flex-1 leading-tight">
             <strong className="truncate font-semibold">{name}</strong>
@@ -119,5 +126,5 @@ export function AccountMenu({ collapsed, sceneOpen }: { collapsed: boolean; scen
           </>}
       </DialogContent>
     </Dialog>}
-  </>;
+  </div>;
 }

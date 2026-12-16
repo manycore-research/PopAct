@@ -91,13 +91,8 @@ function HomeAgentSection({ onConnectionPromptCopied }: {
         <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
       </div>
-      <AgentConnectionDialog onCopied={onConnectionPromptCopied} trigger={
-        <Button variant="default">
-          <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
-        </Button>
-      } />
       <div className="w-full">
-        <ul className="flex flex-wrap gap-3">
+        <ul className="flex flex-wrap items-center gap-3">
           {localAgents.map(agent => {
             const switchConnection = agent === 'Codex' && switching;
             return <li key={agent} className="flex items-center gap-2.5 rounded-full bg-muted py-1.5 pr-1.5 pl-3">
@@ -110,6 +105,13 @@ function HomeAgentSection({ onConnectionPromptCopied }: {
               </Button>
             </li>;
           })}
+          <li>
+            <AgentConnectionDialog onCopied={onConnectionPromptCopied} trigger={
+              <Button variant="default" className="h-[44px]">
+                <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
+              </Button>
+            } />
+          </li>
         </ul>
         {codexStatus}
         {failure}
