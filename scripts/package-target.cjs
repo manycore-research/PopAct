@@ -2,6 +2,7 @@
 const { execFileSync } = require('node:child_process');
 const { constants, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
+const { createRequire } = require('node:module');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { devDependencies } = require('../package.json');
@@ -17,7 +18,29 @@ if (platform === 'darwin' && process.platform !== 'darwin') throw new Error('A M
 const stage = mkdtempSync(join(tmpdir(), 'popact-' + target + '-'));
 const run = (command, args) => execFileSync(command, args, { cwd: stage, stdio: 'inherit' });
 
-try {
+async function packageTarget() {
+  const electronVersion = devDependencies.electron;
+  const electronArchive = `electron-v${electronVersion}-${platform}-${arch}.zip`;
+  const electronChecksum = require('electron/checksums.json')[electronArchive];
+  if (!electronChecksum) throw new Error(`Missing packaged SHA-256 checksum for ${electronArchive}`);
+  const checksums = { [electronArchive]: electronChecksum };
+  const builderConfig = join(stage, 'electron-builder.json');
+  const config = { extends: resolve('electron-builder.yml'), electronDownload: { checksums } };
+  if (platform === 'darwin') {
+    // Use the same downloader and cache as Electron's npm installer.
+    const requireFromElectron = createRequire(require.resolve('electron/package.json'));
+    const { downloadArtifact } = requireFromElectron('@electron/get');
+    console.log(`Preparing Electron archive ${electronArchive}`);
+    config.electronDist = await downloadArtifact({
+      artifactName: 'electron', version: electronVersion, platform, arch, checksums,
+      cacheRoot: process.env.electron_config_cache,
+      downloadOptions: { signal: AbortSignal.timeout(5 * 60 * 1000) }
+    });
+    config.afterExtract = resolve('scripts/clean-electron-dist.cjs');
+    console.log(`Verified Electron archive ${electronArchive}`);
+  }
+  writeFileSync(builderConfig, JSON.stringify(config));
+
   writeBuildNotices(join(stage, 'BUILD-OUTPUT-NOTICES.txt'));
   for (const file of ['LICENSE', 'NOTICE', 'SECURITY.md', 'CHANGELOG.md', 'package.json', 'package-lock.json']) {
     copyFileSync(file, join(stage, file));
@@ -51,17 +74,6 @@ try {
     require.resolve(`@img/sharp-libvips-darwin-${arch}/lib`, fromStage);
   }
 
-  const electronVersion = devDependencies.electron;
-  const electronArchive = `electron-v${electronVersion}-${platform}-${arch}.zip`;
-  const electronChecksum = require('electron/checksums.json')[electronArchive];
-  if (!electronChecksum) throw new Error(`Missing packaged SHA-256 checksum for ${electronArchive}`);
-  const builderConfig = join(stage, 'electron-builder.json');
-  // Electron ships the release hashes in its npm package, so validation needs no separate SHASUMS256.txt request.
-  writeFileSync(builderConfig, JSON.stringify({
-    extends: resolve('electron-builder.yml'),
-    electronDownload: { checksums: { [electronArchive]: electronChecksum } }
-  }));
-
   const builderArgsPrefix = platform === 'win32' ? ['--require', resolve('scripts/windows-installer-templates.cjs')] : [];
   run(process.execPath, [...builderArgsPrefix, require.resolve('electron-builder/cli.js'), '--' + os, '--' + arch, '--publish', 'never',
     '--config', builderConfig, '-c.directories.output=' + output,
@@ -79,6 +91,11 @@ try {
       rmSync(temporary, { force: true });
     }
   }
-} finally {
-  rmSync(stage, { recursive: true, force: true });
 }
+
+packageTarget().finally(() => {
+  rmSync(stage, { recursive: true, force: true });
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
