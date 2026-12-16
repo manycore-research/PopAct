@@ -1,6 +1,6 @@
 // Install native runtime dependencies for the target without changing the developer's node_modules.
 const { execFileSync } = require('node:child_process');
-const { constants, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } = require('node:fs');
+const { constants, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
@@ -51,10 +51,21 @@ try {
     require.resolve(`@img/sharp-libvips-darwin-${arch}/lib`, fromStage);
   }
 
+  const electronVersion = devDependencies.electron;
+  const electronArchive = `electron-v${electronVersion}-${platform}-${arch}.zip`;
+  const electronChecksum = require('electron/checksums.json')[electronArchive];
+  if (!electronChecksum) throw new Error(`Missing packaged SHA-256 checksum for ${electronArchive}`);
+  const builderConfig = join(stage, 'electron-builder.json');
+  // Electron ships the release hashes in its npm package, so validation needs no separate SHASUMS256.txt request.
+  writeFileSync(builderConfig, JSON.stringify({
+    extends: resolve('electron-builder.yml'),
+    electronDownload: { checksums: { [electronArchive]: electronChecksum } }
+  }));
+
   const builderArgsPrefix = platform === 'win32' ? ['--require', resolve('scripts/windows-installer-templates.cjs')] : [];
   run(process.execPath, [...builderArgsPrefix, require.resolve('electron-builder/cli.js'), '--' + os, '--' + arch, '--publish', 'never',
-    '--config', resolve('electron-builder.yml'), '-c.directories.output=' + output,
-    '-c.electronVersion=' + devDependencies.electron, '-c.npmRebuild=false', ...builderArgs]);
+    '--config', builderConfig, '-c.directories.output=' + output,
+    '-c.electronVersion=' + electronVersion, '-c.npmRebuild=false', ...builderArgs]);
   const { version } = require(join(stage, 'dist/node/desktop/release.json'));
   const releaseDir = join(output, 'updates', version);
   mkdirSync(releaseDir, { recursive: true });
