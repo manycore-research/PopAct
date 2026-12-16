@@ -55,12 +55,12 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
 <details>
-<summary>Can't verify the publisher?</summary>
+<summary>Seeing a security warning during installation or on first launch?</summary>
 
-The current installer is unsigned. Confirm you downloaded the installer from the PopAct website before continuing.
+Confirm you downloaded the installer from the PopAct website before continuing.
 
-- **macOS** — If macOS can't verify the developer when you first open PopAct, dismiss the alert. Go to System Settings -> Privacy & Security -> find PopAct -> Open Anyway.
-- **Windows** — If the installer triggers “Windows protected your PC,” select More info -> Run anyway.
+- **macOS** — ExaCloud Co., Ltd. signed PopAct 1.0.0 with its Developer ID. This version has not been notarized by Apple. If macOS says Apple could not verify that PopAct is free of malware on first launch, click **Done**. Go to **System Settings → Privacy & Security**, find the message about PopAct, click **Open Anyway**, and confirm when prompted.
+- **Windows** — The PopAct 1.0.0 Windows x64 installer is unsigned. If Microsoft Defender SmartScreen displays “Windows protected your PC,” select **More info**, then **Run anyway**.
 
 </details>
 

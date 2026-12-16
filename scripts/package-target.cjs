@@ -26,6 +26,12 @@ async function packageTarget() {
   const checksums = { [electronArchive]: electronChecksum };
   const builderConfig = join(stage, 'electron-builder.json');
   const config = { extends: resolve('electron-builder.yml'), electronDownload: { checksums } };
+  if (platform === 'win32' && process.env.STUDIO_UPMS_WINDOWS_SIGNING === '1') {
+    config.forceCodeSigning = true;
+    config.win = {
+      signtoolOptions: { sign: require.resolve('./upms-windows-sign.cjs'), signingHashAlgorithms: ['sha256'] }
+    };
+  }
   if (platform === 'darwin') {
     // Use the same downloader and cache as Electron's npm installer.
     const requireFromElectron = createRequire(require.resolve('electron/package.json'));

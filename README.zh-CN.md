@@ -56,12 +56,12 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
 
 <details>
-<summary>安装时提示无法验证发布者？</summary>
+<summary>安装或首次打开时出现安全提示？</summary>
 
-当前安装包未签名。确认安装包来自 PopAct 官网后，按提示操作。
+请先确认安装包来自 PopAct 官网，再按以下步骤操作。
 
-- **macOS** 首次打开 PopAct 若提示「无法验证开发者」，关闭提示 -> 系统设置 -> 隐私与安全性 -> 找到 PopAct -> 仍要打开。
-- **Windows** 运行安装包若提示「Windows 已保护你的电脑」，点「更多信息」 -> 「仍要运行」。
+- **macOS** — PopAct 1.0.0 已由 ExaCloud Co., Ltd. 使用 Developer ID 签名，尚未经过 Apple 公证。首次打开时，如果系统提示 Apple 无法验证 PopAct 是否包含恶意软件，请点「完成」。打开「系统设置」→「隐私与安全性」，找到关于 PopAct 的提示，点「仍要打开」并按提示确认。
+- **Windows** — PopAct 1.0.0 的 Windows x64 安装包未签名。如果 Microsoft Defender SmartScreen 提示「Windows 已保护你的电脑」，点「更多信息」，再点「仍要运行」。
 
 </details>
 
