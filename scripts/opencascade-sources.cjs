@@ -6,6 +6,7 @@ const { readFile, readdir } = require('node:fs/promises');
 const { basename, join, resolve } = require('node:path');
 const { buffer } = require('node:stream/consumers');
 const { openPromise } = require('yauzl');
+const { downloadPackageSource } = require('./download-package-source.cjs');
 const { fileSha256 } = require('./source-integrity.cjs');
 
 const vendor = join(__dirname, '../vendor/opencascadejs');
@@ -45,12 +46,13 @@ async function stageOpenCascade(stage, destination, zip, options) {
   for (const input of manifest.sources) {
     const cached = process.env.STUDIO_OPENCASCADE_SOURCE_CACHE &&
       resolve(process.env.STUDIO_OPENCASCADE_SOURCE_CACHE, input.file);
-    const local = cached && existsSync(cached) ? cached : join(downloads, input.file);
-    if (!existsSync(local)) {
-      execFileSync('curl', ['--fail', '--location', '--silent', '--show-error', '--retry', '2',
-        '--connect-timeout', '20', '--max-time', '300', '--output', local, input.url], { stdio: 'inherit' });
+    let local;
+    if (cached && existsSync(cached)) {
+      assert.equal(await fileSha256(cached), input.sha256, 'OpenCascade.js source checksum: ' + input.file);
+      local = cached;
+    } else {
+      local = await downloadPackageSource(input, downloads);
     }
-    assert.equal(await fileSha256(local), input.sha256, 'OpenCascade.js source checksum: ' + input.file);
     zip.addFile(local, 'opencascadejs/sources/' + input.file, { ...options, compress: false });
     const paths = input.licenses.map(name => input.prefix + '/' + name);
     const archived = input.file.endsWith('.zip') ? await readZipEntries(local, new Set(paths)) : undefined;

@@ -1,7 +1,8 @@
 const { execSync } = require('node:child_process');
 const { createHash, randomUUID } = require('node:crypto');
 const { constants, createReadStream } = require('node:fs');
-const { copyFile, mkdir, rename, rm, writeFile } = require('node:fs/promises');
+const { copyFile, mkdir, mkdtemp, rename, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { version } = require('../package.json');
 const { inspectInstaller } = require('../scripts/inspect-release-installer.cjs');
@@ -39,7 +40,15 @@ async function main() {
   if (config.version && config.version !== version) {
     throw new Error(`UPMS version ${config.version} must match package.json version ${version}`);
   }
+  const downloads = await mkdtemp(join(tmpdir(), 'popact-upms-sources-'));
+  try {
+    await packageRelease(config, platform, downloads);
+  } finally {
+    await rm(downloads, { recursive: true, force: true });
+  }
+}
 
+async function packageRelease(config, platform, downloads) {
   const channels = config.channels || ['official'];
   const root = join(__dirname, '..');
   const release = join(root, 'release');
@@ -48,6 +57,7 @@ async function main() {
   const [date, time] = new Date().toISOString().slice(0, 16).split('T');
   const env = {
     ...process.env,
+    STUDIO_PACKAGE_SOURCE_DOWNLOADS: downloads,
     STUDIO_BUILD_ID: process.env.STUDIO_BUILD_ID || `${date.replaceAll('-', '')}.${time.replace(':', '')}`
   };
   const sourceVersion = version + '-' + env.STUDIO_BUILD_ID;

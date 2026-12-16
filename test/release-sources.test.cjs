@@ -1,13 +1,59 @@
 const assert = require('node:assert/strict');
+const { execFile } = require('node:child_process');
 const { createHash } = require('node:crypto');
+const { once } = require('node:events');
 const { mkdtemp, mkdir, readFile, readdir, rename, rm, writeFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
+const { promisify } = require('node:util');
 const { ZipFile } = require('yazl');
 const { copySourceAttachments } = require('../code-builder/client-package.js');
 const { studioSourceRecord } = require('../scripts/source-integrity.cjs');
 const { verifySourceNotices } = require('../scripts/verify-release-sources.cjs');
+
+test('package downloads retry a dropped connection, use the mirror and share verified bytes', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'studio-source-download-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const bytes = Buffer.from('reviewed archive bytes');
+  const requests = [];
+  const server = createServer((request, response) => {
+    requests.push(request.url);
+    if (request.url === '/upstream') {
+      response.destroy();
+      return;
+    }
+    response.end(bytes);
+  });
+  const listening = once(server, 'listening');
+  server.listen(0, '127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await listening;
+
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const file = 'source.tar.xz';
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const input = { file, sha256, url: base + '/upstream', fallbackUrl: base + '/mirror' };
+  const script = 'require(process.argv[1]).downloadPackageSource(JSON.parse(process.argv[2])).catch(error => {' +
+    'console.error(error.message); process.exitCode = 1; });';
+  const run = source => promisify(execFile)(process.execPath,
+    ['-e', script, require.resolve('../scripts/download-package-source.cjs'), JSON.stringify(source)],
+    { timeout: 15000, env: { ...process.env, STUDIO_PACKAGE_SOURCE_DOWNLOADS: directory } });
+
+  await run(input);
+  assert.deepEqual(requests, ['/upstream', '/upstream', '/upstream', '/mirror']);
+  const cached = sha256 + '-' + file;
+  assert.deepEqual(await readFile(join(directory, cached)), bytes);
+  await run(input);
+  assert.equal(requests.length, 4, 'The next architecture should reuse the verified source without network access');
+  await writeFile(join(directory, cached), 'corrupted cache');
+  await assert.rejects(run(input), /Source checksum for source\.tar\.xz/);
+
+  await assert.rejects(run({ ...input, file: 'other.tar.xz', sha256: '0'.repeat(64), url: base + '/mirror' }),
+    /Source checksum for other\.tar\.xz/);
+  assert.deepEqual(await readdir(directory), [cached], 'A failed checksum should leave no partial or cached download');
+});
 
 test('UPMS stages shared source ZIPs once and rejects a mismatched attachment', async t => {
   const output = await mkdtemp(join(tmpdir(), 'studio-upms-'));

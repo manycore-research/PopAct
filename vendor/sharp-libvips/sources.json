@@ -18,7 +18,7 @@
   },
   {
     "file": "cgif-v0.5.4.tar.gz",
-    "url": "https://github.com/dloebl/cgif/archive/v0.5.4.tar.gz",
+    "url": "https://codeload.github.com/dloebl/cgif/tar.gz/refs/tags/v0.5.4",
     "sha256": "83a70a15bc2da41f081a44ebc58ee48e2e1d524a6d3fdb4a24064afa08d5ad4d",
     "component": "cgif",
     "version": "0.5.4"
@@ -77,7 +77,7 @@
   },
   {
     "file": "freetype-VER-2-15-0.tar.gz",
-    "url": "https://github.com/freetype/freetype/archive/VER-2-15-0.tar.gz",
+    "url": "https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-15-0",
     "sha256": "87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8",
     "component": "freetype",
     "version": "2.15.0",
@@ -93,6 +93,7 @@
   {
     "file": "glib-2.91.0.tar.xz",
     "url": "https://download.gnome.org/sources/glib/2.91/glib-2.91.0.tar.xz",
+    "fallbackUrl": "https://mirrors.nju.edu.cn/gnome/sources/glib/2.91/glib-2.91.0.tar.xz",
     "sha256": "f1bd54b70a58aabd408adf9bb48c5e9e2dfa7894c4c5be26ba508f088a704dcf",
     "component": "glib",
     "version": "2.91.0"
@@ -104,7 +105,7 @@
   },
   {
     "file": "harfbuzz-15.2.0.tar.gz",
-    "url": "https://github.com/harfbuzz/harfbuzz/archive/15.2.0.tar.gz",
+    "url": "https://codeload.github.com/harfbuzz/harfbuzz/tar.gz/refs/tags/15.2.0",
     "sha256": "4e0a74d85b38a5ade5e4556e00d07fbfb9fa6b0ef24816949d46518fea89e2df",
     "component": "harfbuzz",
     "version": "15.2.0",
@@ -112,7 +113,7 @@
   },
   {
     "file": "highway-1.4.0.tar.gz",
-    "url": "https://github.com/google/highway/archive/1.4.0.tar.gz",
+    "url": "https://codeload.github.com/google/highway/tar.gz/refs/tags/1.4.0",
     "sha256": "e72241ac9524bb653ae52ced768b508045d4438726a303f10181a38f764a453c",
     "component": "highway",
     "version": "1.4.0",
@@ -127,7 +128,8 @@
   },
   {
     "file": "libaom-3.15.3.tar.gz",
-    "url": "https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz",
+    "url": "https://aom-releases.storage.googleapis.com/libaom-3.15.3.tar.gz",
+    "fallbackUrl": "https://storage-download.googleapis.com/aom-releases/libaom-3.15.3.tar.gz",
     "sha256": "12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04",
     "component": "aom",
     "version": "3.15.3"
@@ -162,14 +164,14 @@
   },
   {
     "file": "libimagequant-v2.4.1.tar.gz",
-    "url": "https://github.com/lovell/libimagequant/archive/v2.4.1.tar.gz",
+    "url": "https://codeload.github.com/lovell/libimagequant/tar.gz/refs/tags/v2.4.1",
     "sha256": "c38461991a42bb8c9745cb6ea96a0da55cc7fb510b35fc18803276afa59e63aa",
     "component": "imagequant",
     "version": "2.4.1"
   },
   {
     "file": "libpng-v1.6.59.tar.gz",
-    "url": "https://github.com/pnggroup/libpng/archive/v1.6.59.tar.gz",
+    "url": "https://codeload.github.com/pnggroup/libpng/tar.gz/refs/tags/v1.6.59",
     "sha256": "2540302a1844ad2b2b501977abecfa850f265f97b78f065a712ab4074a89f5b5",
     "component": "png",
     "version": "1.6.59",
@@ -182,6 +184,7 @@
   {
     "file": "librsvg-2.63.4.tar.xz",
     "url": "https://download.gnome.org/sources/librsvg/2.63/librsvg-2.63.4.tar.xz",
+    "fallbackUrl": "https://mirrors.nju.edu.cn/gnome/sources/librsvg/2.63/librsvg-2.63.4.tar.xz",
     "sha256": "31f07d9350dad3f8964fd613c31309ac160fdef13dfac59df6fd082de78d6e8f",
     "component": "rsvg",
     "version": "2.63.4"
@@ -196,7 +199,7 @@
   },
   {
     "file": "libultrahdr-v2.0.2.tar.gz",
-    "url": "https://github.com/google/libultrahdr/archive/v2.0.2.tar.gz",
+    "url": "https://codeload.github.com/google/libultrahdr/tar.gz/refs/tags/v2.0.2",
     "sha256": "aa8d193bb887c348c419780511dd03b374f4e07af8812b6d3f80c8537cf1ef2c",
     "component": "uhdr",
     "version": "2.0.2"
@@ -216,13 +219,14 @@
   {
     "file": "libxml2-2.15.4.tar.xz",
     "url": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
+    "fallbackUrl": "https://mirrors.nju.edu.cn/gnome/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
     "sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
     "component": "xml2",
     "version": "2.15.4"
   },
   {
     "file": "mozjpeg-0826579.tar.gz",
-    "url": "https://github.com/mozilla/mozjpeg/archive/0826579.tar.gz",
+    "url": "https://codeload.github.com/mozilla/mozjpeg/tar.gz/08265790774cd0714832c9e675522acbe5581437",
     "sha256": "b680167bd5d9afebdd576a12f8c49d2c9066a3b92ef96a2b2c5f7829b8600fe5",
     "component": "mozjpeg",
     "version": "0826579",
@@ -249,7 +253,7 @@
   },
   {
     "file": "proxy-libintl-0.5.tar.gz",
-    "url": "https://github.com/frida/proxy-libintl/archive/0.5.tar.gz",
+    "url": "https://codeload.github.com/frida-forks/proxy-libintl/tar.gz/refs/tags/0.5",
     "sha256": "f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303",
     "component": "proxy-libintl",
     "version": "0.5"
@@ -309,6 +313,7 @@
   {
     "file": "win-libpng-1.6.59.tar.xz",
     "url": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.59/libpng-1.6.59.tar.xz",
+    "fallbackUrl": "https://mirrors.nju.edu.cn/gentoo/distfiles/fb/libpng-1.6.59.tar.xz",
     "sha256": "d80dd2a38a37f803cb9b6ac7b14bd6e74ddc3b654780a8380bdf93523fdb4389",
     "component": "png",
     "version": "1.6.59",
@@ -332,7 +337,8 @@
   },
   {
     "file": "zlib-ng-2.3.3.tar.gz",
-    "url": "https://github.com/zlib-ng/zlib-ng/archive/2.3.3.tar.gz",
+    "url": "https://codeload.github.com/zlib-ng/zlib-ng/tar.gz/refs/tags/2.3.3",
+    "fallbackUrl": "https://distfiles.macports.org/zlib-ng/zlib-ng-2.3.3.tar.gz",
     "sha256": "f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1",
     "component": "zlib-ng",
     "version": "2.3.3"

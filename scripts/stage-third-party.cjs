@@ -11,6 +11,7 @@ const { pipeline } = require('node:stream/promises');
 const { ZipFile } = require('yazl');
 const { getPath7za } = require('app-builder-lib/out/toolsets/7zip');
 const { packages } = require('../package-lock.json');
+const { downloadPackageSource } = require('./download-package-source.cjs');
 const { stageRustNotices, rustAccess } = require('./librsvg-rust.cjs');
 const { checkCssparserLock, sourceAccess } = require('./cssparser-sources.cjs');
 const { checkNotice } = require('./notice-inventory.cjs');
@@ -68,20 +69,17 @@ async function stageLibvips(stage, destination, zip, platform) {
   }
   const downloads = join(stage, 'source-downloads');
   mkdirSync(downloads);
-  for (const { file, url, sha256, component, crate, version, platform: inputPlatform } of inputs) {
+  for (const source of inputs) {
+    const { file, sha256, component, crate, version, platform: inputPlatform } = source;
     let input = join(vendor, 'sources', file);
     if (!existsSync(input) && process.env.STUDIO_LIBVIPS_SOURCE_CACHE) {
       input = resolve(process.env.STUDIO_LIBVIPS_SOURCE_CACHE, file);
     }
-    if (!existsSync(input)) {
-      assert.ok(url, 'Missing reviewed local source bundle: ' + file);
-      input = join(downloads, file);
-      // Allow large source archives to finish on slow links while retrying stalled transfers.
-      execFileSync('curl', ['--fail', '--location', '--silent', '--show-error', '--retry', '2',
-        '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60',
-        '--max-time', '1200', '--output', input, url], { stdio: 'inherit' });
+    if (existsSync(input)) {
+      assert.equal(digest(input), sha256, 'Source checksum for ' + file);
+    } else {
+      input = await downloadPackageSource(source, downloads);
     }
-    assert.equal(digest(input), sha256, 'Source checksum for ' + file);
     zip.addFile(input, 'sources/' + file, { ...zipOptions, compress: file.endsWith('.patch') });
     if ((!component && !crate) || (inputPlatform && inputPlatform !== platform)) continue;
     assert.ok(legal[file]?.length, 'Review the binary notices from ' + file);
