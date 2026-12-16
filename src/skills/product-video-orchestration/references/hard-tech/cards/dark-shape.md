@@ -1,13 +1,13 @@
-# 深色外壳轮廓看不清
+# Read the silhouette of a dark product
 
-**适用条件**
+**When to use it**
 
-暗底上的黑壳、磨砂或低对比轮廓。
+Use for dark or matte housings against a dark background.
 
-**怎么拍**
+**How to shoot it**
 
-先分背景与暗边的明度，再用宽反射描述主面，窄亮带交代倒角。光带只经过关键曲面。
+Separate the background and dark edge by value. Use a broad reflection for the main surface and a narrow highlight for the bevel. Let the highlight travel only across the curve that matters.
 
-**怎么快速验证**
+**How to check it quickly**
 
-看起幅、显露和落幅；最暗时轮廓仍能辨认，最亮时卖点没有被高光盖住。
+Check opening, reveal, and close. The silhouette should read at its darkest and the highlight should leave the featured surface visible at its brightest.

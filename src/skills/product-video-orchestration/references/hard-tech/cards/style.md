@@ -1,13 +1,13 @@
-# 风格只停留在形容词
+# Choose a visual style that serves the product
 
-**适用条件**
+**When to use it**
 
-方向已定，画面用光、构图和动作仍各自独立。
+Use when the style is chosen but lighting, framing, and movement still feel unrelated.
 
-**怎么拍**
+**How to shoot it**
 
-用[商品推荐表](../index.md)选主风格，再取[风格编排库](../style.md)里的一个开场与落幅。写清先让观众认出什么、哪项信息留到主动作才揭晓。选两三个贯穿特征，例如浅底宽反射、冷暗底细亮边、重复构图或固定参照，用产品自己的形状和动作把它们串起来。
+Pick a main style and its opening and close. Decide what viewers recognize first and what the main action reveals. Repeat two or three visual features, such as pale background and broad reflections, a cool dark set and narrow rim, a recurring composition, or a fixed reference. Connect them through the product's own shape and action. [Product recommendations](../index.md) · [Style library](../style.md)
 
-**怎么快速验证**
+**How to check it quickly**
 
-把整机、细节和收尾三帧并排，核对主色、亮带方向和画面重心是否连贯。
+Compare full product, detail, and closing frames for coherent color, highlight direction, and visual emphasis.

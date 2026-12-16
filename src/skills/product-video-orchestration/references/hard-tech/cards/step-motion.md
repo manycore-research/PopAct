@@ -1,13 +1,13 @@
-# 固定机位下，怎样拍出装填、陈列或换件的节奏
+# Show how a product moves in stages
 
-**适用条件**
+**When to use it**
 
-主要信息来自物件进入、退出、换位或换件，且可以在一个画面里比较前后。适合收纳、配件、配色小样和模块配置。
+Use for filling, arranging, or swapping items in a fixed view, such as storage, accessories, samples, or modules.
 
-**怎么拍**
+**How to shoot it**
 
-固定视角、光向和放置面，先让空位可读。每拍只改变一组有关系的物件，按落点逐步推进。切换时保留位置和方向，停在最能读出容量、配置或组合结果的一拍。需要交代真实滑入或扣合时，给实际接触留连续动作。
+Lock angle, light, and surface. Establish the empty space. Change one related group per beat and advance by placement. Match position and direction across cuts and hold where capacity or configuration is clearest. Keep real slide or closure contact continuous when it matters.
 
-**怎么快速验证**
+**How to check it quickly**
 
-用起点、中间一次变化、完成态做三帧预览。能指出每次增加或替换了什么。抽查先后遮挡和落点，确认动作后的配件仍有真实支撑。
+Compare start, a middle change, and completion. Identify each addition or replacement. Check order, placement, and actual support.

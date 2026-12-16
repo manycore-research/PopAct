@@ -4,6 +4,8 @@ export default {
   "api.videoEnhancement": "Mejora de vídeo",
   "api.cloudVideoRender": "Renderizado de la línea de tiempo en la nube",
   "api.defaultMediaModel": "Modelo predeterminado",
+  "api.followOfficialDefault": "Usar el modelo oficial predeterminado",
+  "api.officialDefaultWithModel": "Modelo oficial predeterminado ({model})",
   "api.officialService": "Servicio oficial",
   "api.thirdPartyProviders": "Proveedores externos",
   "api.volcanoArk": "VolcanoArk",

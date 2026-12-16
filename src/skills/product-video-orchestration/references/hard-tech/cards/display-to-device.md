@@ -1,13 +1,13 @@
-# 想从屏幕内容开场，再让观众看见产品
+# Connect the display to the device
 
-**适用条件**
+**When to use it**
 
-屏幕、取景窗或仪表是要展示的卖点，且已有用户素材或有依据的显示状态。
+Use when a screen, viewfinder, or gauge is the selling point and its content or state is supported by source material.
 
-**怎么拍**
+**How to shoot it**
 
-以已有内容或状态铺满画面，沿同一图形位置拉开或匹配剪切，让真实边框、外壳依次进入画面。边框进入时维持内容的位置与播放状态，整机可辨后再加绕拍或部件动作。用现有屏幕平面和占位画面先试构图。
+Begin full frame on the content. Pull back or match-cut on a graphic position to reveal the real bezel and housing. Keep content position and playback consistent as the bezel enters. Once the device reads, add orbit or part movement. Test framing with the actual screen plane and a placeholder.
 
-**怎么快速验证**
+**How to check it quickly**
 
-只看内容、露出边框、整机三帧，就能指出内容出现在哪块真实表面，知道它属于哪个产品。功能画面与已有资料一致。
+Compare the content, bezel, and full-device frames. Identify the physical display and its device, and verify the displayed function against the source.

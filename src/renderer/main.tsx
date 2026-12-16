@@ -33,7 +33,7 @@ function startEditor() {
     return modelLibrary(request);
   });
 
-  void initializeLanguage(window.studio.preferredSystemLanguages).then(() => {
+  void initializeLanguage().then(() => {
     const root = createRoot(document.getElementById('root')!);
     function render(request?: PageRequest) {
       root.render(

@@ -10,8 +10,9 @@ import { Input } from './components/ui/input';
 import { Popover, PopoverContent, PopoverTitle } from './components/ui/popover';
 import { useLanguage } from './language';
 
-export function VideoExportControls({ project, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
+export function VideoExportControls({ project, selectedModelId, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
   project: Pick<StudioProject, 'projectId' | 'revision'>;
+  selectedModelId?: string;
   selecting: boolean; submitting: boolean; disabled: boolean; job: VideoExportStatus | null; begin(): void; confirm(): void;
   cancel(): void; children: ReactNode;
 }) {
@@ -38,7 +39,8 @@ export function VideoExportControls({ project, selecting, submitting, disabled, 
       }}>{t('video.cancel')}</Button>
       {error && <span role="alert">{error}</span>}
     </div>}
-    <ProjectExportMenu trigger={menuTrigger} project={project} videoDisabled={disabled || rendering} beginVideo={openSettings} />
+    <ProjectExportMenu trigger={menuTrigger} project={project} selectedModelId={selectedModelId}
+      videoDisabled={disabled || rendering} beginVideo={openSettings} />
     <Popover open={selecting && !blocksSettings} onOpenChange={(open, details) => {
       if (open) return;
       // The timeline is part of the range picker even though it lives outside the popover.

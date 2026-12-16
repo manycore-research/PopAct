@@ -1,13 +1,13 @@
-# 镜头各自好看，但片尾没有记忆点
+# Carry a visual motif into the closing shot
 
-**适用条件**
+**When to use it**
 
-主角有可以重复识别的开口、轮廓、高光方向或色块。
+Use when a recognizable opening, contour, reflection, or color can recur.
 
-**怎么拍**
+**How to shoot it**
 
-首镜设定一个画面特征，中段让它因动作或机位获得新信息，片尾保留同一特征并呈现完成状态。可以用匹配剪辑衔接全貌。
+Establish one visual feature in the opening. Give it new information through an action or camera move midway. Carry it into the completed state for the closing shot. Use a match cut to reconnect it to the full product.
 
-**怎么快速验证**
+**How to check it quickly**
 
-把首镜、关键变化和末镜排一起。第三帧应能认回第一帧的特征，也看得出经过了什么变化。
+Compare opening, key change, and close. Recognize the same feature in the last frame and see what happened to it.

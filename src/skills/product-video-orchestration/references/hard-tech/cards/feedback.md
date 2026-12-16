@@ -1,15 +1,15 @@
-# 看得出动作但不懂结果
+# Show what triggers feedback
 
-**适用条件**
+**When to use it**
 
-有可核对的触发、状态反馈或配套关系。
+Use when a trigger, status response, or accessory relationship can be verified.
 
-**怎么拍**
+**How to shoot it**
 
-给触发和反馈一个共同参照。能同框的动作与结果优先同框，例如开阀后液体入杯、扣合后指示灯变化。需要另切时，沿共同部位、动作方向或图形接上反馈。结果可以用作开场，在回溯时让初态和触发重新可读。
+Give trigger and response a common reference. Show both together when possible, such as opening a valve and liquid entering the cup. When cutting, match a shared part, motion direction, or graphic. The result can open the sequence if a later shot establishes the initial state and trigger.
 
-读数、刻度或状态点是卖点时，保持中性棚光，让指针或指示先变，读清后再退回整机。
+For a scale, reading, or status indicator, use neutral light and let the change occur before pulling back.
 
-**怎么快速验证**
+**How to check it quickly**
 
-静音看最短的触发至结果片段，能指出动了什么、作用到哪里，以及哪一帧开始看见结果。
+Watch the shortest trigger-to-result clip with sound off. Identify what moved, what it affected, and when the result became visible.

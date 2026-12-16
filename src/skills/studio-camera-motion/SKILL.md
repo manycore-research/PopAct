@@ -1,91 +1,94 @@
 ---
 name: studio-camera-motion
-description: 为已有的 PopAct 或本地 .blend 场景选景、编排对象动效与运镜。适用于场景漫游、主体动作展示及多视角剪辑；复用本地相机模板，检查整段轨迹和最终画幅。
+description: Scout shots and author camera and object animation in an existing PopAct scene or local .blend project. Use for walkthroughs, subject action, and multi-angle edits. Reuse camera templates and verify the full trajectory at the delivery aspect.
 ---
 
-# 相机动效初稿
+# Camera Motion Draft
 
-PopAct 工程的静帧用 `export_viewport` 导出，视频用 `export_timeline` 导出。交付 .blend 分镜文件时，链接标为“可编辑分镜工程（.blend）”。用户询问具体软件、需要安装或选择程序路径、排查兼容性问题时，明确说明 Blender。
+Export PopAct stills with `export_viewport` and videos with `export_timeline`. Label a delivered .blend storyboard link “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
-## PopAct 工程
+## PopAct projects
 
-新增运镜默认使用客户端内置的 PopAct 运镜模板规划器。读取场景、确定候选机位和主体后，用一次 `update_scene` 提交完整 `cinematography` 和 `cameraPlans`。每个待规划镜头写 `motion: "keyframes", keys: []`，列出原定起止时间和相机，按 shotId 绑定计划。其他已有镜头和角色轨道照常合并。计划示例：
+Use the built-in camera template planner for new motion. Read the scene and identify the candidate views and subject. Submit the complete `cinematography` and `cameraPlans` in one `update_scene` call. For each planned shot set `motion: "keyframes", keys: []` with its original start and end times and camera. Bind the plan by `shotId` and merge existing shots and character tracks through `update_scene.cinematography`.
 
 ```json
-{"shotId":"hero","subject":"主体对象 ID","motions":["orbit_right"],"fps":24,"speed":"linear","tune":{"angle_degrees":180,"auto_fit":true}}
+{"shotId":"hero","subject":"subject-object-id","motions":["orbit_right"],"fps":24,"speed":"linear","tune":{"angle_degrees":180,"auto_fit":true}}
 ```
 
-计划沿用 Blender 接口的 Z-up 世界坐标，PopAct 坐标 [x,y,z] 对应 [x,-z,y]。forward 是 Blender 水平 XY 正面向量。可用 parts 为局部主体建立别名，值为 {objectId,part}，part 使用模型部件键或 GLB 节点名。required、exclude 和 subject 均可引用别名。设定实际画幅后以项目画幅拟合。critical_frames 是镜头内从零开始的帧号。提交时使用规划器的 follow、ROI、焦距和注视设定，时间线上的同一镜头只保留一套相机绑定。
+Plans use Blender's Z-up world coordinates. PopAct `[x,y,z]` maps to `[x,-z,y]`. The `forward` vector lies in Blender's XY plane. Use `parts` to define aliases with `{objectId, part}`, where `part` is a model part key or GLB node name. Reference aliases from `required`, `exclude`, or `subject`. Set the delivery aspect before fitting. `critical_frames` are zero-based shot frames. Use the planner's follow, ROI, focal length, and gaze settings. Keep one camera binding per shot.
 
-读取结果的 cameraPlans 回执，核对命中规则、拟合参数和抽查的构图、遮挡。如果返回 direct controls required，依据错误原因、原分镜和实际几何，在该计划补充 controls，按时间递增提供 t、position、target、lens_mm、shift_x、shift_y，覆盖 t=0 和 1。跨镜需精确接入时在 fallback_reasons 说明要求，按下文的连续性规则编排两侧控制点。按回执修正失败镜头，使用新 requestId 重新提交。读取保存的时间线并按成片帧率看实际画面。
+Read the `cameraPlans` receipts and check matched rules, fit parameters, framing, and occlusion. If the receipt says direct controls are required, use the reason, storyboard, and actual geometry to add `controls` with increasing `t` and values for `position`, `target`, `lens_mm`, `shift_x`, and `shift_y`, including `t=0` and `t=1`. Record exact cross-shot continuity requirements in `fallback_reasons` and use the rules below for both sides. Correct failed shots and resubmit with a new `requestId`. Read back the timeline and inspect playback at the delivery frame rate.
 
-按[工程 API](blender/workflow.md)读取场景、试拍并用 update_scene.cinematography 写入可编辑时间线。产品微距先找能正面读清标贴的机位，再用斜侧镜头交代厚度、孔沿和材质反光。检查两镜的起幅、途中和落幅，标贴在特写中应可读，斜侧应贴合目标面。高光遮住字时，用相同机位调整灯位或粗糙度复拍。
+For product macro shots, find a front-facing view that reads the label. Follow it with an oblique view that shows thickness, opening edges, and material reflections. Check the opening, middle, and end of both shots. Keep the label readable in the close-up and align the oblique view to the target surface. If a highlight covers text, adjust light placement or roughness and check the same camera again. [PopAct camera API](blender/workflow.md)
 
-### 生成与验收
+### Author and verify camera movement
 
-1. **微距接同一主体环绕时连续过渡。** 保留用户指定的段数、时刻和总长。换景别、改变观看侧、改拍同一主体的另一个部位，均不能作为硬切理由；分成多镜也只规定镜头结构。出现机位差距时，在原段内提前拉远转位，或重新选定环绕的起始方位并保留要求的总转角。这个边界只在用户明确指定硬切时才可硬切。其他镜头只有在明确的时间跳跃、换场或用户指定剪辑手法下才考虑硬切，并记录依据和视觉接点。
-2. **按镜头意图生成路径。** 环绕、弧线绕拍使用 `pathMode: "curve"`，按计划的方向、半径和转角布置机位。持续看同一部位时明确提交注视绑定。静物用 `gaze: { mode: "world", point: [...] }`，随主体移动的部位用 `lookAt` 加 `gaze: { mode: "local", point: [...] }`。重复的 `view.target` 只定义各机位的取景。直线插值用于真正的直线推拉或平移。视线要迁移时，沿运动过程改构图，并复核移向新目标的中间帧。
-3. **沿同一条轨迹接入环绕。** 同一主体的微距接环绕，先用一条连续的世界机位轨迹编排拉远、转位和入弧，再按原定时刻拆成可编辑的镜头。把从径向拉远转为绕行的弯道放在微距末段，接点前已沿环绕入弧切线移动。不同相机分别承接连续运动时，按工程 API 的世界速度与相邻键间隔换算两侧贝塞尔手柄。拆分后位置、朝向（含滚转）、有效视野和投影偏移相同，两侧沿同一方向以相近且非零的速度通过，转向和变焦也连续。生成时可先求同一条定时曲线再切分，或让两段共用世界空间速度向量来设置端点切线（按各自相邻关键帧的实际时间间隔换算）。在这个接点只缓动需要缓动的过程，保持过点速度。若连续揭示无法顺接，提前拉远转向或重选环绕入口，保留原分段和总转角。其他场合有明确停留意图时，可用渐停再起步。
-4. **从成片末帧倒推俯拍收幅。** 先定正向俯拍中主体的上下和留边，从环绕末态连续抬升。为整段轨迹指定连续的画面上方向，接近垂直时用明确的相机 `up` 或连续四元数保持姿态。只指定俯角和注视方向无法决定垂直俯拍的画面上下。沿选定方向回正并逐渐放慢，直到与末帧的朝向一致，再使用同一相机状态做停留。避免在最后一个关键帧单独替换朝向或画面上方向。保留注视绑定时，检查实际求值后的上方向和滚转仍连续。
-5. **通过运动检查再交付。** 从 `get_active_scene` 读回保存后的修订，按[工程 API 的运镜验收](blender/workflow.md#运镜验收)核对所有环绕、连续边界和俯拍收幅。同一主体的微距到环绕须同时通过机位与速度检查。硬切、接点前后趋近停住再改向、以及在接点突然启动都须回到分镜重排两侧轨迹并重新试片。末帧方向正确后仍要检查进入末帧的过程。发现折线拐点、注视漂移、突然加减速、收幅回摆或主体擦边时，修正并重新读回，按同一画幅重新导出受影响的帧段。缺少可求值数据或可看的输出时，记录具体未验证项。
+1. **Join a macro shot to an orbit on the same subject continuously.** Keep the requested number of shots, timing, and total duration. A change in framing, side, or featured part of the same subject still calls for a continuous transition. If the two views are far apart, pull back and reposition earlier in the original segment or change the orbit entry while keeping the requested sweep. A hard cut at this boundary requires the user's explicit direction. For other shots, consider a cut for a clear time jump, a scene change, or a requested edit. Record the reason and the visual cue.
+2. **Match the path to the shot.** Use `pathMode: "curve"` for orbits and arcs, following the planned direction, radius, and angle. Explicitly bind gaze when tracking the same feature. For fixed subjects use `gaze: { mode: "world", point: [...] }`. For a feature that moves with an object, use `lookAt` with `gaze: { mode: "local", point: [...] }`. Repeated `view.target` values define framing at individual views. Use linear interpolation for straight dollies and trucks. When attention shifts, adjust the composition along the move and check intermediate frames.
+3. **Enter the orbit on the same trajectory.** Plan a single world-space path for pullback, repositioning, and orbit entry. Split it into editable shots at the scheduled time. Place the turn from radial pullback to the orbit tangent near the end of the macro shot so the camera already travels along that tangent before crossing the boundary. Match world position, orientation including roll, effective field of view, and projection shift. Carry similar nonzero speed in the same direction through the join and keep rotation and zoom continuous. Split one timed curve or share the world-space velocity vector and convert it to Bézier handles using each side's real keyframe interval. Ease only where the motion calls for it and retain speed through the boundary. If the reveal fails to connect, pull back or turn earlier or choose a different orbit entry, while keeping the segment structure and total sweep. An intentional hold elsewhere may ease to a stop and restart.
+4. **Work backward from the final overhead frame.** Set the upright composition and margin first, then rise continuously from the end of the orbit. Keep the image up direction continuous. Near vertical, use an explicit camera `up` or continuous quaternions. Pitch and gaze alone leave overhead roll ambiguous. Turn toward the chosen final orientation while easing down to a stop, then hold the same camera state. Avoid swapping orientation or up direction on the last keyframe. Evaluate up and roll with the gaze binding active.
+5. **Check the saved motion before delivery.** Read the saved revision with `get_active_scene`. Check all orbits, continuous joins, and overhead finishes. A macro-to-orbit join on the same subject must pass position and velocity checks. Replan both sides if playback shows a hard cut, a near-stop followed by a turn, or a sudden start at the join. Inspect the approach even when the last frame is correct. Fix corners, gaze drift, speed spikes, a swing past the finish, or clipping at the frame edge. Read back the edits and re-export the affected interval at the same aspect. Record any checks that lack evaluable data or viewable output. [Camera motion review](blender/workflow.md#camera-motion-review)
 
-生成关键帧前，从入弧机位和速度向前倒推微距退出，把景别变化和转向分配到细节读清后的可用时间。若必须先朝环绕反方向摆动才能入弧，重选环绕方位。接俯拍时从正向末帧反推抬升路径，联合平移环绕的起止方位以保留规定转角，使主体投影沿分镜预定的方向回正。有意换向时保留分镜中的动作和时机。
+Before generating keys, plan backward from orbit entry position and speed. Allocate the available time after the detail is readable to pullback and turning. Pick a different orbit azimuth if the camera would first swing opposite the orbit. For an overhead finish, plan backward from the upright frame and shift both orbit azimuths together to preserve its total sweep. Keep intentional reversals and their timing from the storyboard.
 
-## Blender 工程
+## Blender projects
 
-仅编辑、检查和保存 .blend 工程，不调用 Blender 渲染预览图、静帧或视频。下文的画面验收仅使用已有画面或对应 PopAct 工程的原生导出。没有对应画面时标记未验证。下文适用于实际的 Blender 源工程，脚本以包内 blender/ 为根目录。
+Use Blender to edit, check, and save .blend projects. Use PopAct for new preview, still, and video exports. Use existing images or native exports from the corresponding PopAct project for the image checks below. Mark image checks unverified if neither is available. Resolve scripts from the package's `blender/` directory.
 
-来自建场 B 的视频工程，常驻执行器启动时检查绑定，将 motion_handoff 并入已有 scene_inventory.json。机位检查与制作脚本用 scene_inventory.get("motion_handoff") 获取参考相机、主体根、特写点、局部轴、曲线和可拍范围。镜头参数和动画直接引用这里的实际对象；将候选起中落幅与 reveal、closest_framing 对照后选镜。旧工程继续从场景清单选主体。
+For a video project from the scene-building handoff, the persistent worker checks bindings and merges `motion_handoff` into `scene_inventory.json`. Read `scene_inventory.get("motion_handoff")` for the reference camera, subject roots, detail targets, local axes, curves, and shooting limits. Reference the actual objects when authoring shots or animations. Compare opening, middle, and closing candidate frames to `reveal` and `closest_framing`. For an older project, choose subjects from the inventory.
 
-## 快速执行
+## Run the Blender workflow
 
-开始即用 Blender 后台打开指定工程并加载 [常驻执行器](blender/scripts/blender_worker.py)：命令参数为 `-b 源工程 -P blender_worker.py -- 本轮独占的新目录`。启动时自动发布 scene_inventory.json（真实对象、旋转模式、世界包围盒、父级和相机），ready.json 在采集完成后发布。从清单绑定主体并准备参数化制作脚本，脚本从 selected_shot_params 读取所选机位。首批覆盖几种有实际构图区别的视角与高度，共用动作起止、帧号和画幅设置。用 [shot_batch.scout](blender/scripts/shot_batch.py) 一次提交全部候选，回调按机位和帧号返回可序列化的几何检查结果，覆盖起止帧，遮挡或动作交会时纳入关键中间帧；汇总目标可见性及画框风险。比较检查结果后，有合适机位立即用同一文件的 dispatch 命令指定候选 ID 和理由，直接发布已准备的制作脚本。仅当全部候选均有可指出的具体缺陷时追加一批，保留首批失败理由。分别记录批量试拍开始、最后候选落盘、实际确认选择、制作作业入队和 worker 接单时刻；准备脚本、读取候选或等待选择均纳入交齐总墙钟，不挪到计时外。选定机位后，用一个作业调用 [run_selected](blender/scripts/selected_shot.py)，把动作、相机、实际求值检查及保存连续完成。把每个本地脚本先写成临时文件，再原子改名为唯一递增编号的 `*.ready.py`；按对应 result.json 接续，最后创建 stop 文件。任务共享场景和任务变量，异常保留，避免重载。直接路径的控制点补齐位置、目标、焦距与两个 shift 字段。分别记录接收、载入、选景、检查、保存和交付时刻。
+Open the specified project in background mode with `-b source.blend -P blender_worker.py -- new-run-directory`. The worker writes `scene_inventory.json` with objects, rotation modes, world bounding boxes, parents, and cameras. It writes `ready.json` when the inventory is complete. Bind subjects from the inventory and prepare a parameterized production script that reads `selected_shot_params`. [Persistent Blender worker](blender/scripts/blender_worker.py)
 
-## 从工程里选景
+Use a single `shot_batch.scout` call for the first set of genuinely different angles and heights, using common action times, frames, and aspect. Return serializable geometry checks by camera and frame, including endpoints and critical frames for occlusions or intersecting motion. Summarize target visibility and frame risks. As soon as a candidate passes, use the same script's `dispatch` command with the candidate ID and reason to publish the prepared job. Add a batch only when every candidate has a specific flaw and retain those reasons. [Batch scouting](blender/scripts/shot_batch.py)
 
-打开用户指定的工程，沿用帧率、画幅、像素宽高比、已有表演及真实场景尺度。识别可动对象、遮挡物、可拍摄区域和未建背面。按场景相机投影检查候选机位，优先选出轮廓清楚、前中远景可读、能呈现空间或动作特点的画面。对比起止帧的投影范围，写清移动后会显露什么；优先试能揭示空间层次、主体动作或细节的运动镜头。若移动没有增加可见信息、干扰主体动作，或局部调整后仍会穿模或穿帮，则用已试拍的好机位和 static 模板兜底。固定镜头同样按完整帧段验收，尤其检查运动主体经过时的遮挡和画框边缘。用户明确指定固定镜头时直接采用。
+Use one `run_selected` job to author action and cameras, check evaluated geometry, and save. Write each script to a temporary file, then atomically rename it to a unique, increasing `*.ready.py` name. Continue from its `result.json` and create the `stop` file when finished. Jobs share the scene and variables. Keep exceptions available and avoid reloads. Fill position, target, focal length, and both shifts on direct-path controls. Record receipt, load, first scout batch, last candidate written, actual selection, dispatch, worker acceptance, checks, save, and delivery. Include script preparation, review, and waiting in total elapsed time. [Selected shot runner](blender/scripts/selected_shot.py)
 
-沿有持续观看价值且能安全通过的路线连续拍。两个好机位之间持续遮挡或只有空走时可切镜。按动作完成和观众读清画面所需的时间取镜，保留用户指定的时间窗。规划交付用机位检查结果和简短分镜，每镜写明帧区间、主体动作、起止机位、观众要跟住的部位、相机的主要动作与切点。需要持续注视同一部位时，显式绑定注视点。在 PopAct 中，固定空间点使用镜头的 `gaze.mode=world` 和世界坐标 `gaze.point`；随对象运动的部位使用 `lookAt` 绑定对象，并设置 `gaze.mode=local` 和对象局部坐标 `gaze.point`。整机环绕先围绕主体中心，以近似恒定的半径和焦距试拍。叠加倾斜或拉远时，标出开始时刻和要显露的细节。用户要求确认时在此交接；已授权制作即可继续。
+## Scout a scene
 
-## 让对象和镜头配合
+Keep the project's frame rate, aspect, pixel aspect, existing performance, and world scale. Identify movable objects, occluders, shootable regions, and unbuilt backs. Check candidate camera projections for clear silhouettes, readable depth, and visible action. Compare first and last frames to identify what the move reveals. If movement adds no information, interferes with the action, or still creates collisions or exposed set edges after correction, use a tested view with the `static` template. Check the full duration for occlusions and edge clearance as objects move. Honor explicit requests for a locked-off shot.
 
-**按画面目标设计运镜。** 把指定运镜拆成起幅、途中、落幅，分别写清从哪一侧看、哪些部位须同时可见，以及移动要显露什么。按交付画幅检查这三个位置的投影，出现遮挡就调整机位高度、方向或行程。单张参考图只约束对应视角。
+Keep moving while the path safely reveals useful detail. An extended occlusion or empty travel between good views can justify a cut. Preserve the requested time window and allow time for the action and its result to read. Record each shot's frame range, subject action, starting and ending view, point of attention, camera action, and cut. Bind a world gaze for a fixed feature or a local gaze and `lookAt` for a moving one. Test a full-product orbit at roughly constant radius and focal length around the subject center. For any tilt or pullback, mark when it starts and what it reveals. Pause at the storyboard only if the user requested confirmation.
 
-**从收幅方向倒推末段轨迹。** 用户指定的收幅方向优先。未指定时，根据正常使用姿态、文字正向和操作区布局确定画面上下，将末帧单独作为产品图检查。若主体倒置，调整环绕起点或末段路径，同时保留要求的总转角和切点连续性。
+## Coordinate camera and object action
 
-连续揭示优先在同一条相机轨迹上安排镜头边界。先定切点要跟随的实体部位及其画面占宽，求出前镜末态，继承到后镜起态，再从该状态向新的展示角度运镜。需要换景别时，在分镜指定的一侧完成过渡。半周环绕围绕本次场景中的注视中心采样圆弧，按时间分配角度与机距，检查插值后的中段是否切过圆心；用相邻实际帧校准切点两侧的速度。刻意跳切则选定共同的形状或动作作为视觉接点。按成片帧率连看同一关注点从前镜离开到后镜稳定的短段。有意换景别时检查后镜的新目标能否立即辨认；意外跳位、占幅骤变或方向反转时，联调前镜出幅和后镜入幅，在原切点复看后再定稿。
+Plan the opening, middle, and end by viewing side, features that must remain visible together, and the intended reveal. Check all three at delivery aspect. Adjust camera height, direction, or travel to resolve occlusion. A single reference image constrains its corresponding view.
 
-每镜明确主要动作及其关键帧。检查对象层级、骨骼、轴心和可用动作，区分整件位移与部件运动。需要拆件或绑定才能实现的动作，明确标出所需工作。按对象实际能力制作：
+Derive the final orientation from the requested closing frame or, by default, normal use, upright lettering, and the control layout. Check that frame as a standalone product image. If it is upside down, adjust the orbit entry or ending path while preserving sweep and continuity.
 
-- 人与动物沿可行走表面移动；落脚、转身、抓取对齐支撑面和接触时刻。有骨骼和可用片段时优先复用。
-- 车辆和船沿道路、轨道或水面行进；多节车分别按前后支点过弯，检查轮轨和连接。可用 [RailPath](blender/scripts/rail_path.py) 沿两条实际轨头的配对截面中点按弧长取样，按刚性轴距定位后支点。用车体局部轴座对准两支点，按对象实际旋转模式写入关键帧；车轮绕自身轴用行程除以实测半径滚转。逐帧在求值后的网格核对轮轨横向误差、轮底支撑、车体方向与站台侧净距，转弯处加密。停稳后再开启站台侧车门。
-- 飞行物按翼展或旋翼扫掠范围留出净空；固定翼转弯保持前进，悬停按飞行器能力选用。
-- 门、机械和输送设备依实际转轴、导轨、行程与传动顺序运动；抓取物随夹具移动，放下后落在承托面上。
-- 植被、旗布、落叶和水面按区域风向或流向运动，幅度与尺度相称。只安排镜头内有表现价值的运动。
+For a continuous reveal, pick a physical feature and its on-screen width at the boundary. Carry the previous shot's ending camera state into the next shot. Change framing on the side specified in the storyboard. Sample a half orbit around the actual gaze center, schedule angles and distances, and check that interpolation stays on the arc. Use adjacent evaluated frames to calibrate speed across the join. For a deliberate jump cut, match a shape or action. Watch the attention point across the cut at delivery frame rate. Fix jumps in position, scale, or direction on both sides while retaining the cut time.
 
-## 用本地模板落实选定机位
+Specify the principal action and its keyframes. Inspect hierarchy, bones, pivots, and available actions. Distinguish rigid root movement from articulated motion and mark work that needs separation or rigging.
 
-读取同级 [相机模板 Skill](blender/references/blender-camera-template-v4/workflow.md) 和[调用接口](blender/references/blender-camera-template-v4/references/template-api.md)。绑定真实主体、朝向、动作帧与障碍物，用其 camera_templates.plan_local 匹配并适配。模板提供运动形态，实际起落幅由选景决定。
+- **People and animals.** Use walkable surfaces and match footfalls, turns, and grabs to the corresponding support and contact times. Reuse rigs and action clips where available.
+- **Vehicles and vessels.** Follow the road, track, or water. Position articulated vehicles from front and rear support points and check tracks and couplings. For rail, use `RailPath` to build the centerline from both rails, sample by arc length, and locate the rear support at the rigid wheelbase. Derive the car orientation from both supports and key its actual rotation mode. Compute wheel rotation from travel distance and measured radius. Check lateral wheel error, support, heading, and platform clearance per frame. Increase sampling on turns. Open the platform-side door after the vehicle stops. [RailPath](blender/scripts/rail_path.py)
+- **Aircraft.** Check clearance along the wings and their swept path. Fixed-wing aircraft keep moving through turns. Model hovering only when the aircraft can hover.
+- **Doors, machinery, and conveyors.** Follow actual axes, rails, travel limits, and operating order. Time a grab to clamp closure, release to opening, and landing to the support surface.
+- **Vegetation, flags, leaves, and water.** Use plausible wind or flow and scale the motion to the scene. Animate visible actions that serve the shot.
 
-| 镜头 | motions | 轨迹 ID |
+## Apply local camera templates
+
+Use `camera_templates.plan_local` to fit the actual subject, direction, action frames, and obstacles. The template supplies the motion type. Use the chosen view to set the actual last frame. [Camera template workflow](blender/references/blender-camera-template-v4/workflow.md) · [Template API](blender/references/blender-camera-template-v4/references/template-api.md)
+
+| Camera movement | `motions` | Template IDs |
 |---|---|---|
-| 推、拉 | push、pull | 1、10 |
-| 升、降 | rise、descend | 5、13 |
-| 左平移、右平移 | truck_left、truck_right | 12、4 |
-| 固定 | static | 3 |
-| 左绕、右绕 | orbit_left、orbit_right | 2、11 |
+| Dolly in and out | `push`, `pull` | 1, 10 |
+| Rise and descend | `rise`, `descend` | 5, 13 |
+| Truck left and right | `truck_left`, `truck_right` | 12, 4 |
+| Locked off | `static` | 3 |
+| Orbit left and right | `orbit_left`, `orbit_right` | 2, 11 |
 
-推拉使用机位位移。左右平移以起幅相机的水平右轴为基准，保持机位高度，直线向左或向右移动。沿途有前景视差或能显露主体侧面时，可将平移纳入首批机位检查；适配后核对实际位移方向和侧向净空。调整模板行程、高度或环绕半径，使适配后的实际相机仍拍到选定画面。需要摇镜时，用模板包内 direct_paths 固定机位、改变朝向，记录为直接生成。模板未命中或局部修正后仍不合适时，只对该镜使用直接路径并记明原因。用 apply_paths 应用到本序列；评估应用后的实际相机、切点和场内动画。
+Use camera translation for a dolly. A truck moves left or right along the opening camera's horizontal right axis at constant height. Scout a truck when it adds foreground parallax or reveals a side, then check direction and lateral clearance. Adjust template travel, height, or orbit radius to retain the chosen composition. Use `direct_paths` for an in-place pan and record it as a direct path. Fall back per shot when no template matches or local adjustments fail. Record the reason, apply paths with `apply_paths`, and evaluate the actual cameras, cuts, and scene animation.
 
-## 逐镜验收
+## Check each shot
 
-1. **整段运镜不穿模。** 按实际播放区间和当帧求值后的场景检查动画，包括运动主体、实例及变形网格。用相机位置、实际焦距和近裁切面四角确定需留空的体积，检查与附近几何的相交及相邻帧间的扫掠。贴近障碍、快速移动、急转或运动物交会时在帧间加密。切镜两侧分别检查，切点两机位之间不构成运动路径。
-2. **最终取景框不穿帮。** 在最终画幅、活动相机、实际可渲染对象可见性下检查每个输出帧的完整画面，可用内存帧或连续静帧检查。重点查看四角、边缘、新显露区域、最大遮挡与切点前后；疑似问题按正式分辨率复核。检查露出的布景边界、空背面、缺失几何、模型内部及近裁切削面。有意的前景遮挡须服务于显露时机，且遮挡结束后主体清楚。固定镜头同样检查经过画面的动态对象。整机展示沿全段检查应完整入画的轮廓，在最靠近画框的位置核对机距和构图。微距按预定裁切检查关键细节，切出前连看画面四边，确认移镜末段的布景仍覆盖完整画幅。为避免出框而拉远后，按交付尺寸确认主体占幅仍足以看清目标部位。
+1. **Collision clearance.** Evaluate the scene across the full playback interval, including moving subjects, instances, and deformed meshes. Use camera position, actual focal length, and the four near-plane corners to check the required clear volume and its sweep between frames. Sample more densely near obstacles, fast moves, sharp turns, and intersecting motion. Reset the sweep at a cut and check each side.
+2. **Frame coverage.** Inspect the full exported image at delivery aspect using the active camera and actual render visibility. Check all edges and corners, new reveals, peak occlusion, and both sides of cuts. Review suspect frames at delivery resolution. Check for exposed set edges, unfinished backs, missing geometry, visible interiors, and near-plane clipping. Time intentional foreground occlusion to the reveal. Check moving objects in locked-off shots too. For a full-product shot, inspect silhouette clearance throughout. In a macro, verify the intended crop and check all edges through the end of the move. After widening a frame for clearance, verify the feature still reads at delivery size.
+3. **Stable motion and readable attention.** Watch the full shot at delivery frame rate. For a continuous subject across a cut, follow the same feature from before the cut until the next shot settles. Check placement, scale, direction, and silhouette separation. Check gaze drift and speed between keys. If motion jitters, mark the interval and track two recognizable features frame by frame. Compare displacement, direction, and spacing for reversals, speed changes, and scale rebound. During an orbit or tilt, track a near-center feature for framing and an outer feature for orientation. Track the full orbit for sustained jitter or nearby frames for an isolated jump. Replay at speed and check fine teeth and lit edges for aliasing. Compare position, gaze, distance, and interpolation at problem frames. Adjust entry and exit speed and turn timing within the planned duration. If the next shot starts nearly at rest, watch from the previous main action through the next settling point and confirm the reveal timing and framing. Redistribute a concentrated turn within the requested duration and sweep.
 
-3. **运动稳定、关注点可跟随。** 按交付帧率原速看完整镜。需要跨切点连续跟随时，选两镜都能辨认的同一部位，从切前连看到后镜就位，检查它的位置、画面尺度、运动方向，以及轮廓能否与背景分开。对持续注视的镜头，按交付帧率检查相邻关键帧之间的注视点漂移和速度变化。出现抖动时先标出起止帧，逐帧跟踪两个持续可辨的部位。比较各点位移的方向与大小、两点间距的变化，定位意外反向、速度突变或占幅回弹。环绕或俯仰时选一个靠近转动中心的特征和一个外缘特征，用中心点检查构图，用外缘点检查姿态变化。持续抖动时跟踪完整环绕，局部跳跃时连看异常点前后的位移和速度。原速复看同段，并按交付尺寸检查转动中细齿和外缘的亮边是否出现锯齿。对照问题帧检查相机位置、注视点、机距和关键帧插值，再按预定时长调整进出速度与转向。后镜从接近停稳处起步时，原速复看从前镜主要动作到后镜就位的全段，检查是否急翻或意外停顿，以及新结构是否按预定时机显露。连续跟随还要确认目标可辨、运动方向衔接、沿途留边。若转角集中，可在指定时长和总转角内重新分配。
+Use the dependency graph to distinguish static obstacles from animated objects, instances, and deformations. Build a static index from evaluated bounds. When lazily constructing exact surfaces at another frame, reacquire the current evaluated object or snapshot the reusable surface at the original frame. Refresh dynamic bounds at each sample. Filter with the near-plane volume and swept bounds, then check candidate meshes. Apply the same method for moving subjects. Project a rigid object's eight bounding-box corners first and check actual vertices if any corner leaves the frame. Surfaces can fully contain one another without intersecting. Check for containment or mark it unverified. Sample fast turns and close passes densely. Review finished frames individually, using a low-resolution contact sheet to locate suspect frames for larger review. Use projections and rays as geometry checks. [Geometry screening tools](blender/scripts/fast_geometry.py)
 
-几何检查优先用 [几何筛选工具](blender/scripts/fast_geometry.py)。先按依赖图区分静态障碍与随时间变化的对象、实例和变形体。静态索引用求值包围盒建一次；跨帧懒建精确表面时重新取得当前求值对象，或在同帧将需要复用的表面固化。动态索引每个采样时刻刷新。以相机近裁切体和相邻时刻扫掠包围盒批量筛选，候选才取网格做精查；运动主体相交检查同理。刚性主体先用八角包围盒批量投影，全部入框即可排除出框风险；有角出框时再投影真实顶点。网格表面无交线仍可能完全包含，对包围候选查内部或明确未验证。快速旋转和擦边区间加密；切点重置扫掠起点。画面检查逐帧看正式图，可以低分辨率联系表定位再放大可疑区域，记录可见问题；射线和投影不能替代画面验收。
+Treat template `assess` as a sampled first pass. Record the shot, checked range, problem frames, and correction per check. Mark unchecked intervals and unavailable views. Correct path, camera, focal length, or cut locally first, then recheck the affected shot and adjacent cuts. Mark a shot approved when all required checks pass.
 
-模板 assess 是采样初筛。各项分别记录镜头、已查帧段、问题帧和处理结果；抽样或无法查看的部分标记未验证。发现问题优先局部调整路径、机位、焦距或剪切点，再复核受影响的完整镜头和相邻切点。仅各项均通过的镜头可标为验收通过。
-
-按请求交付分镜或另存的可编辑动画工程。仅有 .blend 工程时，说明无法直接从该工程导出成片。
+Deliver the storyboard or an editable animation project as requested. A .blend-only handoff does not include a video export.

@@ -128,9 +128,8 @@ test('bundled skills are available offline on first use and honor overrides and 
   await mkdir(override);
   await writeFile(join(override, 'SKILL.md'), '---\nname: ' + name + '\ndescription: Custom workflow\n---\nUse custom steps.');
   await restarted.install(override, (await restarted.preview(override)).doc);
-  assert.deepEqual((await restarted.list()).filter(item => !item.bundled).map(item => [item.name, item.enabled]), [[name, false]]);
-  await restarted.setEnabled(name, true);
   assert.equal((await restarted.read(name, true)).instructions, 'Use custom steps.');
+  await assert.rejects(restarted.read(name, true, 'bundled'), /unavailable/);
   await restarted.remove(name);
   await assert.rejects(restarted.read(name, true), /unavailable/);
   await restarted.setEnabled(name, true);

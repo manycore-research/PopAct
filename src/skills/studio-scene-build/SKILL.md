@@ -1,119 +1,109 @@
 ---
 name: studio-scene-build
-description: 根据参考图在 PopAct 或本地 .blend 工程中搭建高还原、细节丰富的可编辑场景。适用于影视、游戏和电商场景的建模、环境布置、资产生成组装、材质灯光、静帧和产品或场景视频交付。
+description: Build detailed, editable scenes from reference images in PopAct or a local .blend project. Use for modeling, environment layout, asset generation and assembly, materials, lighting, and delivery of stills or product and scene videos for film, games, and commerce.
 metadata:
   version: "2026-12-08.79-draft"
 ---
 
-# 场景搭建初稿
+# Scene Build Draft
 
-进度和交付说明按实际操作使用“本地建模”“局部灯光优化”“PopAct 本地导出”。PopAct 工程的预览和交付静帧用 `export_viewport` 导出。介绍整体流程时用“本地三维制作流程”。交付 .blend 分镜文件时，链接标为“可编辑分镜工程（.blend）”。用户询问具体软件、需要安装或选择程序路径、排查兼容性问题时，明确说明 Blender。
+Use progress and delivery terms that reflect the actual work, such as “local modeling,” “local lighting adjustments,” and “PopAct local export.” Export PopAct previews and stills with `export_viewport`. Describe the overall workflow as local 3D production. Label .blend storyboard links “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
-## 交付 PopAct 产品工程
+## Deliver an editable PopAct product project
 
-从参考图搭建可编辑产品并交付 PopAct 工程时，按[PopAct 工程 API](blender/workflow.md)创建工程，用 update_scene 保存对象。建场后通过 update_scene.cinematography 保存时间线。先用原生几何或场景 Python 搭外壳、开口和承载面，使用现有 GLB 或已配置的图生服务补充复杂资产。图生不可用时用现有资产或原生几何继续，并记录会影响交付镜头的还原差异。遇到可辨识的平面字样或铭牌，按[产品贴标](references/product-decal.md)绑定原图标贴并核对正面与斜侧。
+Create the project with the PopAct API and save objects with `update_scene`. Save the timeline through `update_scene.cinematography` after layout. Build shells, openings, and supporting surfaces with native geometry or scene Python. Use existing GLBs or configured image-to-3D generation for complex assets. If generation is unavailable, continue with found assets or native geometry and record differences that affect delivery shots. Bind original artwork to recognizable flat labels or nameplates and check it from the front and from an oblique view. [PopAct project API](blender/workflow.md) · [Product decals](references/product-decal.md)
 
-金属与玻璃占据主要画面时，分别建立表面材质、孔槽和凸起件。只把字标和刻度裁成透明底贴标，让裸露基材接收灯光。用中性矩形面光照亮产品，调整灯的宽度和入射角，从两个斜侧机位确认亮带在表面移动，本色及字标仍清楚。
+When metal and glass dominate the frame, model their surfaces, openings, and raised pieces separately. Crop text and scales into transparent decals so the exposed substrate responds to light. Use a neutral rectangular area light. Adjust width and incidence angle and check from two oblique cameras that the highlight travels across the surface while color and markings remain readable.
 
-结构线稿中的活动连接按最终镜头拆解。沿图中可见的转轴、两侧承接件、搭接边和活动间隙建立几何，将它们归入同一主体。从揭示该结构的实际机位按交付尺寸试拍，确认能指出相连的两件和转动轴线。被外壳吞没时调整接合处轮廓、间隙或机位，图中未交代的内部机构保留简化。
+Separate moving connections in structural drawings according to the final shot. Model the visible pivot, supports on both sides, overlapping edges, and clearance. Keep them under the same subject. At delivery size, use the actual reveal camera to verify that both connected parts and the axis read. Adjust the joint profile, clearance, or camera if the shell hides the connection. Keep undocumented internal mechanisms simple.
 
-完成原生布局后，交给 studio-camera-motion 的 PopAct 流程编排镜头。已有工程按实际对象和修订接手。
+Hand off the completed layout to the PopAct workflow in `studio-camera-motion`. For an existing project, use its actual objects and revision.
 
-## Blender 工程
+## Blender projects
 
-以下步骤适用于交付 Blender 工程或处理用户指定的 Blender 源工程。仅建模、检查几何和保存工程，不调用 Blender 渲染预览图、静帧或视频。下文的画面检查仅适用于已有图像或对应 PopAct 工程的原生导出。包内 Blender 命令以 blender/ 为脚本根目录。
+Use these steps for a Blender deliverable or a specified Blender source project. Use Blender for modeling, geometry checks, and saving the project. Use PopAct for new preview, still, and video exports. Use existing images or native exports from the corresponding PopAct project for the image checks below. Resolve package scripts from `blender/`.
 
-收到参考图后，用本地 Blender 创建工程。技能在当前客户端会话里执行，图生只用客户端已配置的接口，见[启动说明](blender/references/runtime.md)。以下顺序用于从空工程搭建；已有可用工程时从相应步骤接手。按本次授权安排素材生成和工程交付。
+Create the local Blender project from the reference in the current client session. Use only client-configured image-to-3D APIs. Start at the relevant step when a usable project already exists. Follow the user's authorization for asset generation and delivery. [Session setup](blender/references/runtime.md)
 
-## 1. 把图像关系转换成场景参数
+## 1. Convert image relationships into scene parameters
 
-视频任务先从用户要求确定主体动作、最近景别、需要显露的侧面或接口，再拆资产和准备图生输入。整体刚性运动可整件生成并保留根节点；需要相对运动时沿真实接缝拆分，给活动组定义局部转轴、装配轴或路径与零位。只细化镜头会看清的背面、厚度、倒角与印字。独立生成单元沿用并发路由。
+For video, identify the main action, closest framing, and side or interface that must be revealed before splitting assets or preparing generation inputs. Generate a rigid subject as a whole and retain its root. For relative motion, split along actual seams and give each movable group a local pivot, mating axis or path, and rest pose. Detail the backs, thickness, bevels, and markings that will read in the shots. Independent generation jobs can run concurrently.
 
-沿主要平行线估计消失点、地平线和相机姿态；取可辨支撑面作为世界基面，一个有尺度依据的主体作为比例尺。沿剪影转折点取样，记下每个主体的图中占幅、底部落点、主轴、前后遮挡及材质分区。为地形画山脊线和岸线，为建筑画柱网和层高，为圆形器物画纵截面。缺少绝对尺度时选一个统一估值，后续关联对象共用。将这些参数写入本案建模脚本；同一条轴线、路径和截面只定义一次。
+Estimate vanishing points, horizon, and camera pose from visible parallel lines. Use an identifiable supporting surface as the world reference plane and a known subject as scale. Sample silhouette turns and record image coverage, ground contact, main axis, occlusion order, and material regions. Trace ridges and shorelines for terrain, column grids and story heights for architecture, and axial profiles for round objects. If absolute scale is unknown, choose a consistent estimate for related objects. Store the parameters in the modeling script and define each shared axis, path, and profile once.
 
-### 首次读图内完成候选评分与派发
+### Score and route candidates during the first reference pass
 
-先执行用户指定的分工，复用已有可用原型。连续地形、水面、天空云雾和承担空间关系的硬装骨架直接交 Blender。镜头始终遥远、只读得出体量和分布的配景用本地体块或阵列。在首次读图内按以下顺序确定评分单元。
+Use the user's specified division of work and reuse suitable existing prototypes. Model continuous terrain, water, sky, fog, and the structural framework directly in Blender. Use local primitives or arrays for distant scenery that reads only as mass and distribution.
 
-**确定整体归属。** 以交付镜头中需要辨认、操作或复用的完整主体为候选。属于同一主体或固定组合的部件，若相对位置固定且共同决定整体轮廓、比例或关键留白，合为一个评分单元。只在画面中邻接或遮挡、实际独立落位的对象分别归属。局部遮挡、裁图难度、部件名称、材质分区、颜色差异和预估分数均不能单独作为拆分依据。
+**Determine what belongs together.** Score each complete subject the viewer must recognize or the project must animate or reuse. Group fixed parts that jointly determine silhouette, proportions, or significant gaps. Score adjacent or overlapping objects separately when each has an independent placement. Partial occlusion, cropping difficulty, part names, materials, colors, and estimated scores do not justify splitting on their own.
 
-**按交付需要拆分。** 命中以下任一条件时，只拆到满足该条件所需的最少单元；其余部分保持整体。
-- 任务要求相对运动、独立拆装或单独编辑。以实际操作组为单位，始终共同运动且无需单独编辑的部分归为一组。
-- 接口必须精确配合、贯通或承重，整件导入后难以通过局部修整达到要求。沿真实接缝分出需要独立控制的接口或组件。
-- 原型确需在其他位置独立摆放或复用。相同几何只制作一次，实例分别设置姿态与材质。
-- 已确认整件超过所选生成服务的硬上限。沿可重新定位的接缝拆分，并保留组装依据。
+**Split only as far as delivery requires.**
 
-**先定边界，再评分。** 整件制作时只给整体评分。拆分时在已有计划中记一行“整体 → 制作单元｜触发条件｜对齐依据”，保留整体轮廓、相对尺度与接口位置，只给实际制作单元评分；同一几何只归属和派发一次。
+- For relative motion, independent assembly, or separate editing, split by the actual moving or editable groups. Keep parts together when they always move together.
+- For a precise fit, through-opening, or load-bearing interface that cannot be corrected locally after import, split out the necessary component at a real seam.
+- For a prototype that needs independent placement or reuse, build shared geometry once and give each instance its own pose and material.
+- If the whole exceeds a confirmed service limit, split at seams with recoverable assembly references.
 
-带字商品并行准备原标签，回件后按正式画幅检查并按需贴回。
+**Set boundaries before scoring.** Score the whole when it is built as one unit. When splitting, record the complete subject, production units, trigger, and alignment references in one plan row. Preserve the overall silhouette, relative scale, and interface positions. Score and route each production unit once. Prepare original labels for printed goods in parallel and reapply them as needed after checking the returned asset at delivery aspect.
 
-本次读图一次给出四个整数：可见复杂细节 0–30，轮廓及关键局部的还原需求 0–30，单件在镜头中的可见度和辨识作用 0–30，原型在其他清晰可见位置的复用贡献 0–10。一次性物体复用为零。每个候选仅留一行：对象 ID｜四项分数｜合计｜图生或 Blender。合计 ≥79 走图生，其余本地建模。省略评分理由，直接在现有建场计划中完成，无需第二次读图或模型复核。
+Assign four integer scores during the first pass: visible complexity 0–30, fidelity of silhouette and key details 0–30, shot visibility and recognition 0–30, and prototype reuse in other clearly visible placements 0–10. Score one-off reuse as zero. Record object ID, the four scores, total, and route. A total of **79 or more** goes to image-to-3D generation. Route the rest to local modeling. Record the score in the existing build plan without a second reference review or separate rationale.
 
-评分行保存为 JSON 数组，每行含稳定英文 id、对象名 name、四项整数 scores、route（图生／Blender）。仅图生行同时填写 bbox、category、prep。bbox 用按 EXIF 正向显示的原图，以左上为原点，归一化到 0–1，顺序为左、上、右、下。框住单个原型或选中的固定组合，留足可见轮廓，尽量避开邻物；同型实例取最清楚的一件。category 按[现有资产子类](blender/references/asset-review.md)填写，无法归类时填“待归类”。prep 选直送、裁切或局部补图：原图已是清晰单品图可直送；清晰可裁则裁切；关键形体被遮挡才补图。
+Store the rows as a JSON array. Every row has a stable English `id`, an object `name`, four integer `scores`, and a `route` of `image-to-3d` or `Blender`. For `image-to-3d` rows, add `bbox`, `category`, and `prep`. Measure `bbox` on the EXIF-oriented source from the top left, in normalized left, top, right, bottom order. Include one prototype or fixed group, retaining the visible silhouette and avoiding neighbors where possible. Use the clearest instance. Choose an asset category or use `unclassified` when none applies. Set `prep` to `source` for a clear single-item source image, `crop` for a usable crop, or `repair` when occlusion hides an essential feature. [Asset categories](blender/references/asset-review.md)
 
-直接运行 python scripts/prepare_inputs.py 原图 scores.json 新输出目录，从图生行生成 pending.json 并实际裁图。原始裁图用于核对；直送保留原文件，需补图的裁图留作底图，完成后再加入就绪批次。仅将 ready.json 交给[客户端图生 API](references/configured-generation.md)。来源、原型和分数沿用同一行；无需模型另列派发清单。备图耗时记入 preparation.json。
+Run `python scripts/prepare_inputs.py reference.png scores.json output-directory` from `blender/`. The script writes `pending.json` and creates crops for review. The `source` mode keeps the source file. Use a `repair` crop as the starting point and add it to the ready batch once repaired. Send only `ready.json` to the configured generation workflow. Preserve source, prototype, and scores together. The script records preparation time and per-item status in `preparation.json`. [Configured generation workflow](references/configured-generation.md)
 
-## 2. 从空工程搭出可继续加工的骨架
+## 2. Block out an editable scene
 
-### 几何与表面通则
+### Geometry and surface guidelines
 
-从空场建近景主体时，先在原图上定位能辨认产品的标识、开口与配合面，用轮廓宽度归一化记录其位置和大小。以承载面为基准确定开口、接缝和凸起的截面。对镜头可辨的开口做出外缘、内壁及可见的内衬，从斜视和侧光下观察内壁遮挡与孔沿亮暗；试拍中内凹读成外凸时，回修截面并用同机位复拍。独立附件按最终整组机位分开投影。图生未提交或回件缺失时，把同一组部位交给本地建模，保留原字标或图案做表面贴图。用临时体排机位后，在交付最近景别试拍成品部件；看不到参考中的内壁、层次或字形时，先在原机位修正该部件，再铺开其余镜头。
+For a near-view subject, locate recognizable markings, openings, and mating faces in the reference. Record their positions and sizes relative to the silhouette width. Use the supporting surface to establish cross-sections for openings, seams, and raised features. Model visible opening rims, inner walls, and liners. Use an oblique view and side light to check occlusion and shading. If a recess reads as a bump, correct its section and shoot again from the same camera. Check accessories separately from the final group cameras. If generation is unavailable, build the same parts locally and retain source markings as textures. Block out views with proxies, then test finished parts at the closest delivery framing. Correct missing walls, layers, and letterforms from that camera before refining other views.
 
-**先校准整体，再细化零件。** 匹配参考机位和主体占幅，叠看整体轮廓，比较主体宽高、突出部位的中心、部件间隙及连接处的曲面走向。先修主体截面和装配位置，再加接缝、倒角与小件。
+**Match the whole before refining parts.** Align the reference camera and projected size. Overlay silhouettes and compare width, height, centers of protrusions, gaps, and curvature at joints. Fix the main section and assembly positions before adding seams, bevels, and smaller pieces. With reused models, check the recognizable features from the reference angle and record which came from the asset and which changed. Inspect an uncertain profile from a clearer angle before editing.
 
-复用模型时，从接近参考图的角度核对最有辨识度的细节，在建场记录中注明哪些来自原资产、哪些经过本次修改。轮廓存疑时换到能看清该结构的角度，确认形体偏差后再修模。
+- **Verify the surface carrying the effect.** Check the geometry and channels for coatings, directional machining, and reflections between layers. Compare adjacent base colors under neutral light at fixed camera and exposure. Switch to delivery lights and move the camera briefly to distinguish coating reflections, grain direction, and details below. Correct base color or binding if neutral light already shows a cast. Adjust lighting if only the delivery setup loses separation. Add any missing surface.
+- **Check imported materials.** For material-dependent close-ups, test under neutral light in the delivery renderer. If distinct components read as the same color, check assignments and sampled base-color texture regions. If the texture differs but the frame does not, inspect binding, UVs, and overrides. If the sampled region is wrong, correct it from a reliable color reference or assign a separate material. Use line drawings to establish structure.
+- **Light metal according to its finish.** Identify brushed, bead-blasted, or polished surfaces. Give each surface bright and dark reflections. Use a short camera move to track the highlight over flats, turns, and bevels. Check that the full-product shot conveys light direction and that machining remains legible at delivery size. Distinguish the clear coating's reflections from the underlying grain during the move. For flat gray metal, tune reflector size and direction first, then roughness and grain.
+- **Calibrate base color and reflections separately.** Match camera, exposure, and white balance to the color reference. Under neutral light compare midtones clear of highlights, deep shadows, and openings. Under delivery light compare reflection strength, shape, and gradient. Keep both frames. A scene-wide cast calls for checking white balance and ambient light. For a local cast under neutral light, check material assignment, base color, and textures. Compare flat polygonal patches against mesh faces and material regions to locate a normals, binding, or reflection issue. Compare color-critical neighbors together at reference framing. If only delivery lighting causes the change, adjust the direction, size, or color of lights and reflectors. For dense holes and grooves, compare solid midtones in close-up and the integrated value at playback size. Inspect coverage, inner-wall shadows, and texture sampling if the area darkens only after scaling. Change one class of variables at a time and recheck both materials from the original full-product camera.
+- **Retain negative space at openings.** Measure part outline, opening, and offset together. Preserve the direction and length of any open end. Compare the gap from the reference and use an oblique view to distinguish a recess, a protrusion, and a color change.
+- **Model physical thickness where needed.** Give assembled parts and visible profiles or walls real thickness. Join intentionally continuous boundaries and preserve openings and gaps. Keep intentionally single-sided surfaces and check orientation and visibility.
+- **Check shallow relief.** Record observable boundaries, relief direction, and transition width. Mark depth or relief direction uncertain when the single view is ambiguous. Hold reference-like camera, subject size, and exposure. Move broad soft light to each side and check shading. Inspect the side or section for height, steps, and transitions relative to the support. Reduce unsupported height differences. If a nearly flat section still reads as raised or recessed, inspect edge normals and reflections. Recheck shading, edge shadows, and adjacent finishes at delivery size. Confirm recesses read inward and smooth transitions have no extra step.
+- **Allocate detail by the closest shot.** Model thin edges, layers, and gaps that alter silhouette, occlusion, or highlights. Put fine machining texture in the material at real scale and direction. Check the closest and an oblique view. Compare small type, pattern density and contrast, and opening-wall shading at matched panel size.
+- **Choose geometry or material by the visible effect.** Use the supporting material for color, reflection, transparency, or microrelief limited to the designed area. Use geometry for changes to silhouette, visible side walls, or independent motion. Clear duplicate and near-coplanar surfaces and unintended intersections. Restore designed contact, fit, or clearance while retaining motion freedom.
+- **Check delivery views.** Verify thickness and boundaries in close-up, oblique view, or section. During movement and light sweeps check flicker, intersection, and material leakage. Compare at matched angle, subject size, and exposure, changing one group of variables at a time. Inspect silhouettes, material boundaries, and reflections in close-up, then compare product color and tonal separation in the full composition. If a better highlight flattens nearby surfaces or weakens a dark edge, narrow light coverage or change incidence. Sample the same area using the same method. Inspect facets and ripples at the closest macro frame. Trace protruding parts to their ends in the full shot to check silhouette separation. Confirm that pale markings on pale housings remain readable with the intended shell shading. Inspect local geometry for unreadable opening rims or inner walls.
+- **Check the set.** For a low-key shot, fix product lighting and exposure while adjusting the background material or light. Recheck dark silhouettes, target reflections, and adjacent values in close-up, newly exposed areas, and the wide view. Look for banding on oblique floors and large backgrounds after pullback. Compare the same frame before and after encoding to isolate material, geometry, lighting, and encoding issues.
+- **Diagnose edge flicker during motion.** Watch at delivery speed and compare original and playback sizes. Mark affected areas and intervals, then step through to see whether highlights break or move continuously. With path and exposure fixed, adjust reflector width or direction for narrow highlights. For edge stepping without highlights, compare higher sampling or a higher-resolution downsample. For flicker fixed to a seam, check overlapping faces and bevels. Keep encoding fixed across these tests. If flicker appears only after encoding, compare encodes of the same sequence. Replay at speed and record any remaining intervals.
 
-自建、导入和编辑资产时，按表面在交付中的用途决定做法。
-
-- **按可见表面核对材质。** 当效果依赖覆盖层、定向加工纹或层间反射时，先确认对应表面及材质通道实际承载该效果。固定曝光和机位，同框检查相邻表面在中性光下的底色，再切交付光并短距离移镜，辨认反射经过的层、纹向及下层细节。中性光已偏色时查底色和绑定；仅交付光丢层次时调照明；承载表面缺失时先补模型。
-- **导入后检查材质。** 当特写依赖部件间的材质差异时，正式布光前先在交付使用的渲染器里，以固定机位和中性光试拍。若彩色参考中底色有差异的部件在试拍中呈现同色，先核对各部件的材质绑定，再检查实际采样的基础色贴图区域。贴图有色差而画面没有时，检查贴图绑定、UV 和材质覆盖；采样区域本身颜色不符时，依据可靠的彩色参考修正该区域，必要时单独分配材质。结构线稿可用于核对部件位置，配色另取彩色依据。
-- **按金属表面处理方式布光。** 根据参考区分拉丝、喷砂或抛光，让同一表面映出亮面与暗面。用短运镜观察反射带经过平面、转角和倒角的变化。在整机机位确认相邻面的明暗过渡能交代光向。定向加工纹在交付尺寸应能读出纹向，带透明覆盖层时，移镜检查覆盖层反射和下层纹理能否分别辨认。若整面呈均匀灰色，先调反射面的大小与方向，再校准粗糙度及纹理方向，并回到整机景别确认质感。
-
-- **分别校准底色和反射。** 需要还原产品配色时，以原始彩色参考为准。固定接近参考图的机位、曝光和白平衡，先在中性光下选取避开高光、深阴影和孔隙的中间调，核对各部件底色的色相和明度。再切回交付灯光，对照参考检查反射的强弱、形状和渐变。保留两种灯光的同机位帧。主体和背景一起偏色时先查白平衡与环境光；中性光下仅局部偏色时查材质绑定、底色与贴图。平整表面若出现突兀的多边形色块，固定机位换中性光复拍，结合分界与网格、材质分区的位置关系检查法线、绑定或环境反射。相邻材质的配色影响辨识时，让两者在整机画面中同框，比较实面中间调的相对明暗与色相，对齐参考的视角和主体占幅。交付灯光下才出现偏差时，检查金属映出的亮面和暗面，调整光源或反射面的方向、面积与颜色。网孔、刻槽等密集区域同时看近景实面的中间调和最终播放尺寸下的综合色；仅缩小后显暗时查细节占比、内壁阴影与纹理采样。每次调整一类变量，用原整机机位复核两种材质。
-
-- **按安装开口保留留白。** 同时量取部件外轮廓、安装开口和部件在开口中的偏置。对一端留空的结构，保留留空的方向和长度；从参考视角核对空隙形状，再用斜视图区分凹槽、凸起与表面色差。
-
-- **表达实体结构。** 凡需表现体积、截面、内外壁或参与装配的部分，按对象尺度建立厚度，并连接设计上连续的边界。保留应有的开口与间隙，避免用零厚度面代替实体。设计上即为单面的表面可保留单面，核对其朝向和可见侧。
-- **复核浅凹凸。** 参考中仅靠细微明暗区分的区域，逐处对照参考，记录可见边界、凹凸方向与过渡宽度；单一视角难以判定的凹凸方向和深度保留为待核项。固定接近参考的视角、主体占幅和曝光，用宽柔光从两侧分别试拍，观察亮暗过渡随光位的变化。再从模型侧视或截面核对该区域相对承载面的高度、边缘台阶和过渡。若起伏超过参考能支持的程度，先减小高度差；若截面接近平齐而画面仍显凸起或凹陷，先查边缘法线和反射。回到交付机位，按最终播放尺寸比较该处的亮暗过渡、边缘阴影和相邻饰面，逐处确认应内凹的区域仍读作内凹，平缓过渡处没有额外台阶。
-- **按最终特写分配细节。** 从参考图选取最近景别可辨的薄边、叠层、间隙和加工纹。影响侧面轮廓、遮挡或高光边线的部分建出实际厚度；表面细纹按真实尺度和方向做进材质。用最近景别和一个斜视角复核层次与厚度。含小字、加工纹或接口的面板，与参考按相同面板占幅并排看，分别比对字高和笔画边缘、纹路疏密和对比、孔沿到内壁的明暗层次。
-
-- **表达表面外观。** 仅改变颜色、反射、透明度或微观起伏的细节，优先在承载面的材质中实现。将作用范围限制在设计区域内，区域外沿用原材质。细节会改变轮廓、形成可见侧壁或独立运动时，建立相应几何。
-- **处理表面之间的关系。** 清除意外重复面、共面或近共面叠层和穿插。按设计恢复连接、接触或净空，避免靠任意微移掩盖闪面。处理独立部件时保留配合界面及运动自由度。
-- **在交付视角核查。** 结合最近景别、斜视或截面核对厚度与边界；有运动或扫光时，复用相关帧检查闪烁、穿出和材质边界泄漏。比较改动前后或不同资产时，对齐视角、主体占幅和曝光，每次集中调整一类变量。按交付尺寸用同一近景核对轮廓、材质边界和反射，再用整体构图检查主体本色、明暗层次和相邻材质的区分度。若目标反射更清楚，同时相邻亮面丢失层次或暗部边界变弱，先收窄灯光影响范围或调整入射方向，再用同一对画面复核。取样亮度时沿用同一部位和口径，结合可见边界判断。微距用推到最近处的帧检查曲面上的折面和波纹。整机用最终全景对照参考检查关键连接件，沿外伸部件查到末端，确认其轮廓与背景可分。浅色壳体上的浅色标记须在交付光下与壳体轮廓、曲面明暗同时可辨。孔缘或内壁仍读不清时再检查局部几何。
-- **核对棚景。** 暗调镜头先固定主体灯组与曝光，单独调整背景材质或背景光。在近景、新显露区域和全景中复核暗部轮廓、目标反射与相邻表面的层次。无纹理棚景沿整镜检查，重点看斜视地面与拉远后的大面积背景。出现纹路或条带时，对照编码前后的同帧画面，再按差异检查材质、几何、照明或编码。
-- **排查运动中的边缘闪烁。** 按交付帧率原速观看，对照原片尺寸与实际播放尺寸，记录跳闪部位和时段。逐帧看亮带是否沿表面连续移动，或在相邻帧反复断开、重现。固定镜头路径与曝光，一次只改一项：窄高光跳闪时先试反射面的宽度或入射方向；无高光的轮廓也有台阶跳动时，用同一段比较提高采样或高分辨率渲染后缩小的效果；闪烁固定在接缝时查重叠面和倒角。对照这些改动时沿用同一编码设置。若跳闪只在编码后出现，用同一帧序列单独对照编码。原速复看同段，确认亮带连续移动、边缘与相邻材质清楚，仍有跳闪就记录对应帧段。
-
-新建世界坐标、参考相机、基础照明和按用途命名的集合。相机使用原图画幅。把图上落点投射到地面或已知标高，按透视与遮挡决定远近。用真实厚度的地面、墙板、开口、支撑和主体外包络搭起整场，同时放进前中远环境层。对同一库脚本的一次调用应真实改变 bpy 场景。工作目录保存本案 build.py 及后续精修脚本，在工厂设置下运行第一阶段，例如：
+Establish world coordinates, a reference camera at the source aspect, basic lighting, and named collections. Project image contact points onto the ground or known elevations. Use perspective and occlusion to set depth. Block the full set with thick floors, walls, openings, supports, and subject envelopes, including foreground, middle ground, and background. A library-script call should modify the actual `bpy` scene. Save `build.py` and later refinement scripts in the working directory. For a new project, start at factory defaults and remove default objects in `build.py`.
 
     blender -b --factory-startup --python-exit-code 1 -P scripts/build_checkpoint.py -- work blockout.blend --edit build.py
 
-build.py 在从零开工时清除默认物体；在阶段间直接打开已保存工程。依赖的本 Skill 脚本从实际安装目录导入。用同尺度临时体标出未回件的占位、根节点和连接面。所有外部图生请求统一经[客户端图生 API](references/configured-generation.md)执行。从客户端配置选择模型，把同一时刻就绪的独立资产并发提交，并发查询。客户端只负责执行。独立裁图就绪即提交，随即实际运行不依赖 GLB 的 Blender 建场脚本，先保存相机、地形或支撑骨架。按依赖逐件接入回件；需要记录耗时时，分别留存提交、首次实际建场、回件和装入时刻。
+Reopen the saved project between stages and resolve skill imports from the installed package. Use same-scale proxies with roots and mating surfaces while waiting for GLBs. Choose the configured generation target and submit and poll independent crops concurrently as they become ready. Run the Blender script for independent layout work immediately and save the camera, terrain, or supports. Integrate results as dependencies allow. When timing matters, record submission, first actual scene edit, return, and import. Import each generated asset once. Check local orientation, size, and fit, then keep the source GLB and root and use linked instances for repeats. [Configured generation workflow](references/configured-generation.md)
 
-生成资产在同一工作工程只导入一次。检查局部朝向、尺寸和连接面后，直接用当前对象完成装配；保留来源 GLB 和根节点，重复件使用链接实例。
+## 3. Choose modeling methods by what the camera sees
 
-## 3. 按画面内容选择制作方法
+Assign each subject a method, size, supports, and mating faces based on the delivery views. Follow the initial routing. Model continuous surfaces, loads, regular repeats, and precise interfaces locally. Crop generated subjects separately with enough of the original angle to read thickness. [Configured generation workflow](references/configured-generation.md)
 
-按正式画幅可见的形体细节分工。读图时为主要对象指定制作方式、尺寸、支点和接口。
+Split mixed assets along real seams. For example, model a doorway and beam locally and align a generated carved lintel to the opening, beam ends, and silhouette. For a fully generated piece, use a proxy for scale and support. Place the actual part at its base or connection, then project two directional landmarks into the reference to check front, back, and tilt. Check thickness, contact, and clearance in side view. Remove overlapping proxies and keep the source GLB. Add dependent foliage, fittings, and ground detail after placement.
 
-- 按首轮分工执行。Blender 建连续地表、承重结构、规则重复单元和需要精确配合的部位。选中图生的对象按[客户端图生 API](references/configured-generation.md)分配模型，裁出独立外缘并保留判断厚度所需的原视角。
-- 混合对象沿真实接缝分工。例如 Blender 搭门洞和承重梁，按客户端配置选定的模型生成雕花门楣，回来按洞宽、梁端和外轮廓对齐。整件生成时用临时体控制尺度和支点，回件后先按底面或连接点实测落位，再把两个有方向的特征点投到参考相机，校正首尾、正反或倾角。用侧视核实厚度、接触或应有净空，移除临时体重叠面，保留原 GLB。随后再铺设依赖该接口的植被、附属件和地表细节。
-先按所有交付相机下的最近观察距离和最大可见占幅分配细节。近景单独做可辨的外缘、孔隙、接合与表面起伏；中景复用具有不同剪影的原型；远景只轻微降低细节，优先省去正式画幅下分辨不出的刻纹、倒角分段和贴图细节。远处仍是视觉主体或决定构图的对象，按高质量保留其剪影转折、开口、层次、遮挡及材质分区。沿用原图可见的环境覆盖密度。主图中很远但在侧视图靠近的对象，按近视图制作。以投影大小和对遮挡的影响判断，不设统一米数。
+Allocate detail by the closest camera and largest projected coverage among all delivery shots. Build visible edges, openings, joints, and relief in close views. Reuse prototypes with varied silhouettes in middle ground. Reduce only detail invisible in the final image at distance. Preserve silhouette, openings, overlap, material regions, and coverage where a distant object still carries the composition. Use close-view detail if a side camera approaches a subject that is distant in the reference. Judge by projected size and occlusion.
 
-- **近景树与成片林木**：先为框景、遮挡主体或投下主要阴影的树制作独立原型。图中外形可辨时裁取整树后按植物子类选型；遮挡妨碍整树生成时，按可见主干倾角、分叉位置和偏冠方向在 Blender 长出骨架，让枝梢承托有疏密变化的叶簇，留出能看穿的空隙。近树单独落位，中景再实例化多种冠形，远处合并为有起伏的林带。
-- **山体的制作顺序**：按前后遮挡分出山体，先沿图中峰顶、鞍部和山脚取点，再沿可见支脊和沟谷取点。给这些线分配三维纵深和标高，以横向剖面连接脊、坡肩、谷底和坡脚，保留迎光与背光的大坡面；把近岸、坡折、裸岩台阶及建筑支撑接入连续地表。近坡按原图铺草丛、裸土和露石，中坡沿沟谷组织植被，远山可减少网格与材质层，但保留重叠轮廓和主要坡向。最后才叠加小尺度噪声。
-- **有层次的地貌和树林**：从参考机位沿山脊、谷底、道路及两岸取点，分别赋景深或标高，生成连续地形网格。用[地形引导](blender/references/terrain-guides.md)将曲线约束写进地形，沿两岸围出独立水面。先从参考相机描出林缘、冠顶线、山口与主体周围的留白。将其投影到近中远各层，约束树木落点和冠幅、冠高。先用代表性冠体定出连续覆盖和缺口，再填充各层密度；对遮挡主体的标志树手工定点。先制作几种能读出树干、主枝和冠层轮廓的原型，以[密度图散布及实际表面落位](blender/references/terrain-scatter.md)生成链接实例。先调近岸覆盖与中远坡冠层搭接，再补枝梢、地表铺被和参考中可见的裸地。按景深改变冠幅、色群和内部细节，保留水面、通道等应有负形。
-- **建筑、街巷与室内**：先放柱网、楼层、墙厚、梯段和平台。测图中洞宽、起拱高、矢高与墙厚，用 [arch_wall](blender/scripts/profile_mesh.py) 或自定义拱线生成贯穿实体的洞口，再沿拱线铺拱石、压边或栏板。屋面按剖面扫出坡折和挑檐，再依附实际檐口布置檩条、瓦行和落水构件。把一跨门窗、梁架、栏杆做成完整单元，再以 [array_axis 或 linked_instances](blender/scripts/repeat_geometry.py) 沿真实轴线布置；端跨、转角、门洞和缺口单独处理。街道先定可行走宽度，再从铺位边界向街内量取摊棚与陈列深度。
-- **轨道、桥梁及路径附属物**：共用一条三维中心线派生轨道、站台边、道床和枕木方向。桥面取两端承接标高和纵坡，建桥台、跨中构件和贯通桥孔。刚性车辆保留车体形状，用前后支点与路径确定姿态，再在实际网格对齐轮面及轨距。路径弯曲只作用于连续构件。
-- **产品、道具和成组陈设**：对决定在 Blender 制作或修正的部位，将瓶体底缘、肩、颈、口沿转换成高度／半径采样，用 [turned_body](blender/scripts/profile_mesh.py) 构造轴对称基础；偏心喷头、把手、扣件分别按可见截面和连接点建模。非对称或复杂形体按外部模型分类规则选型，包装字错时按曲面贴回原标签。生成单元按所选 API 的面数上限与参数执行。组合可整体生成，同形异色实例独立赋材质。台面、衬垫、薄纸和接触件按层高逐一落位，横置物用两个以上支点确定空间姿态。
+- **Trees and forests.** Create individual prototypes for trees that frame or obscure the subject or cast key shadows. Crop clearly visible trees and use the applicable plant category. If occlusion prevents generation, derive trunk lean, forks, and asymmetric crowns locally. Vary foliage density and preserve see-through gaps. Place foreground trees individually, instance varied crowns in the middle ground, and form an undulating distant treeline.
+- **Mountains.** Separate ranges by overlap. Sample peaks, saddles, and bases, then visible ridges and valleys. Assign depth and elevation, and join ridges, shoulders, valley floors, and feet by cross-section. Preserve broad lit and unlit slopes. Connect banks, breaks in slope, rock terraces, and building supports to the continuous terrain. Match foreground grass, bare soil, and rock, then follow valleys for mid-slope vegetation. Simplify distant meshes and material layers while keeping the overlap and slope direction. Add small noise last.
+- **Layered terrain and woods.** Mark ridges, valley floors, roads, and banks from the reference camera and assign depth or elevation. Fit a continuous surface and separate water between the banks. Trace forest edges, canopy tops, passes, and space around the subject. Project them into near, middle, and far placements. Establish coverage and gaps with representative crowns before filling layer density. Place silhouette trees that obscure the subject by hand. Scatter linked prototypes with legible trunks, branches, and canopy silhouettes. Correct near-bank cover and distant crown overlap before adding branch tips, ground cover, and exposed soil. Vary crown width, color groups, and detail with distance. Preserve water and paths. [Terrain guides](blender/references/terrain-guides.md) · [Surface scattering](blender/references/terrain-scatter.md)
+- **Architecture, streets, and interiors.** Block column grids, floors, wall thickness, stairs, and landings. Measure arch span, spring line, rise, and wall thickness. Use `arch_wall` or a custom arch for through-openings, then add arch stones, edge trim, or rails. Sweep roof sections through slope breaks and overhangs, then align purlins, tiles, and drains to the eaves. Build a complete bay and repeat on actual axes with `array_axis` or `linked_instances`. Treat end bays, corners, openings, and gaps separately. Set walkable street width before determining stall and display depth. [Profile meshes](blender/scripts/profile_mesh.py) · [Repeat geometry](blender/scripts/repeat_geometry.py)
+- **Tracks, bridges, and path details.** Derive rails, platform edges, ballast, and sleeper orientation from one 3D centerline. Use support elevations and grade for decks, then add abutments, span components, and through-openings. Keep rigid vehicle bodies intact. Align from front and rear support points, then check wheel surfaces and gauge against the mesh. Bend continuous components along the path.
+- **Products, props, and displays.** Sample bottle base, shoulder, neck, and lip by height and radius for `turned_body`. Model off-axis pumps, handles, and fasteners from their sections and attachments. Route complex shapes by asset category and restore wrong packaging type with the original decal on the curved surface. Follow the configured face limits and parameters. Keep fixed groups together where appropriate and assign material variants to shared geometry. Place tabletops, pads, paper, and contact pieces by height. Use two or more measured supports to orient a horizontal item. [Profile meshes](blender/scripts/profile_mesh.py)
 
-## 4. 精修表面、环境和光
+## 4. Refine materials, environment, and lighting
 
-把生成件统一到场景单位和参考朝向，按根节点替换临时体。保留能影响剪影、负形或投影的构件，如窗洞内壁、细分支、门框深度、板件间隙和倒角。把印刷、纤维走向、透明层和粗糙度分布放进各自 UV 与材质节点。以真实构件尺寸定纹理比例，区分端面和长边方向。按原图依次建立主光、环境补光和需要的反射面；以阴影方向及边缘软硬调灯位、角度和面积，再调材质。近景使用能在目标分辨率读出的表面变化，远景以组团轮廓、色块和重叠产生层次。
+Align generated assets to scene units and reference orientation, replacing proxies at their roots. Retain details that affect silhouettes, negative space, or projections, including window walls, small branches, deep frames, panel gaps, and bevels. Place print, grain, clear coats, and roughness in their UVs and material channels. Use real-world texture scale and orientation. Match the key light, ambient fill, and reflectors to the reference. Use shadow direction and softness to tune placement, angle, and area before tuning materials. Use close-view surface variation at delivery resolution and distant silhouettes, color masses, and overlap to show depth.
 
-## 5. 保存、局部修正与交付
+## 5. Save, refine, and deliver
 
-每次编辑前打开上一版工程，用 [build_checkpoint.py](blender/scripts/build_checkpoint.py) 保存新版本。第一次整场预览包含主体、环境、基础材质和主光；先修大面积覆盖、体量及遮挡，再精修最影响辨识度的局部。用 [preview_pair.py](blender/scripts/preview_pair.py) 生成同机位同区域对照，按[成片检查](blender/references/visual-checks.md)复核接触、洞口及侧面。按请求决定交付。视频任务在工作工程中保留可动主体根节点、路径、接触与可拍区域，使用 get_skill 返回的配套 studio-camera-motion。将候选镜头的实际起、中、落幅按相同尺度拼在一起并标出遮挡、画框和净空风险，集中选择镜头后直接送制作。产品拆解使用独立零件和闭合变换。视频工程组装就位后，保存前调用配套脚本 motion_handoff.store（配套 PopAct Skill 目录下的 blender/scripts/motion_handoff.py），把实际对象绑定写入当前场景。传入参考相机名、subjects 列表及可拍范围或未建侧面 view_limits。每项给出 root、reveal（要看清的动作或关系）、closest_framing（最近景别）；按需给出 focus（可用空节点标记特写点）、path（三维曲线对象名）、axis_local（根节点局部方向）。静态环境可用实际主体对象作 root。对象改名或替换后重绑再保存。需要交付 .blend 工程时，打包外部资源并保存相机：
+Open the previous version and save a new checkpoint before each edit. In the first full preview, include the subject, setting, basic materials, and key light. Correct coverage, mass, and occlusion, then refine recognizable details. Compare matching views and crops, checking contacts, openings, and sides. [Checkpoints](blender/scripts/build_checkpoint.py) · [Comparison images](blender/scripts/preview_pair.py) · [Visual checks](blender/references/visual-checks.md)
+
+For video, retain movable roots, paths, contacts, and shootable regions. Use `get_skill` to find `studio-camera-motion`. Compare opening, middle, and closing candidate views at matched scale. Mark occlusion, framing, and clearance risks, then choose the views and send them to production. Use independent parts and closed transforms for disassembly. Before saving the assembled video project, call `motion_handoff.store` from the camera skill's `blender/scripts/motion_handoff.py`. Pass the reference camera, `subjects`, and `view_limits` for shootable ranges or unfinished sides. Each subject supplies `root`, `reveal`, and `closest_framing`. Add `focus` for a detail point, `path` for a 3D curve object, and `axis_local` for the root's local axis as applicable. A static environment can use the actual subject as its root. Rebind after object renames or replacements. Pack external assets and save cameras for a .blend deliverable.
 
     blender -b blockout.blend --python-exit-code 1 -P scripts/build_checkpoint.py -- pack scene.blend --edit detail.py
 
-需要交付静帧三视图时，在 PopAct 工程中保存主、左、右相机，分别用 `export_viewport` 导出。用户自行评图时提供原图与各机位并排图。
+For three-view stills, save main, left, and right cameras in PopAct and export each with `export_viewport`. Give the user side-by-side comparisons with the reference when they will review the frames themselves.

@@ -32,8 +32,9 @@ export async function loadLocalAsset(app: AppBase, file: File, splats: boolean, 
   const resource = { processAsync: localResource };
   // PlayCanvas clones these tags onto each placed render entity.
   let nodeIndex = 0;
-  const node = { postprocess(_source: GLTF.INode, graphNode: GraphNode) {
+  const node = { postprocess(source: GLTF.INode, graphNode: GraphNode) {
     graphNode.tags.add('glb-node/' + nodeIndex++);
+    if (source.extras?.popactGround === true) graphNode.tags.add('popact-ground');
   } };
   const options = { crossOrigin: null, image: resource, buffer: resource, node };
   const asset = new Asset(file.name, splats ? 'gsplat' : 'container', { url, filename: file.name }, {}, options);

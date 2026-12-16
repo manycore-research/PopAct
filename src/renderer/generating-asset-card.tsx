@@ -52,7 +52,7 @@ export function GeneratingAssetCard({ task, onHide }: { task: GeneratingAsset; o
       </div>
       {retryTaskId && <Button variant="outline" size="sm" disabled={retrying} onClick={retry}>{t('assets.retryDownload')}</Button>}
     </div>
-    <AssetMetadata source={assetSourceLabel(task.id, task, 'local', t)} size={formatBytes(task.byteLength)} status="assets.notImported" />
+    <AssetMetadata source={assetSourceLabel(task.id, task, 'local', t)} size={formatBytes(task.byteLength)} />
     {retryTaskId && retryFailed && <p role="alert" className="mt-2 text-xs text-destructive">{t('assets.taskRetryFailed')}</p>}
   </li>;
 }

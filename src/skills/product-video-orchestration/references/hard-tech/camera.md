@@ -1,9 +1,9 @@
-# 镜头与剪辑
+# Camera & Clip
 
-接口排用近正视机位确保开口互不遮挡，侧壁纹理用斜侧近景。换镜时保留同一转角或端口作为方向参照，在需要读孔位的镜头停留。
+The interface is lined up to ensure that the openings are open to each other, and the side wall texture is slashed to the nearest view. Keeps the same corner or port as an orientation reference while changing mirrors and stops at a lens that requires a perforation.
 
-单个机构特写接重复阵列，再回完整产品，观众可以认出局部属于哪里。贴近阵列移动能显示重复规律；机构展开时可固定相机或小幅侧移，让运动来源清楚。
+Individual agencies repeat arrays in close writing and return to the full product so that the audience can recognize where the locals belong. Moves close to arrays to show duplicate patterns; The institution can be launched with a fixed camera or a small side move to make the source of the movement clear.
 
-曲面和薄机身先从近侧面建立曲率或厚度，再切到带底座或握持面的完整外观。
+Curves and thin body first create a warp or thickness from the near side, then cut to the full appearance of the bottom seat or handheld face.
 
-设计构图重心、空间层次和焦点时，参照[美术指导](art-direction.md)的镜头条目。
+When designing the focus, spatial level and focus, refer to [ Art director.](art-direction.md) is the shot entry.

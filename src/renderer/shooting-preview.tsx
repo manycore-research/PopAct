@@ -45,7 +45,7 @@ export function ShootingPreview({
   port,
   locked,
   output,
-  activeCameraId, chooseCamera, projectAspect, changeAspect, onScreenshotSaved, adjustFraming, suspended
+  activeCameraId, chooseCamera, projectAspect, changeAspect, onScreenshotFinished, adjustFraming, suspended
 }: {
   projectId: string; revision: number; sampleTime: number; sampleObjects(): ObjectFrame[]; cameras: PreviewCamera[];
   current: PreviewCamera;
@@ -58,7 +58,7 @@ export function ShootingPreview({
   chooseCamera(id: string): void;
   projectAspect: ProjectAspect;
   changeAspect(aspect: ProjectAspect): void;
-  onScreenshotSaved(): void;
+  onScreenshotFinished(saved: boolean): void;
   adjustFraming?(cameraId: string): void;
   suspended?: boolean;
 }) {
@@ -259,7 +259,7 @@ export function ShootingPreview({
             <span className="preview-divider" aria-hidden="true" />
             <FrameCapture projectId={projectId} revision={revision} sampleTime={sampleTime}
               disabled={!target} camera={target ?? current} sampleObjects={sampleObjects} aspect={aspect}
-              port={port} onScreenshotSaved={onScreenshotSaved} />
+              port={port} onScreenshotFinished={onScreenshotFinished} />
             <span className="preview-spacer" />
             <ViewportTooltip label={t(floating ? 'preview.expand' : 'preview.backToEditor')}>
               <Button size="icon-xs" variant="ghost" className="size-7" aria-label={t(floating ? 'preview.expand' : 'preview.backToEditor')}

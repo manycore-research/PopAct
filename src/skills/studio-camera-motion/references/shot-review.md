@@ -1,5 +1,5 @@
-# 逐镜检查
+# Mirror-by-Scene Check
 
-推近灯罩时，起幅留出音箱与台灯之间的桌面，中段查看灯臂是否遮挡，落幅保留罩沿的完整轮廓。绕拍时检查新显露的背面和背景，转角或擦边处加取静帧。固定镜头主要检查有动作的对象经过画框时的遮挡。
+When pushing close to the light mask, the middle section of the desktop that leaves the soundbox between the light and the light to see if the light arm is covered, the end frame retains the full outline of the cover. Check the back and background of new displays, round the corner or wiping the edges of the frame. The fixed lens primarily checks the screen of objects with action through the frame.
 
-记录实际核对的时间点和发现的问题。抽查起中落幅只能证明这些位置的效果。若要求整段无穿模，按最终画幅检查整段和切点，修复后复查对应镜头。
+Record the point of time and problems identified for the actual check. A random check of the end frame can only prove the effect of these positions. If the entire section is required to be untired, check the entire section and the cut points by the final drawing, and review the corresponding lens after repair.

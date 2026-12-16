@@ -5,10 +5,11 @@ const { createRequire } = require('node:module');
 const { dirname } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
+const { luxRealSite } = require('../dist/node/desktop/luxreal-site');
 
 const loginPath = require.resolve('../dist/node/desktop/luxreal-login');
 const preload = readFileSync(require.resolve('../dist/node/desktop/luxreal-login-preload'), 'utf8');
-const site = { key: 'production', region: 'cn', origin: 'https://www.luxreal.com' };
+const site = luxRealSite('cn');
 
 function loadLogin(electron, logger = console) {
   const exports = {};
@@ -25,9 +26,9 @@ function loadLogin(electron, logger = console) {
   return exports;
 }
 
-function openLogin(t) {
+async function openLogin(t, language = 'zh-CN', loginSite = site) {
   const ipc = new EventEmitter();
-  const mainFrame = { origin: site.origin };
+  const mainFrame = { origin: loginSite.origin };
   const child = new EventEmitter();
   child.webContents = Object.assign(new EventEmitter(), { ipc, mainFrame, setWindowOpenHandler() {} });
   let destroyed = false;
@@ -36,11 +37,19 @@ function openLogin(t) {
     destroyed = true;
     child.emit('closed');
   };
-  child.loadURL = async () => { child.webContents.emit('did-navigate'); };
+  const navigation = new Promise(resolve => {
+    child.loadURL = async url => {
+      child.webContents.emit('did-navigate');
+      resolve(url);
+    };
+  });
   t.after(() => { if (!child.isDestroyed()) child.destroy(); });
 
   let signedIn = false;
+  let localeCookie;
+  let cookieAtWindowCreation;
   const webSession = {
+    cookies: { async set(cookie) { localeCookie = cookie; } },
     setPermissionRequestHandler() {},
     setPermissionCheckHandler() {},
     async fetch(url) {
@@ -50,12 +59,16 @@ function openLogin(t) {
     }
   };
   const { createLuxRealLogin } = loadLogin({
-    BrowserWindow: function () { return child; },
+    BrowserWindow: function () {
+      cookieAtWindowCreation = localeCookie;
+      return child;
+    },
     session: { fromPartition: () => webSession }
   });
   const accounts = [];
-  const login = createLuxRealLogin({}, '', site, async account => { accounts.push(account); }).signIn();
+  const login = createLuxRealLogin({}, '', loginSite, async account => { accounts.push(account); }).signIn(language);
   t.after(() => login);
+  const loginUrl = await Promise.race([navigation, login]);
 
   let notify;
   let dialog;
@@ -65,7 +78,7 @@ function openLogin(t) {
       send: channel => ipc.emit(channel, { senderFrame: mainFrame })
     } }),
     process: { isMainFrame: true },
-    window: { location: new URL('/create-video?studioLogin=1', site.origin) },
+    window: { location: new URL(loginUrl) },
     URLSearchParams,
     document: { getElementById: id => id === 'LUXREAL_LOGIN' ? dialog : { firstElementChild: {} } },
     requestAnimationFrame: callback => callback(),
@@ -76,7 +89,7 @@ function openLogin(t) {
     }
   });
   return {
-    child, ipc, accounts, login,
+    child, ipc, accounts, login, loginUrl, cookieAtWindowCreation,
     setDialog(visible) {
       dialog = visible ? {} : undefined;
       notify?.();
@@ -86,7 +99,7 @@ function openLogin(t) {
 }
 
 test('dismissing the web login dialog closes the PopAct login window and returns signed out', async t => {
-  const { child, ipc, accounts, login, setDialog } = openLogin(t);
+  const { child, ipc, accounts, login, setDialog } = await openLogin(t);
   assert.ok(!child.isDestroyed(), 'loading the workbench alone must not close the popup');
   setDialog(true);
   ipc.emit('studio:luxreal-login-closed', { senderFrame: { origin: site.origin } });
@@ -98,7 +111,7 @@ test('dismissing the web login dialog closes the PopAct login window and returns
 });
 
 test('closing the web login dialog after authenticating still verifies and saves the account', async t => {
-  const { child, accounts, login, setDialog, authenticate } = openLogin(t);
+  const { child, accounts, login, setDialog, authenticate } = await openLogin(t);
   setDialog(true);
   authenticate();
   setDialog(false);
@@ -110,19 +123,36 @@ test('closing the web login dialog after authenticating still verifies and saves
   assert.deepEqual(accounts, [account]);
 });
 
-test('the production sign-in dialog lets a user override the suggested site or cancel', async t => {
-  const showMessageBox = t.mock.fn(async () => ({ response: 0 }));
-  const { chooseLuxRealLoginRegion } = loadLogin({ dialog: { showMessageBox } });
-  const parent = {};
-  assert.equal(await chooseLuxRealLoginRegion(parent, 'global', 'zh-CN'), 'cn');
-  const [shownParent, options] = showMessageBox.mock.calls[0].arguments;
-  assert.equal(shownParent, parent);
-  assert.equal(options.defaultId, 1);
-  assert.equal(options.cancelId, 2);
-  assert.match(options.buttons[0], /www\.luxreal\.com/);
-  assert.match(options.buttons[1], /www\.luxreal\.ai/);
-  showMessageBox.mock.mockImplementation(async () => ({ response: 2 }));
-  assert.equal(await chooseLuxRealLoginRegion(parent, 'cn', 'en-US'), undefined);
+test('the selected site opens directly with the PopAct language already set', async t => {
+  for (const [region, language, domain, locale] of [
+    ['cn', 'en', 'luxreal.com', 'en_US'],
+    ['global', 'zh-CN', 'luxreal.ai', 'zh_CN'],
+    ['global', 'ja', 'luxreal.ai', 'ja_JP'],
+    ['global', 'ko', 'luxreal.ai', 'ko_KR'],
+    ['global', 'es', 'luxreal.ai', 'es_ES']
+  ]) {
+    await t.test(`${region} / ${language}`, async subtest => {
+      const loginSite = luxRealSite(region);
+      const { loginUrl, cookieAtWindowCreation, child, login } = await openLogin(subtest, language, loginSite);
+      assert.equal(loginUrl, loginSite.origin + '/create-video?studioLogin=1');
+      assert.equal(cookieAtWindowCreation.name, 'qh-locale');
+      assert.equal(cookieAtWindowCreation.domain, domain);
+      assert.equal(cookieAtWindowCreation.value, locale);
+      child.destroy();
+      assert.equal(await login, undefined);
+    });
+  }
+});
+
+test('restoring a session with only the login language cookie skips account lookup', async t => {
+  const fetch = t.mock.fn();
+  const { createLuxRealLogin } = loadLogin({ session: { fromPartition: () => ({
+    fetch, cookies: { get: async () => [{ name: 'qh-locale' }] },
+    setPermissionRequestHandler() {}, setPermissionCheckHandler() {}
+  }) } });
+  const login = createLuxRealLogin({}, '', site, async () => {});
+  assert.equal(await login.read(), undefined);
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test('a restored domestic session uses its original partition and reports the model endpoint on HTTP failure', async t => {

@@ -1,15 +1,15 @@
-# 场景
+# scene
 
-外观展示用有明确接触面的简洁台座，使产品的落点和轮廓同时可读。功能展示需要参照物时仅引入确有关系的设备，例如让充电宝与手机同框，充电反馈自然交代两者的关系。
+The appearance is presented with a simple table with clear contact, so that both the drop point and the contours of the product are readable. Functional displays require reference only the introduction of equipment that has a real relationship, for example, where the chargeable bead is in the same frame as the cell phone and the chargeback feedback is natural.
 
-机构特写可用无人试验台。让台面、背板和重复构件给零件提供尺度，展开路径留空；切回整机时保留同色的部件作为视觉参照。
+Agency features can be used for unmanned test stations. (b) To provide a measure of the parts and to leave the path open for expansion on the surface, backboard and repeat components; Saves the same-colored widget as a visual reference when you cut back the full project.
 
-安装关系也是卖点时，先看清一个独立单元，再扩到阵列或工作场地。沿用同一朝向或连接点，方便观众在大场景中找回主体。
+When the installation relationship is also a point of sale, a separate unit is identified and extended to arrays or workspaces. Following the same orientation or connecting point, the viewer can find the main subject in the larger scene.
 
-## 悬空产品与背景板的间隔
+## Clearance between a floating product and the backdrop
 
-悬空、爆炸或自由旋转的主体，需要在最终主机位读出它与背板的空间关系。先从侧视或轴向测量检查后壳、突出件和运动范围与布景的实际净距，再回到成片机位看轮廓、投影和负空间。起幅、最大展开以及最靠近布景的姿态优先查。轴向距离按产品尺度、镜头和阴影效果定。
+The subject of suspension, explosion or free rotation needs to read its space relationship with the backboard at the final host. The actual net range of the shell, the emphasis and the motion range from the frame is measured from the side-view or from the axis to the frame, and then back to the frame, projection and negative space. Highest priority is given to start-up, maximum roll-out and attitude closest to the scenery. Axle distance is determined by product scale, lens and shadow effect.
 
-如果几何分开却看起来贴着背景，保持相机和产品姿态，先只后移背板对照。后移有效时按主机位复核整个关键动作；空间受限时可以改角度或调整投影的软硬与落点。需要台面承托或墙装时，则把预期贴合面、接触影和非接触区域分别交代清楚。
+If geometry is separated but appears to be contextualized, the camera and product are maintained and the backboard is moved back. Review the entire critical action by the host location when the movement is valid; When space is limited, the angle can be changed or the projection ' s soft and hard and landing points can be adjusted. The expected patches, exposures and non-exposure areas are clearly identified when stage support or walling is required.
 
-[轮廓光与溢光](light.md#轮廓光的溢光与反射) · [美术指导](art-direction.md#棚景间隔与亮带控制)
+[ Cursor and Spill](light.md#rim-light-spill-and-reflections) · [ Art director.](art-direction.md#set-clearance-and-highlight-control)

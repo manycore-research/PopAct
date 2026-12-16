@@ -7,14 +7,14 @@ from pathlib import Path
 
 def motion_ranges(value, frame_count):
     if not isinstance(value, list):
-        raise ValueError("motion 应为 [起帧,止帧] 或一组这样的闭区间")
+        raise ValueError("motion must be [start_frame, end_frame] or a list of such inclusive ranges")
     if len(value) == 2 and all(type(x) is int for x in value):
         value = [value]
     for pair in value:
         if (not isinstance(pair, list) or len(pair) != 2
                 or any(type(x) is not int for x in pair)
                 or not 1 <= pair[0] < pair[1] <= frame_count):
-            raise ValueError(f"motion 区间 {pair!r} 无效，有效范围为 1–{frame_count}，起帧须早于止帧")
+            raise ValueError(f"Invalid motion range {pair!r}. Use frames 1–{frame_count} with the start before the end")
     merged = []
     for first, last in sorted(value):
         if merged and first <= merged[-1][1] + 1:

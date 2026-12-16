@@ -26,6 +26,11 @@ export const exportViewportStill = exportViewport.extend({
   timeMs: z.number().int().nonnegative().optional()
 });
 export const exportModelAsset = exportViewport.extend({ objectId: z.string().min(1) });
+export const exportGlb = exportViewport.extend({
+  objectId: exportModelAsset.shape.objectId.optional(),
+  includeGround: z.boolean().optional()
+}).refine(input => input.objectId === undefined || input.includeGround === undefined,
+  'includeGround applies only to full scene exports.');
 const videoResolution = z.literal(videoResolutions);
 export const exportTimeline = exportViewport.extend({
   showExterior: z.boolean().optional(),

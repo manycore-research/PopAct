@@ -56,21 +56,19 @@ export class BlenderExport {
   }
 
   start(workspace: Workspace, projectId: string, revision: number,
-    select: (signal: AbortSignal) => Promise<{ executable: string; destination: string } | undefined>) {
+    { executable, destination }: { executable: string; destination: string }) {
     if (this.active) throw new Error('A Blender export is already running');
     const abort = new AbortController();
     const jobId = randomUUID();
     this.receipts.delete(projectId);
     const done = Promise.resolve().then(async () => {
       if (abort.signal.aborted) return null;
-      const options = await select(abort.signal);
-      if (!options || abort.signal.aborted) return null;
-      const path = await this.run(workspace, projectId, revision, options.executable, options.destination, abort.signal);
+      const path = await this.run(workspace, projectId, revision, executable, destination, abort.signal);
       if (path) this.receipts.set(projectId, { jobId, path });
       return path;
     }).catch(error => {
       if (abort.signal.aborted) return null;
-      this.receipts.set(projectId, { jobId, failed: String(error).includes('BLENDER_VERSION_UNSUPPORTED') ? 'version' : 'blender' });
+      this.receipts.set(projectId, { jobId, failed: 'blender' });
       throw error;
     }).finally(() => { this.active = undefined; this.changed(); });
     this.active = { projectId, jobId, abort, done };

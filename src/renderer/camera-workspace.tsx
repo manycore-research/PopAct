@@ -372,7 +372,8 @@ export function CameraWorkspace({ project, port, children }: {
           pickingPaused={saving || locked || !!framingCamera || editingClips > 0 || !!guideDraft || !!state.inspectorPreview || !!draft || !!previewLight} />
       }>
       <ProjectGallery projectId={project.projectId} exportingVideo={videoJob?.state === 'rendering'} />
-      <VideoExportControls project={project} selecting={!!exportRange} submitting={state.startingExport}
+      <VideoExportControls project={project} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
+        selecting={!!exportRange} submitting={state.startingExport}
         disabled={!port || generating || !!guideDraft || bounds.endMs - bounds.startMs < minSelectionMs || saving || state.startingExport || (!exportRange && playing)}
         job={videoJob} begin={beginExport} confirm={confirmExport} cancel={cancelSelection}>
         {exportRange && <VideoExportSettings range={exportRange} bounds={bounds}
@@ -466,7 +467,7 @@ export function CameraWorkspace({ project, port, children }: {
           chooseCamera={id => { setFocusShot(undefined); setPreviewSelection({ id, pinned: true }); }}
           layout={visibleLayout} setLayout={setLayout} locked={locked} output={!!previewRange}
           suspended={!!framingCamera} adjustFraming={saving || editingClips || placing || guideDraft ? undefined : enterFraming}
-          onScreenshotSaved={() => announce(t('render.screenshotSaved'))}
+          onScreenshotFinished={saved => announce(t(saved ? 'render.screenshotSaved' : 'render.captureFailed'))}
           projectAspect={state.projectAspect} changeAspect={edits.changeAspect}/>
       </div>}
       {port && framingCamera && framingView && <FramingPreview key={framingCamera.id}

@@ -1,16 +1,16 @@
-# 用局部视效强调关键一拍
+# Use a visual accent to direct attention
 
-**适用条件**
+**When to use it**
 
-实物动作已经成立，但观众还需要看清瞬时接触、作用方向或设计上的强调点。品牌感和戏剧效果也可作为明确的创作目标。
+Use when a clear physical action needs emphasis on brief contact, direction, or a design detail.
 
-**怎么拍**
+**How to shoot it**
 
-- 接缝或轮廓值得强调时，用随产品变换的曲线或局部发光遮罩短暂描边，让亮点走到目标后消失。光在空中单独出现时保持图形化的表现。
-- 有明确起点和终点的操作可用短路径、落点亮脉冲或局部图形加强。跟随目标的局部坐标，分开制作触发、出现和衰减。屏幕或指示灯有参考依据时，把响应放在真实发光区域。
-- 要表现可见的表面变化或已知配色时，可用随产品坐标走的材质遮罩揭晓，让纹理、光泽或第二色沿同一边界逐段显现。给结果留清楚的整机画面。
-- 粒子适合有可见来源的材料飞散、流动示意或舞台气氛。先用少量关键帧或实例描述方向和落点，确需真实接触或散射再做模拟。氛围粒子留在背景或边缘，保证标识和层间边界可读。
+- Trace a seam or contour briefly with a product-bound curve or emission mask. Let the highlight reach a target and disappear. Keep a floating graphic visibly illustrative.
+- Emphasize a known start and stop with a short path, contact pulse, or local graphic. Bind it to local coordinates and separate trigger, onset, and decay. Place real screen or indicator feedback on the documented emitting area.
+- Reveal a supported finish or second color with a product-bound material mask along a shared edge. Hold the full result.
+- Use particles for a visible material source, illustrated flow, or atmosphere. Start with a few keys or instances for direction and landing. Simulate when actual contact or scattering matters. Keep atmospheric particles behind the subject or at the edges.
 
-**怎么快速验证**
+**How to check it quickly**
 
-在原速看触发前后，能说出效果从哪里来、指向哪里、什么时候结束。用同镜头的有无效果对比检查可读性。叠加辉光时保持线条来源清楚，并检查峰值亮度、透明边缘和字标。
+Play across the trigger and identify source, destination, and end. Compare the shot with and without the effect. Check peak brightness, transparency, and labels with glow enabled.

@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <!-- 图像 Logo 保留 Pop! Act 视觉设计；正文与仓库名统一 PopAct / popact -->
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/logo/popact-logo-dark.png">
-    <img alt="PopAct" src="./docs/logo/popact-logo-light.png" width="380">
-  </picture>
+  <img alt="PopAct" src="./src/renderer/assets/brand/popact-logo.png" width="120">
 </p>
 
 <p align="center">
@@ -29,15 +25,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/your-org/popact/releases"><img alt="Release" src="https://img.shields.io/github/v/release/your-org/popact?style=flat-square&color=0077E6"></a>
+  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Release" src="https://img.shields.io/github/v/release/manycore-research/PopAct?style=flat-square&color=0077E6"></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0077E6?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <!-- 研发/上线前补充：PopAct 专属 Landing Page 地址 -->
-  <a href="https://your-popact-website-url"><img alt="Visit our website" src="https://img.shields.io/badge/Visit%20our%20website-0077E6?style=for-the-badge&logoColor=white"></a>
+  <a href="https://www.luxreal.com/popact"><img alt="下载 PopAct" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20PopAct-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="https://x.com/your-handle"><img alt="Follow on X" src="https://img.shields.io/badge/Follow%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -50,15 +44,18 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 **定位边界：** PopAct 专注把「真实 3D 产品镜头」定准、改省心，核心本身不是视频生成模型。需要电影级光影或特定画风时，把 PopAct 导出的 3D 预览视频交给 Seedance 等视频模型作参考即可；客户要改构图，回到对应版本的工程重新调机位，不用整条重抽。
 
-<!-- 正式 Hero Demo 到位后替换为视频或 GIF -->
-<!-- ![PopAct 3D 编辑器与实时镜头预览](./docs/assets/hero-demo.gif) -->
-<p align="center"><em><!-- 左侧是 3D 编辑器与镜头时间轴，右侧实时呈现产品取景画面。 --></em></p>
+<p align="center">
+  <a href="./docs/assets/popact-v8-engine-wipe-1080p.mp4"><img alt="V8 发动机爆炸视图，左侧为 3D 预演，右侧为 AI 写实转绘" src="./docs/assets/popact-v8-engine-wipe.gif" width="800"></a>
+</p>
+<p align="center"><em>V8 发动机爆炸视图，从 PopAct 3D 预演到 AI 写实转绘。</em></p>
 
 ## 快速开始
 
 ### 下载桌面端
 
-前往 [Releases](https://github.com/your-org/popact/releases) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
+前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
+
+验证 PopAct 连接，从 GitHub 上三组带模型、提示词和参考图的范例中选一个，让 Agent 开始创作。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
 
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。
 2. **AI 排镜 + 动手微调：** 连接本地 MCP 后，让 Claude Code、Codex 或 WorkBuddy 排出第一版镜头；在 3D 视口和时间轴里直接拖机位、调焦距与时长，也可以点选场景对象（`@` 引用）后回到原对话让助手接着改。
@@ -70,37 +67,23 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 ## 示例
 
-### 1. PopAct 定制手柄：3D 白模预演 → AI 转绘成片（22 秒）
+### 1. PopAct 定制手柄：3D 白模预演 → AI 转绘成片（23 秒）
 
-<!-- 待补可复现工程包与原图链接 -->
-`[待补示例工程 .o3studio]` · `[待补整机外观参考图]`
+[可编辑工程](./src/desktop/example-projects/game-controller.o3studio) · [整机外观参考图](./docs/assets/popact-gamepad-ref.png)
 
-<table>
-  <tr>
-    <th width="14%">对比</th>
-    <th width="43%">PopAct 3D 白模预演</th>
-    <th width="43%">下游 AI 视频转绘成片</th>
-  </tr>
-  <tr>
-    <th>画面预览</th>
-    <td><!-- 上线时替换为 ./docs/assets/popact-gamepad-clay.gif 或 GitHub Assets 视频 -->（待补 <code>popact-gamepad-clay.gif</code> / MP4）</td>
-    <td><!-- 上线时替换为 ./docs/assets/popact-gamepad-render.gif 或 GitHub Assets 视频 -->（待补 <code>popact-gamepad-render.gif</code> / MP4）</td>
-  </tr>
-  <tr>
-    <td colspan="3">
-      <p><b>消费电子宣传片（22 秒）：</b>微型赛车沿摇杆赛道冲入 A 键 → 信号流穿入机身 → 手柄爆炸拆解并穿行 PCB 内部结构 → 零部件空中合体 → 摇杆呼吸灯特写与整机定格。</p>
-      <p>依靠 PopAct 在 3D 侧锁死产品外形、内部结构与高速运镜，下游视频模型转绘后 <code>PopAct</code> Logo、<code>A / B / X / Y / M / P</code> 按键字样以及所有拆解零件位置<b>全程零变形</b>。需要调整某一段构图或节奏时，回到 <code>.o3studio</code> 工程修改对应镜头重新导出预览即可，无需整条重抽。</p>
-      <!-- 可选：首屏或表格下方直接嵌入 4x2 关键帧对比图 ./docs/assets/popact-gamepad-keyframes.png -->
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img alt="手柄案例对比，左侧为 PopAct 3D 白模预演，右侧为 AI 转绘成片" src="./docs/assets/popact-gamepad-compare.gif" width="800">
+</p>
+
+[3D 白模预演（MP4）](./docs/assets/popact-gamepad-clay-720p.mp4) · [AI 转绘成片（MP4）](./docs/assets/popact-gamepad-render-720p.mp4)
+
+微型赛车绕过摇杆，镜头穿过拆解后的电路板，随后手柄在空中合体。可以在 3D 工程中调整单个镜头，再导出该镜头作为转绘参考。
 
 ### 2. V8 发动机爆炸视图：低模 3D 预演 → 写实无尘车间转绘（15 秒）
 
-<!-- 上线时替换为 ./docs/assets/popact-v8-engine-wipe.gif 或直接拖入 popact-v8-engine-wipe-1080p.mp4 到 GitHub Assets -->
-<p align="center"><em>（待补划屏对比预览：<code>popact-v8-engine-wipe.gif</code> / <code>popact-v8-engine-wipe-1080p.mp4</code>）</em></p>
-
 **精密机械爆炸拆解（15 秒单镜）：** 先用低模 3D 预演定好 V8 发动机的爆炸拆解节奏与活塞曲轴特写运镜，搭配一张无尘车间引擎支架的实景参考帧，一并交给 Seedance 2.5（Omni Reference）生成最终写实光影成片。3D 负责绝对可控的结构与运镜，AI 负责金属质感与实景融合。
+
+[V8 转绘前后对比（1080p MP4）](./docs/assets/popact-v8-engine-wipe-1080p.mp4)
 
 ## 让 AI 助手改镜头
 
@@ -108,22 +91,25 @@ PopAct 提供本地 MCP（stdio）服务，连接 **Claude Code、Codex、WorkBu
 
 - **桌面端快捷配置：** 从 PopAct 连接 Claude Code、Codex 或 WorkBuddy 时，客户端会自动为 `popact` 工具补充默认放行规则（已有审批规则保持优先）。
 - **手动配置（源码构建）：** 运行 `npm run build` 后，将 MCP 客户端的 stdio 服务配置为 `node`，参数填写本工作区 `dist/node/mcp/main.js` 的绝对路径。
-<!-- 研发补充：完整客户端配置示例或链接到 ./docs/mcp.zh-CN.md -->
+  使用 Codex 时，可以把下面的配置加入 `config.toml`，再重新连接 MCP 服务。
 
-打开示例工程（`[待补示例工程路径]`）后，可以直接把指令发给助手：
+  ```toml
+  [mcp_servers.popact]
+  command = "node"
+  args = ["/absolute/path/to/PopAct/dist/node/mcp/main.js"]
+  ```
+
+将下面的指令发给已连接的 Agent，选择范例并开始创作。 [快速开始教程](./docs/quick-start/README.md)
 
 ```text
-[待补示例指令 1：例如读取当前场景，只调整某一镜的水平角/焦距，保留其余镜头、灯光和切镜时间，并回报改动参数。]
+请读取 https://github.com/manycore-research/PopAct/blob/master/docs/quick-start/README.md，验证 PopAct MCP 连接，并询问我想选哪个范例。选定后从 GitHub 下载对应素材，在 PopAct 开始创作。
 ```
 
-也可以先在 3D 视口里手动转好满意的构图，再回到同一段对话继续接力：
+如果选择了收音机范例，可以在时间轴上手动调整最后一镜的起始取景关键帧，再回到同一段对话继续修改。
 
 ```text
-[待补示例指令 2：例如保留我刚才手动调整好的机位角度，从这个构图缓慢推近产品细节，最后多停留一秒。]
+读取最后一镜的最新状态，从我刚调整的起始取景关键帧缓慢推近收音机旋钮，最后一秒停在特写。保留原来的切镜时间，并告诉我从哪里开始预览。
 ```
-
-<!-- 待补完整 MCP 调用记录与工程差异文档链接 -->
-`[待补 MCP 调用记录与差异文档链接]`
 
 ## 为什么选择 PopAct
 
@@ -141,8 +127,8 @@ PopAct 提供本地 MCP（stdio）服务，连接 **Claude Code、Codex、WorkBu
 PopAct 基于 **Electron + React + PlayCanvas + TypeScript + Rspack** 构建，本地运行需要 **Node.js `>= 22.12.0`**，无需任何云服务密钥：
 
 ```bash
-git clone https://github.com/your-org/popact.git
-cd popact
+git clone https://github.com/manycore-research/PopAct.git
+cd PopAct
 npm ci
 npm start
 ```
@@ -173,11 +159,11 @@ npm start
 <table>
   <tr>
     <td>缺陷报告</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">提交 issue</a>（请附系统版本、应用版本、复现步骤及 MCP 客户端）</td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">提交 issue</a>（请附系统版本、应用版本、复现步骤及 MCP 客户端）</td>
   </tr>
   <tr>
     <td>功能请求</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">提交 issue</a></td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">提交 issue</a></td>
   </tr>
   <tr>
     <td>示例与讨论</td>

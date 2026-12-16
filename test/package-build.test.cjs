@@ -23,8 +23,13 @@ test('local builds and packages use public sites and reject test endpoints', t =
   env.STUDIO_PACKAGE_CHANNEL = 'prod';
   assert.equal(selectedFile(), publicFile);
   env.STUDIO_ENDPOINTS_FILE = join(directory, 'override.json');
-  writeFileSync(env.STUDIO_ENDPOINTS_FILE, JSON.stringify({ ...publicHosts, responsesGateway: 'gateway.example.test' }));
+  const { modelImageStorageHosts, ...legacyHosts } = publicHosts;
+  writeFileSync(env.STUDIO_ENDPOINTS_FILE, JSON.stringify({ ...legacyHosts, responsesGateway: 'gateway.example.test' }));
   assert.equal(selectedFile(), env.STUDIO_ENDPOINTS_FILE);
+  for (const host of ['*.storage.example', 'https://storage.example', '127.0.0.1']) {
+    writeFileSync(env.STUDIO_ENDPOINTS_FILE, JSON.stringify({ ...publicHosts, modelImageStorageHosts: [host] }));
+    assert.throws(selectedFile, /exact lowercase DNS hostnames/, host);
+  }
 
   for (const [field, value] of Object.entries({
     sit: 'sit.example.invalid',
@@ -59,11 +64,18 @@ test('a production build writes its desktop configuration and bundles outside de
   writeFileSync(devHosts, saved);
   const output = join(checkout, 'dist/package-builds/prod-test');
   const env = { ...process.env, STUDIO_PACKAGE_CHANNEL: 'prod', STUDIO_PACKAGE_BUILD_DIR: output };
-  delete env.STUDIO_ENDPOINTS_FILE;
+  const privateHosts = { ...publicHosts, modelImageStorageHosts: ['storage.example.test'] };
+  env.STUDIO_ENDPOINTS_FILE = join(checkout, 'deployment.json');
+  writeFileSync(env.STUDIO_ENDPOINTS_FILE, JSON.stringify(privateHosts));
   const options = { cwd: checkout, env, encoding: 'utf8' };
   execFileSync(process.execPath, ['scripts/build-node.cjs'], options);
   assert.equal(readFileSync(devHosts, 'utf8'), saved, 'Packaging must preserve the configured development sites');
-  assert.deepEqual(require(join(output, 'node/shared/deployment-hosts.json')), publicHosts);
+  assert.deepEqual(require(join(output, 'node/shared/deployment-hosts.json')), privateHosts);
+  const { modelImageLink } = require(join(output, 'node/shared/model-generation.js'));
+  const accepts = url => modelImageLink.safeParse({ name: 'reference.png', url }).success;
+  assert.ok(accepts('https://storage.example.test/reference.png?signature=example'), 'The configured host accepts HTTPS image links');
+  assert.ok(!accepts('https://other.storage.example.test/reference.png'), 'A configured host does not allow other subdomains');
+  assert.ok(!accepts('http://storage.example.test/reference.png'), 'The configured host still requires HTTPS');
   assert.ok(existsSync(join(output, 'node/desktop/main.js')));
   assert.ok(existsSync(join(output, 'node/desktop/release.json')));
   assert.ok(!existsSync(join(checkout, 'dist/node/desktop')));

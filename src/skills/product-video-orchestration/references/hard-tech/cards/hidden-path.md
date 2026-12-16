@@ -1,13 +1,13 @@
-# 作用发生在产品里面或肉眼看不见
+# Reveal a hidden path through the product
 
-**适用条件**
+**When to use it**
 
-卖点是流向、受力、传动或内部接触，且存在可用的产品资料、可见现象或结构依据。
+Use when flow, force, transmission, or internal contact is the selling point and the structure or effect is supported.
 
-**怎么拍**
+**How to shoot it**
 
-全貌先点明真实入口，沿入口边界靠近，保持作用方向在屏幕上连续。外壳沿用低彩本色，只给有依据的路径分配一种强调色。外盖可动时先让开；需剖示时，将剖面与已有轮廓对齐，局部提亮被揭示的机构，跟随其真实运动从入口到作用点。沿路径的过渡可快，作用点放慢，示意光在出口收束，由同一位置切回实体结果。内部证据有限时仅比较可见入口与结果；棚内示意光始终和真实发光可区分。
+Identify the real entrance in the wide view and move along its boundary. Maintain screen direction. Keep the shell muted and use one accent for the supported path. Open a movable cover or align a cutaway to the existing silhouette and illuminate the revealed mechanism. Follow its real motion from input to action, passing quickly along the path and slowing at the effect. Fade the graphic at the exit and match-cut to the physical result. With limited internal evidence, show the visible input and output. Distinguish illustrative light from real emission.
 
-**怎么快速验证**
+**How to check it quickly**
 
-静音看入口、作用点与结果，能沿同一方向指出它们。检查示意是否跨过实心遮挡、把路径指到无关部件，或表达了资料未支持的精度。
+Watch input, action, and output with sound off. Trace their direction and check the effect for intersections, wrong targets, and unsupported precision.

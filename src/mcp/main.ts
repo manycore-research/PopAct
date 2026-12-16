@@ -19,7 +19,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { isJSONRPCResultResponse, type JSONRPCMessage, type RequestId } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { createProject, exportTimeline, exportViewport, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from '../runtime/edit';
+import { createProject, exportGlb, exportTimeline, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from '../runtime/edit';
 import { scenePython } from '../runtime/scene-python';
 import { skillName } from '../shared/skills';
 import { retestInstructions } from '../shared/retest-instructions';
@@ -35,7 +35,7 @@ const server = new McpServer({ name: 'popact', title: 'PopAct', version: '0.1.0'
     'For product presentation videos, read product-video-orchestration before planning shots. At the transition from layout to camera authoring, read studio-camera-motion before writing shots. Supply projectAspect to create_project for a specified delivery frame. ' +
     'For local PopAct exports use export_viewport for stills and export_timeline for videos. Do not run or script Blender rendering for previews, stills or videos. Name Blender when asked or needed for setup, path selection or troubleshooting. ' +
     'When a user or Skill references Blender modeling code, read its original calls and get_blender_modeling_workflow to map them into editable PopAct geometry. ' +
-    'For a LuxReal official image, enhancement of an exported video, or a third-party AI image or video, use list_media_generation_apis, start_media_generation and get_media_generation to deliver the local file. Present the LuxReal ARC quote and use submit_media_generation for confirmation. On a LuxReal quote rejection explain the measured actual values, limits and actions. Only suggest compatible models with the same video_mode; re-quote after changes. ' +
+    'For a LuxReal official image, enhancement of an exported video, or a third-party AI image or video, use list_media_generation_apis, start_media_generation and get_media_generation to deliver the local file. Present the LuxReal quote amount in Credits and use submit_media_generation for confirmation. On a LuxReal quote rejection explain the measured actual values, limits and actions. Only suggest compatible models with the same video_mode; re-quote after changes. ' +
     'For a requested 3D generation use start_3d_generation with the active skill. Use list_3d_generation_apis to resolve a named configuration and quote_3d_generation for quote-only requests. ' +
     'If none match, continue with the applicable PopAct tools. ' +
     'For a scene build, use create_project with generating:true or call set_scene_generation(active:true) before preparing batches for an existing project. ' +
@@ -422,8 +422,8 @@ server.registerTool('get_video_export', { description: 'Read video export progre
 server.registerTool('cancel_video_export', { description: 'Cancel an in-progress video export by its id.',
   inputSchema: z.strictObject({ id: z.uuid() }) }, async args => result(await request('/v1/timeline/export/cancel', args)));
 server.registerTool('export_scene_glb', {
-  description: 'Export the active project revision as a self-contained glTF 2.0 binary with meshes, hierarchy, transforms and PBR materials. Returns the local .glb path and byte size.',
-  inputSchema: exportViewport
+  description: 'Export the active project as a self-contained GLB. Supply objectId to export only that model, or includeGround: false to omit the generated ground from a scene export. Returns the local .glb path and byte size.',
+  inputSchema: exportGlb
 }, async args => result(await request('/v1/scene/export-glb', args)));
 server.registerTool('export_viewport', {
   description: 'Export a local PNG and return its path and dimensions. Supply cameraId or timeMs to render a saved shooting view in the background, even when the project is not displayed if you have an active build. Time is in milliseconds and defaults to zero. Omit both for the displayed viewport.',

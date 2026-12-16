@@ -38,7 +38,7 @@ function openStudio(t, system, preference) {
 }
 
 test('Codex launch messages prompt installation only for a missing desktop and display the reported cause', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
   const { codexLaunchMessage } = require(path.join(output, 'codex-launch-message'));
@@ -55,7 +55,8 @@ test('every copied connection prompt verifies Studio before starting a reference
   const studio = openStudio(t, 'en', null);
   const config = JSON.stringify({ popact: { command: '/Studio', args: ['mcp.js'], env: {} } });
   for (const language of Object.keys(studio.languages)) {
-    await studio.initializeLanguage([language]);
+    studio.stored.set('studio.language', language);
+    await studio.initializeLanguage();
     const prompt = studio.getLanguageSnapshot().t('home.connectionPrompt', { config });
     assert.ok(prompt.includes(config), language);
     assert.match(prompt, /popact/, language);
@@ -64,8 +65,29 @@ test('every copied connection prompt verifies Studio before starting a reference
   }
 });
 
+test('quick-start drafts use the saved language for both the connection instructions and example', async t => {
+  const studio = openStudio(t, 'en', null);
+  const responseLanguages = { 'zh-CN': '中文', en: 'English', ja: '日本語', ko: '한국어', es: 'español' };
+  for (const [language, responseLanguage] of Object.entries(responseLanguages)) {
+    studio.stored.set('studio.language', language);
+    await studio.initializeLanguage();
+    const { t: translate } = studio.getLanguageSnapshot();
+    const example = translate('home.cityExample');
+    for (const key of ['home.codexExamplePrompt', 'home.claudeExamplePrompt', 'home.workBuddyExamplePrompt']) {
+      const prompt = translate(key, { example });
+      assert.ok(prompt.endsWith(example), language + ' ' + key);
+      assert.ok(prompt.includes(responseLanguage), language + ' ' + key);
+      assert.match(prompt, /list_projects/, language + ' ' + key);
+    }
+    assert.match(translate('home.codexExamplePrompt', { example }), /launchId=\{launchId\}/, language);
+    assert.match(translate('home.claudeExamplePrompt', { example }), /open_popact.*list_projects/, language);
+    assert.match(translate('home.workBuddyExamplePrompt', { example }), /workbuddy_request_mcp_connection.*\{"servers":\["popact"\]\}/, language);
+    assert.match(translate('home.codexExampleSetup'), /stdio/, language);
+  }
+});
+
 test('frame failures show the known stage and offer recovery only for an existing operation', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { renderFailureText } = require(path.join(output, 'frame-failure-text'));
   const tMessage = studio.getLanguageSnapshot().t;
@@ -117,7 +139,7 @@ test('frame failures show the known stage and offer recovery only for an existin
 });
 
 test('project update labels show local calendar dates for other days and include the year across years', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { projectUpdateLabel } = require(path.join(output, 'project-display'));
   const { language, t: translate } = studio.getLanguageSnapshot();
@@ -134,7 +156,7 @@ test('project update labels show local calendar dates for other days and include
 });
 
 test('asset cards use project time formatting and label the date by how the asset entered the library', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { assetSavedLabel } = require(path.join(output, 'asset-library'));
   const { language, t: translate } = studio.getLanguageSnapshot();
@@ -150,7 +172,7 @@ test('asset cards use project time formatting and label the date by how the asse
 });
 
 test('gallery dates use the shared card format without asset or project action labels', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { cardTimeLabel } = require(path.join(output, 'card-time'));
   const { language, t: translate } = studio.getLanguageSnapshot();
@@ -162,39 +184,24 @@ test('gallery dates use the shared card format without asset or project action l
   assert.equal(label(new Date(2025, 10, 27, 9, 5)), '2025年11月27日 09:05');
 });
 
-test('saved language wins, regional tags resolve and unsupported languages use English', async t => {
+test('startup uses English for missing or invalid preferences and honors saved languages', async t => {
   for (const [system, saved, expected] of [
-    ['es-MX', 'ko', 'ko'], ['es-MX', null, 'es'], ['zh-TW', 'obsolete', 'zh-CN'], ['fr-FR', null, 'en']
+    ['zh-CN', null, 'en'], ['ja-JP', null, 'en'], ['es-MX', 'obsolete', 'en'], ['en-US', 'ko', 'ko']
   ]) {
     await t.test(system + ' / ' + saved, async t => {
       const studio = openStudio(t, system, saved);
       await studio.initializeLanguage();
-      assert.equal(studio.getLanguageSnapshot().language, expected);
+      const { language, t: translate } = studio.getLanguageSnapshot();
+      assert.equal(language, expected);
       assert.equal(document.documentElement.lang, expected);
-    });
-  }
-});
-
-test('desktop language preferences win over Chromium and match supported languages in order', async t => {
-  for (const [preferred, saved, expected] of [
-    [['en-JP', 'ja-JP'], null, 'en'],
-    [['fr-CA', 'ja-JP', 'en-US'], null, 'ja'],
-    [['de-DE', 'fr-FR'], null, 'en'],
-    [['ja-JP'], 'es', 'es'],
-    [[], null, 'ko']
-  ]) {
-    await t.test(preferred.join(', ') + ' / ' + saved, async t => {
-      const studio = openStudio(t, 'ko-KR', saved);
-      await studio.initializeLanguage(preferred);
-      assert.equal(studio.getLanguageSnapshot().language, expected);
-      assert.equal(document.documentElement.lang, expected);
+      if (expected === 'en') assert.equal(translate('projects.search'), 'Search projects');
       assert.equal(studio.stored.get('studio.language'), saved);
     });
   }
 });
 
 test('unavailable chunk falls back to English, retries and cannot undo a newer selection', async t => {
-  const studio = openStudio(t, 'ja-JP', null);
+  const studio = openStudio(t, 'ja-JP', 'ja');
   const japanese = require.resolve(path.join(output, 'i18n/dict/ja'));
   // A previous language selection may have already loaded this simulated chunk.
   delete require.cache[japanese];
@@ -220,14 +227,23 @@ test('unavailable chunk falls back to English, retries and cannot undo a newer s
   unsubscribe();
 });
 
+test('a missing message with interpolation parameters falls back to its key', async t => {
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
+  await studio.initializeLanguage();
+  const { t: translate } = studio.getLanguageSnapshot();
+  assert.equal(translate('home.missingPrompt', { url: 'https://example.com' }), 'home.missingPrompt');
+});
+
 test('the mesh ID label resolves its message key before and after language loading', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   const label = () => studio.getLanguageSnapshot().t('assets.meshId');
+  await studio.initializeLanguage();
   assert.equal(label(), '网格 ID');
   for (const [language, expected] of [
     ['en', 'Mesh ID'], ['ja', 'メッシュ ID'], ['ko', '메시 ID'], ['es', 'ID de malla'], ['zh-CN', '网格 ID']
   ]) {
-    await studio.initializeLanguage([language]);
+    studio.stored.set('studio.language', language);
+    await studio.initializeLanguage();
     assert.equal(label(), expected, language);
   }
 });
@@ -246,11 +262,11 @@ test('local asset catalogs start empty and preserve existing upload names', asyn
 });
 
 test('asset sources distinguish uploads, current providers and legacy generation IDs', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { assetSourceLabel } = require(path.join(output, 'asset-library'));
   const source = (id, generation, library = 'local') => assetSourceLabel(id, generation, library, studio.getLanguageSnapshot().t);
-  assert.equal(source('uuid'), '本地导入');
+  assert.equal(source('uuid'), '来自本机文件');
   assert.equal(source('public-id', undefined, 'public'), 'LuxReal 公库');
   assert.equal(source('model-custom-t-1', { id: 'custom-t-1', provider: 'custom-model' }), 'custom-model 生成');
   assert.equal(source('model-tripo-t-1'), 'Tripo 生成');
@@ -260,7 +276,7 @@ test('asset sources distinguish uploads, current providers and legacy generation
 });
 
 test('demo project titles and format labels translate independently of user names and format IDs', async t => {
-  const studio = openStudio(t, 'ja-JP', null);
+  const studio = openStudio(t, 'ja-JP', 'ja');
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
   const { projectDisplayName } = require(path.join(output, 'project-display'));
@@ -275,7 +291,7 @@ test('demo project titles and format labels translate independently of user name
 });
 
 test('project cover render labels omit zero media counts and hide empty statuses', async t => {
-  const studio = openStudio(t, 'zh-CN', null);
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
   const { projectRenderStatusLabel } = require(path.join(output, 'project-display'));

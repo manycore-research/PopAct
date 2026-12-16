@@ -1,6 +1,6 @@
 # PopAct
 
-[简体中文](README.md) · English
+[Latest English README](README.md) · [简体中文](README.zh-CN.md)
 
 An open-source 3D workspace for creators making product images and videos.
 
@@ -31,6 +31,8 @@ That framing becomes the starting point for the next shot. Back in the same chat
 | Spline | Designing a 3D experience that responds to clicks or scrolling | Author objects, materials and interactions on the canvas, then publish an embeddable scene. [Product documentation](https://docs.spline.design/basics/what-is-spline) |
 
 ## Quick start
+
+Verify the PopAct connection, choose one of three GitHub examples and start creating with your agent. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
 ### Make your first product video from an agent chat (first-release goal)
 
@@ -148,6 +150,8 @@ Installers are written to `dist/release/` with filenames starting with `PopAct-`
 
 Local development and installers connect to the LuxReal production sites. The first sign-in defaults to the site for your region, and you can change it before signing in. PopAct remembers the last site you signed in to.
 
+To allow additional model reference-image storage hosts in a private deployment, copy `src/shared/deployment-hosts.json` outside the repository, set `modelImageStorageHosts` to the exact lowercase DNS names, and point `STUDIO_ENDPOINTS_FILE` to that copy at build time. The resulting build includes those hostnames.
+
 Development builds write to `dist/node/` and `dist/renderer/`. Packaging compiles in a separate temporary directory under `dist/package-builds/` and removes it after packaging.
 
 All three installers share a single build and build ID. The `updates/` subdirectory contains the platform manifests and a copy of each installer under its full release version.
@@ -180,6 +184,8 @@ The development server uses `127.0.0.1:38123`. React components and CSS support 
 PopAct's original code uses the [MIT License](LICENSE). The copyright holder is manycore. [NOTICE](NOTICE) lists the versions and licenses of third-party code, fonts, icons, models and tools. Brand marks remain subject to their owners' permissions.
 
 The desktop application's `app/` resources contain `LICENSE`, `NOTICE` and the build-output license texts. The adjacent `third-party/` directory contains offline notices for npm packages, native libraries and Electron. Publish the libvips, Electron FFmpeg and target-specific npm source ZIPs from `updates/<full version>/` alongside the installers before publishing the update manifests. Include the ZIPs on offline media. Installed copies list the attachment names, SHA-256 hashes and configured download URLs in `third-party/SOURCE-ACCESS.txt`. When creating an installer, the packaging script uses curl to download the source archives listed in `vendor/sharp-libvips/sources.json` and verifies their SHA-256 checksums. The FFmpeg sources, licenses and rebuild script are in `app/dist/node/desktop/ffmpeg/`. After updating dependencies, run `node scripts/notice-inventory.cjs` and review the separately imported assets and native libraries.
+
+The UPMS macOS packaging entry stages the two DMGs and their source ZIPs in `release/`. Use `sourceAttachments` in `release/manifest.json` to publish the ZIPs with both DMGs. For a configured update host, upload the ZIPs under `sourceVersion/` at the update base URL so the installed source notices reach the matching files.
 
 Packaging verifies the source attachments in the final version directory before writing update manifests. To repeat this read-only check, run the following from the repository root with the actual version directory. New notices record file counts and SHA-256 digests separately for the PopAct `src/` tree and each source ZIP under the full build version. The command checks all three platforms by default. Append `--source src` to compare the local source tree as well. For a single-platform build, append `--target win-x64`, `--target mac-arm64` or `--target mac-x64`. The verifier extracts the Windows installer, uninstaller and application payload, and mounts both DMGs read-only on macOS. It enumerates shipped libvips libraries, checks architectures, component versions and notices, and hashes each source, patch and build recipe inside the source ZIP. Keep the installers and ZIPs together for offline verification, or set `--output` to the directory containing the installers.
 

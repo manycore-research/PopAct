@@ -218,7 +218,7 @@ export async function sceneGlbDocument(project: StudioProject, resourceSource?: 
     const extent = haveBounds ? Math.max(800, Math.hypot(max[0] - min[0], max[2] - min[2])) : 800;
     const floor = await solid('box', modeling.ground.color, { roughness: 1, metalness: 0 });
     scene.addChild(doc.createNode('Ground').setMesh(floor).setTranslation([x, modeling.ground.level - 0.055, z])
-      .setScale([extent * 2, 0.1, extent * 2]));
+      .setScale([extent * 2, 0.1, extent * 2]).setExtras({ popactGround: true }));
   }
   if (level != null) {
     const water = await solid('water', '#0a3d4a', { roughness: 0.2, metalness: 0 });

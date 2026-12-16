@@ -21,4 +21,4 @@ npm run build:node && node --test test/skills.test.cjs test/mcp.test.cjs
 
 确定对外发布的提交、分支和标签，复核这些引用可访问的历史，特别是已删除的研发文档、测试地址及素材。仅交付源码快照时，从审定版本导出，排除本地缓存、内部构建和工作区临时文件。
 
-检查最终安装包内的品牌素材、站点配置、LICENSE 和 NOTICE。发布前对交付目录运行 README 中的源码附件校验，将通过校验的 ZIP 与对应版本的安装包一同上传或复制到离线介质。[发布校验步骤](README.md#许可证与第三方组件)
+检查最终安装包内的品牌素材、站点配置、LICENSE 和 NOTICE。发布前用各平台的最终安装包和源码 ZIP 运行 `npm run verify:release`，将通过校验的 ZIP 与对应版本的安装包一同上传或复制到离线介质。发布后按安装包内 `third-party/SOURCE-ACCESS.txt` 的说明检查附件能否下载，并核对 SHA-256。[发布校验步骤](README.en.md#license-and-third-party-components)

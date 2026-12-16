@@ -1,15 +1,13 @@
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { LuxRealRegion } from '../shared/session';
+import { luxRealHostnames, type LuxRealRegion } from '../shared/session';
 import { GenerationJournal } from './generation-journal';
 
 export const luxRealRegion = z.enum(['cn', 'global']);
 
-const origins = { cn: 'https://www.luxreal.com', global: 'https://www.luxreal.ai' };
-
 export function luxRealSite(region: LuxRealRegion) {
   // Keep existing session partitions and render journals for production sites.
-  return { region, key: region === 'cn' ? 'production' : 'production-global', origin: origins[region] };
+  return { region, key: region === 'cn' ? 'production' : 'production-global', origin: `https://${luxRealHostnames[region]}` };
 }
 export type LuxRealSite = ReturnType<typeof luxRealSite>;
 
@@ -26,9 +24,8 @@ export function suggestedRegion(country: string): LuxRealRegion | null {
   return country.toUpperCase() === 'CN' ? 'cn' : 'global';
 }
 
-export async function resolveLoginRegion(saved: LuxRealRegion | undefined, system: LuxRealRegion,
+export async function recommendLoginRegion(fallback: LuxRealRegion,
   fetchCountry: (url: string, options: RequestInit) => Promise<Response>): Promise<LuxRealRegion> {
-  if (saved) return saved;
   try {
     const response = await fetchCountry('https://api.country.is/', {
       headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store',
@@ -36,8 +33,8 @@ export async function resolveLoginRegion(saved: LuxRealRegion | undefined, syste
     });
     if (response.ok) {
       const body = await response.json();
-      if (typeof body?.country === 'string') return suggestedRegion(body.country) ?? system;
+      if (typeof body?.country === 'string') return suggestedRegion(body.country) ?? fallback;
     }
-  } catch { /* The login page can still open using the system region. */ }
-  return system;
+  } catch { /* The site picker can still suggest a region when the lookup fails. */ }
+  return fallback;
 }

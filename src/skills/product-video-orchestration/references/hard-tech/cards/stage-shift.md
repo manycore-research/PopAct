@@ -1,15 +1,15 @@
-# 需要风格变化，但主体在转场里失去辨识
+# Keep the product recognizable through a set transition
 
-**适用条件**
+**When to use it**
 
-同一产品有两种有依据的情境、材质或外观侧面需要区分。
+Use when one product has two supported contexts, material impressions, or sides to show.
 
-**怎么拍**
+**How to shoot it**
 
-先锁一版产品姿态和构图。按卖点决定让背景、光或机位变化。用于跨场景对照时，匹配主体位置、尺度和一处轮廓或运动方向，换掉支持另一用途所需的背景。若整段是旅行或状态过渡，可用相似机位的首尾构图保留连续感。
+Lock a product pose and framing, then choose which of background, light, and camera should change. For a matched cut, keep position, scale, and a contour or motion cue while changing the setting. Similar opening and closing views can connect a travel or state transition.
 
-有合适的前景时，沿运动方向让它短暂盖住背景，把换景放在遮挡最深处；揭开后让标签或结构特征落回可辨位置。用前景速度制造短重音，给新环境与产品关系留一个稳定段。检查遮挡前最后一个清晰画面和揭开后第一个清晰画面，再原速连播中间一段。
+For a foreground wipe, let the object move with the action direction and switch the set at peak occlusion. Restore a readable label or landmark as the wipe clears. Use the foreground speed for a brief accent, then hold the new context. Check the last and first clear frames and play through the wipe.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排查看切点两侧或首尾的成片画幅。能追踪原来的产品和状态，说出后一环境新增的用途、位置关系或反射线索。
+Compare the images at delivery aspect. Track the same product and state, then identify the use, spatial cue, or reflection introduced by the new setting.

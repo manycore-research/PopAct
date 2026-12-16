@@ -1,41 +1,41 @@
-# 产品视频的视觉风格
+# Visual style of product video
 
-展示重点与风格共同决定观众会记住哪一幕。按本品的材质、动作和用途寻找能同时支撑两者的画面，结合用户参考与品牌要求做取舍。可用一个辅助风格处理某段细节，并在切点保留相同的产品状态或视觉参照。
+It's like showing the focus and the style to decide which scene the audience will remember. Searching for images that support both the material, the movement and the use of the product, combining user reference and brand requirements. A supporting style can be used to handle a particular detail and to keep the same product status or visual reference at the point of point.
 
-| 风格 | 适合的画面与目的 | 场景与光影 | 产品、相机与节奏 |
+| Style | The right image and purpose. | The scene and the light. | Products, cameras and rhythm |
 |---|---|---|---|
-| 清洁电商 | 整机、颜色、接口和可读的轮廓 | 浅中性色背景，宽柔反射和可见的接触影，产品关键色保持稳定 | 简单转台或固定产品换机位，给整机和接口留辨读时间 |
-| 暗棚发布 | 倒角、深色外壳、标志性轮廓 | 深底配局部反光梯度，保住暗面；用窄亮带逐段显露 | 让灯带或镜头中的一项先动，压缩过渡，整机留清楚落幅 |
-| 工程解析 | 层序、接口、卡位或功能因果 | 简洁中性背景，层间做明暗分离；必要时选用带依据的示意 | 爆炸、剖视或开合占主导，机位稳定，关键姿态有停顿 |
-| 微距工艺 | 曲面、磨砂、金属加工纹或玻璃边 | 可控窄带高光照出纹理方向，景深覆盖关键边缘 | 约束移动距离，沿表面掠过；在局部读清后切回全貌 |
-| 图形与色块 | 配色、模块系列和有明确品牌色的产品 | 简几何台面或色块，用品色或对比色标出层级 | 用匹配剪辑、构图对齐或有节拍的切换交代变体 |
-| 无人使用场景 | 需要解释设备用途、安装位置或互操作关系 | 加入最少的环境、比例参照或配套设备；突出使用面 | 机位从环境抵达操作点，动作后看反馈，保留产品在场景中的位置 |
-| 实验实证 | 有可复现现象或可核对资料的产品 | 同条件对照、可见参照与近旁标记 | 稳住取景，把触发和可见结果接在一起 |
-| 超现实概念 | 需要用形状或材料意象表达卖点的发布片 | 同轮廓、纹理或尺度反转 | 匹配剪辑揭示真实产品，落幅让产品可辨 |
-| 桌面定格 | 收纳、配色、模块或配件的次序 | 固定俯拍或斜俯，稳定光向，台面留出可读的落点 | 按组换物件，停在最清楚的配置或装填结果 |
-| 材料叙事 | 从原料、纹理或工艺引向成品 | 用相近的表面细节、光形和色彩连接微观与整机 | 沿同一特征匹配切换；保留真实工艺与成品位置关系 |
-| 声画节奏 | 音频设备、已知的操作声或有可用音轨的展示 | 让主光和背景给操作面或声源留余地 | 用操作、灯态或图形对齐重音，静音仍能读懂变化 |
+| Cleaning electrician | Full project, colour, interface and readable contour | Light-neutral background, light reflection and visible exposure, key colour of the product remaining stable | Simple switch or fixed-product switch, leave full process and interface reading time |
+| It's coming out of the dark shed. | Inverted, dark crust, indicative contour | (b) Deep bottoms with local reflector gradients to keep the dark side; Show it with a narrow-light belt. | Let the light belt or one of the lenses move first, compress the transition, full process stay open end frame |
+| Project Parsing | Sequence, interface, card position or functional cause/effect | (a) Simplicity and neutral background, with clear and dark separations between layers; Select the symbol to use with the basis, if necessary | Explosion, visualization or integration dominated, flight space stabilized and critical postures stopped |
+| Micro-range process | Curves, sand grinding, metalworking textures or glass edges | Controlled narrow-band high-lighted texture, with critical edges covered in the view | (b) Constraint of movement distance, passing through the surface; After reading it locally, cut back to the whole picture. |
+| Graphics and Colour Blocks | Colours, modular series and products with a clear brand colour | A simple geometric surface or colour block, and a colour or contrasting colour to indicate a hierarchy | Toggle variants matching clips, configurations or beats |
+| No one uses the scene. | Need to explain the use, location or interoperability of the equipment | (a) The least integrated environment, proportional reference or equipment; Highlight Usage Face | The position arrives from the environment to the point of operation, and the action is followed by feedback, and the position in the product scene is maintained. |
+| Experimental evidence | Products with replicable or verifiable information | Cross-check, Visible Reference & Near Zone Mark | Hold the view steady and connect the triggers to the visible results. |
+| The Paranormal Concept | Releases need to express the selling point in shape or material image | Reverse contour, texture or scale | Match the clip to reveal the real product, end frame to make the product visible |
+| Desktop Freeze | Order of receipt, colour, module or accessories | Fixed vertebrae or tilt, steady light, and a readable drop on the surface. | Change items by group, stop at the clearest configuration or filling result |
+| Description of material | From raw material, texture or process to finished product | Connect micro and full profile with close surface details, light and colour | Matching toggle along the same feature; Retain the relationship between the real process and the finished product |
+| Soundcharacter | Audio equipment, known operating sound or display of available tracks | Leave the main light and the background to the surface or the sound source | You can still read the changes with the action, the light or the graphic alignment. |
 
-## 不同风格如何重新编排同一个卖点
+## How do different styles reorder the same selling point?
 
-每行是可以取用的剪辑思路。以记忆画面为中心，从可执行的拍法中挑开场和落幅。动作、机位或素材不足以支撑揭示时，调整先后次序与切点。同一风格内也可以反过来讲。
+The idea of a cut that can be used in each line. Picks the opening and end frame of an enforceable shot with memory images at its centre. Reordering sequences and cut points when actions, slots or materials are insufficient to support the discovery. In the same style, the opposite can be said.
 
-| 风格 | 一种编排 | 同风格的另一种编排 |
+| Style | A sort of arrangement. | Another arrangement of the same style |
 |---|---|---|
-| 清洁电商 | 稳定整机交代身份 → 沿识别面推进 → 可见配件到位或轮廓转清 → 整套落幅供比较。 | 从最能区分款式的局部起，拉回时揭晓它属于哪一款，停在两款可同条件辨色的构图。 |
-| 暗棚发布 | 暗中只露一条特征边 → 产品转出第二个识别点 → 一次大面积反射揭出全貌 → 稳住本色。 | 先亮出全貌，随后收暗不相关的表面，把最后的光留给品牌特有的接合线或部件。 |
-| 工程解析 | 先见闭合状态 → 固定参照，部件错时让位 → 新露出的机构成为唯一运动焦点 → 回装、停在合缝。 | 先亮出展开状态和关键间隙，跟一个部件归位，让观众从最后的扣合认出整件产品。 |
-| 微距工艺 | 纹路占满画面 → 掠光经过折边，揭晓材质 → 镜头贴边退开，认出纹路属于哪里。 | 先看整机，在运动中选中一处反射，再切到同方向的加工纹，以工艺细节收尾。 |
-| 图形与色块 | 同一识别面依节拍换款 → 轮廓保持、颜色接替 → 拉开看到系列阵列。 | 先铺出系列色块，再逐步退出同色物件，把画面留给代表款；最后用一次真实转姿打破平面感。 |
-| 无人使用场景 | 建立空间与产品位置 → 靠近操作端 → 展示有依据的变化 → 拉开看环境受到的影响。 | 从环境变化后的局部起，沿真实空间关系找到产品，再用一个稳定镜头补清因果。 |
-| 实验实证 | 同机位交代初始状态 → 一次触发 → 留住可见结果 → 同条件前后并置。 | 先展示有差异的两种结果，再回到共用初态，连续拍清导致分歧的那一步。 |
-| 超现实概念 | 从真实齿列、孔阵或曲面微距开场，暂时隐藏尺度 → 沿重复形态移镜 → 拉开时突然认出产品。 | 先给整机作锚点，再让部件轮廓以匹配剪辑进入尺度变化，最后回到同一真实轮廓。 |
-| 桌面定格 | 固定台面与光向 → 配件短促入位 → 留一拍空位 → 最后一件补齐图形。 | 从完整配置逐件退出，每次退出揭出下一层的用途或轮廓，留住最关键的一件。 |
-| 材料叙事 | 从可信的材料纹理出发 → 以纹向或光形匹配成品表面 → 落在可定位的使用部位。 | 从成品的一个接缝追到层次或材料，再沿同一条边回到整机；制造过程只拍有依据的环节。 |
-| 声画节奏 | 以一次真实动作声起拍 → 不同景别接续可辨动作 → 短暂停顿 → 最后一拍让结果出现。 | 把重音留在画外的下一动作，沿声音的方向切入声源，随后让运动与声音一同收住。 |
+| Cleaning electrician | Stable full identification pushes along the identification side, visible fittings are in place or contours are condensed, and a complete end frame is available for comparison. | From the point where the formula is most distinguishable, the pull reveals which paragraph it belongs to and stops in two parts that can be coloured with the same conditions. |
+| It's coming out of the dark shed. | In the dark, there's only one feature side of the product that turns out a second identification point, and a large-scale reflection reveals the whole picture, and it stabilizes the color. | First the whole picture, then the irrelevant surface, leaving the last light to the brand-specific connector or component. |
+| Project Parsing | Seeing the closed state of the fixed reference, the placing of the parts in the wrong place, the newly exposed body becomes the sole focus of the movement, the back-dressing, stopping in the suture. | The launch and the key gaps were first revealed, and returned to a part to allow the viewer to recognize the whole product from the last button. |
+| Micro-range process | The stripes are full of images, and the trails pass through the folds, and the material is revealed, and the lenses stand aside, and recognize where the stripes belong. | First look at full process, select a reflection in the exercise, then cut to the processing thread in the same direction, and close it with process details. |
+| Graphics and Colour Blocks | The same recognized face is changed by section, the contour is maintained, the colour is replaced by the line of arrays. | (a) Paint a series of colour blocks and gradually withdraw from the same object, leaving the image to the representative; Finally, a real turn was used to break the plane feeling. |
+| No one uses the scene. | Create a space and product position close to the operational end of the field to show the evidence of the changes and pull open the environment to see how it is affected. | From the point where the environment changes, a product is found along a real space relationship, with a stable lens to compensate for the cause and effect. |
+| Experimental evidence | The co-location submits the initial state of the plane at a trigger at a time to keep the visible results together with the conditions. | The two different outcomes will be displayed first, and then returned to the common state, where the step that led to the disagreement will be taken on a continuous basis. |
+| The Paranormal Concept | The product is suddenly recognized when it is removed from the real cog, pore, or curvature, while temporarily hiding the scale, moving mirrors along a repeat pattern. | Allows the full profile to be anchored, then the outline of the widget to match the cut into the scale changes, and finally returns to the same true contour. |
+| Desktop Freeze | Fixed surfaces and light-directed fittings short-enabled slots – leave an empty spot – last complete graphics. | Exit from the complete configuration by case, each exit reveals the use or contours of the lower layer and retains one of the most critical items. |
+| Description of material | Proceeding from the texture of a credible material, the surface of the product matching the texture with the texture or light falls in a positionable use. | Following a suture of the finished product to the level or material and then back to full process along the same side; The manufacturing process is based only on evidence. |
+| Soundcharacter | And you're going to do it with a real action, and you're going to do it with a different scene, and you're going to stop for a short time and you're going to make the last move. | Leave the accent in the next action outside the painting, cut it in the direction of the sound, and then let the motion and the sound be held together. |
 
-**同商品示例：折叠台灯。** 只有闭合侧影且灯臂轮廓突出，可选暗棚发布：先让灯臂的一条边浮出，整灯轻转，宽反射一次揭晓折叠轮廓。有转轴与展开终态的工程，可选工程解析：开场让两臂投影重叠，转轴启动后缝隙打开，机位保持斜侧，最后落在展开姿态。若另有可靠的点亮状态与桌面受光依据，可选无人使用场景：开场先看尚未被照亮的工作面，点亮后沿光区找到灯头，退到能同时说明灯和照明范围的位置。三条路线的记忆点分别是轮廓、转轴和光照结果。
+**Example of same commodity: Collapse of table lamps. ** Only closed side shadows with a prominent contours of the light arm can be selected for distribution in the dark shed: first, one side of the light arm will float, the light will turn light and the contours will be removed at a time with a wide reflection. There are rotors and final works, with the option of project resolution: the opening of the field overlaps with the projection of the two arms, the opening of the gap after the axis has been activated, the position is slashed and finally falls on the launch posture. If there is another reliable lighting and desktop lighting basis, no one can be selected to use the scene: the opening of the scene begins with an unlighted surface, light up and find a light along the light zone, and move back to a position where the light and the light range are specified. Memories of the three routes are the contours, the rotors and the light results.
 
-各风格的构图、色光和动态节奏见[美术指导](art-direction.md)。
+All styles of structure, color and dynamic rhythm.[ Art director.](art-direction.md).
 
-不同风格变体至少改变能影响观看的布景、用光、镜头或节奏。相同构图的色相变化可作为同一版本内的配色比较。先保住准确的轮廓、材质、机构和功能状态，再选适合参考图的视觉处理。[场景](scene.md) · [底色](background.md) · [布光](light.md) · [镜头](camera.md)
+Different style variants change at least the view, light, lens or rhythm that influences the viewing. The color changes in the same diagram can be used as a comparison of colours in the same version. Preserve the precise contours, materials, institutions and functional state, and select the appropriate visual treatment for the reference map.[ scene](scene.md) · [ Bottom Color](background.md) · [ Lighting](light.md) · [ Camera](camera.md)

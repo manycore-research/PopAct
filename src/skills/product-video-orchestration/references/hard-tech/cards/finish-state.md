@@ -1,13 +1,13 @@
-# 动作完成后只是普通整机停留
+# Hold on the completed state
 
-**适用条件**
+**When to use it**
 
-有明确的机械止点、可见的状态反馈或能验证的外观结果。
+Use for a mechanical stop, visible status change, or verifiable final appearance.
 
-**怎么拍**
+**How to shoot it**
 
-以对齐、扣合、题材支持的指示变化或最后一道反光作为落幅。相机在结果发生时稍稳，让完成态先被认出来。
+End on alignment, closure, a supported indicator change, or the final highlight. Settle the camera as the result occurs so the finished state reads first.
 
-**怎么快速验证**
+**How to check it quickly**
 
-只看动作末端，观众能指出何时完成及依据。界面、功能与文案沿用资料。
+Watch only the action's ending. Identify the completion time and visual evidence. Verify interface, function, and copy against the source.

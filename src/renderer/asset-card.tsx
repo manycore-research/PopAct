@@ -32,7 +32,7 @@ export function AssetCard({ asset, now, selected, onToggle, onDelete, onRelink, 
     hasSavedMeshImport(account.id, asset.id, asset.fileRevision ?? asset.savedAt, account.region, account.siteKey));
   const status = imported ? 'assets.imported' : sceneUpload?.phase === 'uploading' ? 'assets.uploading'
     : sceneUpload?.phase === 'importing' ? 'assets.importing'
-    : sceneUpload?.phase === 'failed' ? 'assets.libraryImportFailed' : 'assets.notImported';
+    : sceneUpload?.phase === 'failed' ? 'assets.cloudImportFailed' : undefined;
   const { cover } = asset;
   const isLight = asset.format === 'Light';
   const preset = isLight || asset.format === 'Studio';

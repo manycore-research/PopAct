@@ -4,11 +4,70 @@
     "source_digest": "08887232e6d98e4bc438f19a43103751ff4d535403b69ced8ee5cd7aa2d7b779",
     "replaced_provider_files": [],
     "adapted": {
-      "SKILL.md": "765e5aad17bdaf2d2b9433abdb7d991b7a27e6d31ed1421ef31c4aa92baf0e8c",
-      "references/hard-tech/production-handoff.md": "6fe613f08690f120560fab64dd28452cb51430aa3ab3c9d92f8c495dc9cf4163"
+      "SKILL.md": "232334358e21c8b12e30c3407dca5e0fd15e58530bacce2b0b59f504a8082191",
+      "agents/openai.yaml": "b0343788b4da20e968d102b46170a51c998aa27d6f0db8c319329829a908bc4f",
+      "references/hard-tech/art-direction.md": "ac408c0be97f0c701f0ae0a6f7a5478a5366815a93d2439c6979a35fe5bb7450",
+      "references/hard-tech/background.md": "f95ff1cd8b28b3df8f71fff27d553941f2eb1ad84d360abbd754678c13882b15",
+      "references/hard-tech/camera.md": "f34fbfac97ff5b989bbe14f633c792370f74759a938c5958f34f55a3ad066c99",
+      "references/hard-tech/cards/color-light-change.md": "e3154132faf4af995054c7d1980117d071898dbbe2a72f8000b29ae57ecad98c",
+      "references/hard-tech/cards/comparison.md": "bf31821557a75911983759f76b2b363e943778c3522b0a01a2f66188b4fc7e5f",
+      "references/hard-tech/cards/contact.md": "f988f4fb504327dd830689aaa0a04309fb70d917296a9432c6faa8b816f5e609",
+      "references/hard-tech/cards/context.md": "4e72243a701e8a87e8c76a4f57803f5f9dd2668419b9bda6cc819e9de857da79",
+      "references/hard-tech/cards/continuity.md": "0076f65df775dc2e35e149999dafa0a828004ea3683b3bba818e26b3d19dd7b2",
+      "references/hard-tech/cards/dark-shape.md": "5c305f2c521ea3d75a01c11e7e3374ed6b716d6d54d127d141ba147e2348d9f1",
+      "references/hard-tech/cards/detail-sequence.md": "a204cb173015517bf532064c778d54d13930a82b7d23ae6ff0a38c0771e7197f",
+      "references/hard-tech/cards/display-to-device.md": "0381ea7d873caf1ea73edcb4db92e3e89a226962fadd6cd65921a2f5b612d292",
+      "references/hard-tech/cards/exploded.md": "4ebd7077f33cde6f008cac3cff32b19e743af730f0522c7363bbab7c1279bc37",
+      "references/hard-tech/cards/feedback.md": "8ebb11e62d841c7f3358be1b474228643c0d0cde129ee0be84e9b92a7b705889",
+      "references/hard-tech/cards/finish-state.md": "cf9f52f80c691402d595768224a8d19d63e5986e9ed02eb127195fb9f85e2817",
+      "references/hard-tech/cards/focus-shift.md": "bb3b423ecdb5f42ef70c9caf177d0354d853b65cb581d94fe553009538a20ef1",
+      "references/hard-tech/cards/form-fit.md": "4148fd2e7084155ff46545b13542892a19947e3d13cf6f724a0c4a4e0bdbcaf0",
+      "references/hard-tech/cards/form-led-stage.md": "a39925fd11e000036064df1adb7a269e419c182a72f0acbec293430ca4cd1b42",
+      "references/hard-tech/cards/functional-action.md": "3c7cb7507dd7ea945b5afe79953e066d7c2eec05cf1dd961aefdf691bda2493c",
+      "references/hard-tech/cards/graphic-labels.md": "bab11ef6f6de0e2f9972429094ff683796b3a771319972f5e79b65dbb3214491",
+      "references/hard-tech/cards/hidden-path.md": "78c06eb0a5f669d76a0ab9eb2595dc3c07e16e51f6dc27659bbf061f32b5eba5",
+      "references/hard-tech/cards/label.md": "2efb9456d40a4ea243c6dc857a6094148e650e9ee957105bcdf898980b97d85e",
+      "references/hard-tech/cards/light-as-function.md": "bef111505fe0027bbadd3af3852331cfa10322aa057d47dfa04b8d07047c84a9",
+      "references/hard-tech/cards/light-cue.md": "c917acdb75571a88096c5201036b31651d29a88423c4b22e69a8649011e01c6b",
+      "references/hard-tech/cards/light-pulse.md": "81f9042e57b6956f40b1be4aee6f0bab9d59b22dea1d420e43b22e41df081526",
+      "references/hard-tech/cards/light-transition.md": "caabd3326c543f07deb8762934c04474ef695badd7bb215b7798c02525f3f839",
+      "references/hard-tech/cards/macro.md": "a97cde91dcdd9e57a06e7f8933d9b39c668fa603db62f6cf4e16583fd6f5889c",
+      "references/hard-tech/cards/material-formation.md": "64a306b940d34f96d0d75d675029f045c124d07d22ee73ac4417b5d1f4ece968",
+      "references/hard-tech/cards/mechanical-timing.md": "ce40a5cb8bc667721a4a00590e924b38ba10d5332a3f4028b567c3a88cadfe75",
+      "references/hard-tech/cards/one-take.md": "8040c8e146324111775c1904c16684efdf3620677d0a5d38dd2bf50b74abb2d9",
+      "references/hard-tech/cards/opening.md": "72d96f02d3ff76e5cf2f56077de356bb2dd25d71d6e80b41bdd53b48c8bacc65",
+      "references/hard-tech/cards/perspective.md": "9501e14a657a6607bf34184bac805b54dcf80965fbd37447dead17350218f8d7",
+      "references/hard-tech/cards/product-palette.md": "4ee9046c209900bd15fcaa34096c2095855ca422f5853ff3fefb162b31fc3e2f",
+      "references/hard-tech/cards/product-reveal-motion.md": "eaf9f849def171bbc167ead2b5744c14109215caebd82393d3707691b92c68b0",
+      "references/hard-tech/cards/rhythm.md": "708e07eae4e161b65db76fd8f9a0f1d69aabbfecf13e5fb318d974718c55353f",
+      "references/hard-tech/cards/sound-as-action.md": "85886f567a90124048e0fe20032ae2940b11104309caca1f1408d128a9598019",
+      "references/hard-tech/cards/space.md": "eee602878631af441a5a2fb09c18cf81bcccca8b2e5e2f3e013dd495f727764e",
+      "references/hard-tech/cards/spill.md": "6888b85c983311a7ed596eb9243f162346f9e76a9d5853b5cf870b2928c97222",
+      "references/hard-tech/cards/stage-motion.md": "1ab0c027227e98e924e253114fb00dd5fe85a0114f18196792d8359fb023c83b",
+      "references/hard-tech/cards/stage-shift.md": "2e25acd43a782a3765a587c3637f21106a83e0b6c2eead4823be05ffabb99bcb",
+      "references/hard-tech/cards/step-motion.md": "b5fef0c63546c06c2d224f28a9eb399630ea166196dd75dd092f45f48ee02c5d",
+      "references/hard-tech/cards/style.md": "b2d57f540418b086c0b84a03f700c8560a515cf9b696077137a6a1fe5231e217",
+      "references/hard-tech/cards/transparent.md": "df2fe54ec5c16468a92d4e7cc6b4c9946602b4a2269d69c990ec50666a9b0c9a",
+      "references/hard-tech/cards/variant-sequence.md": "dae41776c612fab070aecfd6be5d2723f7ba5aee00bdd5990651347ca0046059",
+      "references/hard-tech/cards/visual-accent.md": "e3ab8d5eee43744ecea39fba5f6fde3ee9f804541c8e5947c91352d51f2c0b45",
+      "references/hard-tech/cards/visual-rhyme.md": "d11717b5adf17064715c2cf1d8dfdfbf04a89b6e331e0da7538d129a056d3767",
+      "references/hard-tech/cards/working-heads.md": "68eb5d1b7f4f25a8312c57b9156989cc317b0a19aaf01233dbadac4188429bb5",
+      "references/hard-tech/cards/working-pose.md": "478bb4c88363d9675e0946b08095b5182ccbd4414061c160c665f9eafeca16ed",
+      "references/hard-tech/details.md": "945d67c6fafb435346ac6a05b0d3e835b59263eac21b200614fb27f5687a142e",
+      "references/hard-tech/fx.md": "ec3a1aec985c1576dd081362135511becfaeedbd8766a25110ed4aa5d994d49e",
+      "references/hard-tech/index.md": "d5a914487cf812579eb74569a3fde6c895214e715efdc16a553d2bbb43af68fa",
+      "references/hard-tech/light.md": "15143ddcefa49cd29566b1300f227fb9417d76de06e4cc02bf0c0a1c3fec4530",
+      "references/hard-tech/motion.md": "6e20d8d3fcd2fc8a86f36a9f55b41c41aeffc9dcbe07c418aa9c2884c4377703",
+      "references/hard-tech/palette-examples.html": "09a5bae3acc628778064649a3f3cbaeeb516c87152cddb265c2625a255c7a157",
+      "references/hard-tech/palette-library.js": "4d838f9532132fe616008694faed3a584219ecdf35b2ff99d3f6c72dce5ce036",
+      "references/hard-tech/production-handoff.md": "be54eb837df13c46d542bf7953b6c1ade31502cf9b722d20c9d226585fb9dd99",
+      "references/hard-tech/reference-guide.md": "49fee2df1a09da945a82a9e0342fee9bf9f56d7a783f72686b18af146b135e0c",
+      "references/hard-tech/scene.md": "6ec8a98d936b30dcdd8c1eea993425392a236acabf91387ab4fc72f9cff8b95f",
+      "references/hard-tech/story.md": "8b3149448dbea50e521b11cf7027e944be4b2a6d236664f24f5a154b7e688cde",
+      "references/hard-tech/style.md": "7075eb0f824e2dba29f4df122954787c0767b2c0050430ac2b2672968d4f152a"
     },
     "studio_adapters": {
-      "blender/preview_batch.py": "1c28950dbfaed4beceffde3a5a434686a6930e966405cd82c52b74b1fbf76659"
+      "blender/preview_batch.py": "10d94d1a48212be72dcb4ec25200699d5fa6770c25d13254ce61446582fb1085"
     }
   },
   "camera-motion-draft": {
@@ -16,12 +75,21 @@
     "source_digest": "aa38dffbc754c7bdc8eb5f67ff39bb1ffe9db767799e6a4f083ba84d388f5ffa",
     "replaced_provider_files": [],
     "adapted": {
-      "scripts/motion_handoff.py": "264ce7b17b527f47af5e641652bdf43823a9ad89bc061b588a83503068b16661",
-      "SKILL.md": "ff424653c8fa554d347d3545dfca004a00add129af94bae616cb0dde638dbdd6"
+      "SKILL.md": "b504be38249e779cbbe0d806f94d2477668ba42ddf78b2d776f9670365f80b2f",
+      "agents/openai.yaml": "301c5c5dcf7a2415f3628eeb2f38a55227966bcb9d895589d5312541f9809f32",
+      "references/blender-camera-template-v4/SKILL.md": "426e9b1e6d197e817a95f3e2253704fbc273c9058d9ac9228da5808c3d99cf12",
+      "references/blender-camera-template-v4/agents/openai.yaml": "c6bf3f4925cf4aff0422cb07373e48185033818926d2a2a560b305630cffefd8",
+      "references/blender-camera-template-v4/assets/rules.json": "4de8919363b21b41ad7931ac046d74648c41a9c500598d5256a1b86fb8f2f40b",
+      "references/blender-camera-template-v4/references/camera-api.md": "459d895ecbda8098e5c97240e5d992e35c1316d47c3a5e5d60778e497bd3b6da",
+      "references/blender-camera-template-v4/references/preflight-v2.md": "583342c5bd5b977645f725e47c99cf833c4b73de4ed4e4af205c2d80475d2f01",
+      "references/blender-camera-template-v4/references/rigid-subjects.md": "b9bfd6ac61fe483d223b6c03913f17c0c9b6e1bb205ae86890e2069545ded929",
+      "references/blender-camera-template-v4/references/template-api.md": "f967f8d44565dba2401aa6aa07be71c5620d3e4e8e78d40df6f9a8fd8b0588aa",
+      "references/blender-camera-template-v4/references/version-and-measurement.md": "7809b75de1bada9798d73fb719d104b5b9a73a3adbc72d7ae4467eb40b14acc4",
+      "scripts/motion_handoff.py": "264ce7b17b527f47af5e641652bdf43823a9ad89bc061b588a83503068b16661"
     },
     "studio_adapters": {
-      "blender/workflow.md": "279402d3b5ddc84cf8536e2a4a121aeff89431f3d39306bdea4cea6d204d5fcd",
-      "references/shot-review.md": "89795e0d2ec3e04232482f9ecf7bcda77e4d61f5495072cecd3243d1cd0a9cb8"
+      "blender/workflow.md": "0b28027f9627beeeea8f6c556cfd5d31283ebee2079e6c92d8339c1db9372e27",
+      "references/shot-review.md": "aaece41e15bff6e1ecafa93844479231afbb6bb0d31afc81c387f26e4fcf0317"
     }
   },
   "scene-build-draft": {
@@ -35,19 +103,25 @@
       "scripts/tripo-image.ps1"
     ],
     "adapted": {
-      "SKILL.md": "28bfa7b34c420943eb8dfdc1ade682754e7c499b94222ec47dfcbc403e36cb69",
-      "references/runtime.md": "00b5f388fbfc39b78ae29223d6fe6fb01dd5a6375691db5ea02773fca1565c2a",
-      "scripts/prepare_inputs.py": "af23b5419ff3bd38d9a4a18a4f9720618bdc1cdb3a7953333737b4d15d2a3061"
+      "SKILL.md": "fe19be63310c444c3017b865f4aac4984dc7da76d00abd8639ebce74c33c5547",
+      "agents/openai.yaml": "561e989481938029a9bbd4a6d81545393ebc17fb143243dfc140a25b62930b2f",
+      "references/runtime.md": "92dcd97383798df9923b8ce03d56adca145094ee44a3bc5ae9291b01dbfd2e43",
+      "references/terrain-guides.md": "960596ae3d2acb60c0aaebc97521d464ea93a6122ee5353b7936b88c1f7f3a43",
+      "references/terrain-scatter.md": "a3ca30a367d070543db7db6d844474f1efb1822c7b139c52dc7b4c6e7696dbde",
+      "references/visual-checks.md": "0101a655293a12030ace61404e85e1e91ffedbb323ecc3193583e49495c0bde9",
+      "scripts/prepare_inputs.py": "2f2e0871cbe03227a5a7eb4caed45e12863876ee2b54af9ccd30329e9e9b3e6b",
+      "scripts/preview_pair.py": "3bcf8ca449c947714daa5787a103a88cb3e6ebc0d8c7625bc02d462c4a53453f"
     },
     "studio_adapters": {
-      "blender/references/asset-review.md": "1c8cf3969085e249d48f2692344a62f08a4d895d7c3e1d43a45ec8b034806d5c",
-      "blender/references/asset-routes.json": "0953bfdc215a7f9192c3246b5cdc67903ecbf737783eb99e2630a3d60bd6da04",
+      "blender/references/asset-review.md": "378ea954730b062b68bd152d458d9b390920e3e37e049fc36dac161405c5e359",
+      "blender/references/asset-routes.json": "d09c0c8ecf1065257be528e1477955fd82a976acb710c23bbc5a07c3283bc17d",
       "blender/scripts/plan_generation.py": "eec2b81c633cc69a4fa6f1d7cc1c1259e55fe1e97d57a35ab1466f5aab3cfa83",
-      "blender/workflow.md": "2d189faccc84d63b8f4005fc8ae35314189cdcfb08612d9e61d900f50cee9575",
-      "references/configured-generation.md": "17c150c08bd1119e8768617a796835e33cc1270134655bc077d84749b0e4f8fe",
-      "references/geometry-and-surfaces.md": "bf0830829b5b7b83129029bf4cf7ec9558c63b17a00e36e8fd27fdaee1ff0b7e",
-      "references/profile-modeling.md": "b2464b9f64eb8af2093ad67455ca5aa289b37c1302bb417731f9eef5945b964c",
-      "references/scene-review.md": "efcf5fbbf1d8304bc0d6b761b9eb26d2692b7cdb047c5d2b73174c2c12a7a12b",
+      "blender/workflow.md": "04bee8d477725ec3e20bcee3b2ac77c1c7f3a407eb13a490bdd9d2a0a789d8ed",
+      "references/configured-generation.md": "79e1fd4f6d424146464e057fdabe1475865d1cefd85b7c298d122694142844cd",
+      "references/geometry-and-surfaces.md": "0a9dca34e602a6545fa6df5027f416d28c5ede53b4be3a482c16e23261dc21aa",
+      "references/product-decal.md": "710ca7a2cff612642369281d818f30ec3665724299c9179dad61854f2119c637",
+      "references/profile-modeling.md": "30a52d526dc9b6960957306a02f0bda81776364d78a8b85945f6d5b9b32051e0",
+      "references/scene-review.md": "b8e784072a6ec8644970159ceb99f6f46d45fb28579babba8b05b431513db637",
       "scripts/profile_parts.py": "ed96228eb921a087490731efe017eda201da0d5aaeea28e1c369af7c3b1c19fd"
     }
   }

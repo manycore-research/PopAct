@@ -1,13 +1,13 @@
-# 复杂画面里观众不知道先看哪
+# Guide attention with a focus shift
 
-**适用条件**
+**When to use it**
 
-两处关键特征需要按先后出现，或一个功能涉及多个部件。
+Use when two features need an order of emphasis or a function spans several parts.
 
-**怎么拍**
+**How to shoot it**
 
-保持同一机位，用亮度、清晰范围或局部动作逐次交接焦点。先建立两个部位的位置，再突出当前卖点。
+Hold the camera and shift attention through lightness, depth of field, or a small movement. Establish the positions of both parts before emphasizing the current one.
 
-**怎么快速验证**
+**How to check it quickly**
 
-静音播放最短段，先后能指出两个部位；交接时两处都还有定位线索。
+Play the shortest clip with sound off. Identify both parts in order and verify that spatial cues survive the handoff.

@@ -1,13 +1,13 @@
-# 从原料或工艺过渡到成品
+# Transition from materials or process to the finished product
 
-**适用条件**
+**When to use it**
 
-纹理、材料来源或加工方式本身能解释产品特点，例如织物、金属、玻璃或食品。
+Use when a material source, texture, or process explains a product feature.
 
-**怎么拍**
+**How to shoot it**
 
-选一处成品上能认出的纹理、颜色、边缘或运动方向，让它从原料近景延续到成品。先试匹配切换，只有连续生成本身值得看时才做形变。真实工艺按资料呈现，概念段可以用材质意象衔接成品。
+Carry a recognizable texture, color, edge, or movement from the raw material into the finished product. Test a match cut before using a continuous transformation. Depict a real process from source evidence and use visual associations for conceptual passages.
 
-**怎么快速验证**
+**How to check it quickly**
 
-把原料、过渡、成品三帧并排。能指出贯穿的特征，以及该特征落在成品哪个部位。若手法容易被理解成实际工序，用已有资料核对或把概念段与工艺段交代清楚。
+Compare raw material, transition, and final frames. Locate the shared feature on the finished product. Clarify or verify any passage that could be read as an actual manufacturing step.

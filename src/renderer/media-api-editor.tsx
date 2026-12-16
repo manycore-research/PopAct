@@ -63,8 +63,13 @@ export function MediaApiEditor({ kind, profiles, official, finalFocus, onClose, 
   const [catalog, setCatalog] = useState<OfficialCatalog | null>();
   const defaultModelLabel = t('api.defaultMediaModel');
   const catalogItems = catalog?.items ?? [];
+  const siteDefaultModel = catalogItems.find(item => item.model_id === catalog?.default_model_id);
+  const siteDefaultName = siteDefaultModel?.display_name?.trim();
+  const siteDefaultLabel = siteDefaultName
+    ? t('api.officialDefaultWithModel', { model: siteDefaultName })
+    : t('api.followOfficialDefault');
   const modelOptions: { value: string; label: string; disabled?: boolean }[] = [
-    { value: siteDefaultModelValue, label: catalog?.default_model_id ?? defaultModelLabel },
+    { value: siteDefaultModelValue, label: siteDefaultLabel },
     ...catalogItems.map(item => ({ value: item.model_id, label: item.display_name ?? item.model_id }))
   ];
   if (model && !catalogItems.some(item => item.model_id === model)) {

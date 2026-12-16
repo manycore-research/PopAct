@@ -81,23 +81,24 @@ export default function ApiPage() {
     <ul className="grid grid-cols-1 gap-[13px] min-[980px]:grid-cols-2">
       {publicServices.map(capability => {
         const { id, name, description, icon } = capability;
-        const count = id === 'generation' ? enabledCount : media?.filter(p => p.kind === id && p.enabled).length ?? 0;
         const official = signedIn && (id === 'image' || id === 'video') && officialMedia?.[id].enabled;
-        const status = count ? 'api.enabledCount' : official ? 'api.official' : 'api.unconfigured';
+        const customCount = media?.filter(profile => profile.kind === id && profile.enabled).length ?? 0;
+        const count = id === 'generation' ? enabledCount : customCount + Number(!!official);
+        const status = official && !customCount ? 'api.official' : count ? 'api.enabledCount' : 'api.unconfigured';
         const ready = id === 'generation' ? profileState === 'ready' : !!media && !!officialMedia;
         return <li key={name} className="flex min-h-[108px] items-center gap-3.5 rounded-2xl border bg-card p-4">
           <ApiServiceIcon icon={icon} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[17px] font-bold">{t(name)}</h2>
-              <span className={'rounded-md px-2 py-0.5 text-[11px] font-semibold ' + (status === 'api.unconfigured' ? 'bg-amber-100 text-amber-800'
-                : status === 'api.official' ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800')}>{t(status, { count })}</span>
+              {id !== 'render' && <span className={'rounded-md px-2 py-0.5 text-[11px] font-semibold ' + (status === 'api.unconfigured' ? 'bg-amber-100 text-amber-800'
+                : status === 'api.official' ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800')}>{t(status, { count })}</span>}
             </div>
             <p className="mt-1.5 text-[13px] text-muted-foreground">{t(description)}</p>
           </div>
-          <Button variant="outline" className="rounded-lg px-5 disabled:opacity-65"
+          {id !== 'render' && <Button variant="outline" className="rounded-lg px-5 disabled:opacity-65"
             disabled={enablingOfficial || !ready}
-            aria-label={t('api.editNamed', { name: t(name) })} onClick={event => { editButton.current = event.currentTarget; setSelected(capability); setEditorOpen(true); }}>{t('api.edit')}</Button>
+            aria-label={t('api.editNamed', { name: t(name) })} onClick={event => { editButton.current = event.currentTarget; setSelected(capability); setEditorOpen(true); }}>{t('api.edit')}</Button>}
         </li>;
       })}
     </ul>

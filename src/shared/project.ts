@@ -8,7 +8,9 @@ import type { ModelLibraryBridge } from './model-library';
 import type { GalleryVideo, VideoExportRequest, VideoExportStatus, VideoFramePng, VideoFrameRequest } from './video-export';
 import type { PageRequest } from './navigation';
 import type { InstalledSkill, SkillCopy, SkillDocument, SkillImport } from './skills';
-import type { SessionState } from './session';
+import type { LuxRealRegion, SessionState } from './session';
+import type { Language } from './language';
+import type { QuickStartDraft } from './quick-start-draft';
 
 import type { ObjectTrack } from './object-animation';
 import type { Cinematography } from './cinematography';
@@ -197,14 +199,19 @@ export interface ProjectMenuOptions {
   labels: Record<ProjectMenuAction, string>;
 }
 
+export type SceneGlbExportRequest = Pick<StudioProject, 'projectId' | 'revision'> & {
+  objectId?: string;
+  includeGround?: boolean;
+};
+
 export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGenerationBridge, GenerationProfileBridge, ModelLibraryBridge {
   onProjectDeleted(listener: (projectId: string) => void): () => void;
   onSkillsChanged(listener: () => void): () => void;
   onEditorStateRequest(read: () => EditorSnapshot): () => void;
   listAgentConnections(): Promise<AgentConnection[]>;
   openWorkBuddyAuthorization(): Promise<void | 'configFailed'>;
-  openDesktopAgent(agent: DesktopAgent, entry?: 'home'): Promise<void | 'configFailed'>;
-  startCodexChat(replace?: boolean): Promise<CodexLaunch>;
+  openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft): Promise<void | 'configFailed'>;
+  startCodexChat(replace?: boolean, draft?: QuickStartDraft): Promise<CodexLaunch>;
   getMcpConnection(): Promise<{ command: string; args: string[]; env: Record<string, string> }>;
   getCodexLaunch(): Promise<CodexLaunch>;
   convertAsset(extension: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>;
@@ -216,7 +223,8 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   removeSkill(name: string): Promise<void>;
   readSession(): Promise<SessionState>;
   onSessionChanged(listener: (state: SessionState) => void): () => void;
-  signIn(): Promise<SessionState>;
+  recommendLoginRegion(): Promise<LuxRealRegion>;
+  signIn(language: Language, region: LuxRealRegion): Promise<SessionState>;
   skipSignIn(): Promise<SessionState>;
   signOut(): Promise<SessionState>;
   readonly opensStartupProject: boolean;
@@ -225,7 +233,6 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
     read(): Promise<StudioProject>;
     ready(error?: string): void;
   };
-  readonly preferredSystemLanguages: readonly string[];
   openGitHub(): Promise<void>;
   releaseVersion: string;
   checkClientUpdate(): Promise<import('./client-update').ClientUpdate>;
@@ -254,7 +261,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   saveProjectCover(projectId: string, snapshot: ViewportSnapshot): boolean;
   closeProject(): Promise<void>;
   forgetProjectTab(id: string): Promise<boolean>;
-  exportSceneGlb(request: { projectId: string; revision: number }): Promise<string | null>;
+  exportSceneGlb(request: SceneGlbExportRequest): Promise<string | null>;
   exportBlenderProject(request: { projectId: string; revision: number }): Promise<string | null>;
   getBlenderExportState(projectId: string): Promise<BlenderExportState>;
   onBlenderExportChanged(listener: () => void): () => void;

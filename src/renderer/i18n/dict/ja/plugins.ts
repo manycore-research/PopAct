@@ -4,6 +4,8 @@ export default {
   "api.videoEnhancement": "動画の強化",
   "api.cloudVideoRender": "タイムラインのクラウドレンダリング",
   "api.defaultMediaModel": "デフォルトモデル",
+  "api.followOfficialDefault": "公式のデフォルトに従う",
+  "api.officialDefaultWithModel": "公式のデフォルト（{model}）",
   "api.officialService": "公式サービス",
   "api.thirdPartyProviders": "外部プロバイダー",
   "api.volcanoArk": "VolcanoArk",

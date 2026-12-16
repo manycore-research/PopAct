@@ -35,7 +35,7 @@ async function fixture(t, library = {}, exportStill) {
     deleteProject: (id, revision) => workspace.deleteProject(id, revision),
     listGenerations: async () => [{ taskId: 'one', targetProjectId: 'first' }, { taskId: 'two', targetProjectId: 'second' }] };
   const runtime = await startStudioServer(workspace, () => {}, () => ({ workspaceRoot }), undefined, undefined,
-    undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, desktopWorkbenchActions(services),
+    undefined, undefined, profile, undefined, undefined, undefined, undefined, undefined, desktopWorkbenchActions(services),
     undefined, undefined, exportStill);
   const descriptor = join(profile, 'runtime-session.json');
   await writeFile(descriptor, JSON.stringify({ port: runtime.port, token: runtime.token, workspaceRoot }));
@@ -60,8 +60,8 @@ test('MCP plans a still from the saved camera and scale animation in a backgroun
     const { scene } = await workspace.snapshotForBuildVideo(projectId, revision, taskId);
     return planStill(scene, timeMs, cameraId);
   });
-  const build = await call('create_project', { name: 'Animated build', generating: true });
-  const camera = { id: 'camera', name: 'Still camera', view: defaultView };
+  const build = await call('create_project', { name: 'Animated build', generating: true, projectAspect: '9:16' });
+  const camera = { id: 'camera', name: 'Still camera', view: defaultView, aspect: 9 / 16 };
   const edit = { projectId: build.projectId, expectedRevision: build.revision, requestId: randomUUID() };
   const layout = await call('update_scene', { ...edit, addModels: [{
     name: 'Prop', position: [0, 0, 0], rotation: [0, 0, 0],
@@ -78,8 +78,37 @@ test('MCP plans a still from the saved camera and scale animation in a backgroun
   const foreground = await workspace.create('Foreground', undefined, true);
   const still = await call('export_viewport', { projectId: build.projectId, revision: saved.revision, cameraId: camera.id, timeMs: 500 });
   assert.equal(still.cameraId, camera.id);
+  const { videoFrameSize } = require('../dist/node/shared/video-export');
+  assert.deepEqual(videoFrameSize(still.frame, 2026, 1080), { width: 1080, height: 1920 });
+  assert.equal(still.frame.shotAspect, still.frame.aspect);
   assert.deepEqual(still.frame.objects[0].scale, [2, 3, 4]);
   assert.equal((await workspace.active()).projectId, foreground.projectId);
+});
+
+test('MCP exports the full scene, a scene without generated ground, or one selected model', async t => {
+  const { call } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'GLB scopes', generating: false });
+  await call('open_project', { projectId });
+  const updated = await call('update_scene', {
+    projectId, expectedRevision: 0, requestId: randomUUID(), environment: { ground: { level: 0, color: '#777777' } },
+    addModels: ['Subject', 'Scenery'].map(name => ({
+      name, position: [0, 0, 0], rotation: [0, 0, 0],
+      parts: [{ key: 'body', color: '#ffffff', geometry: { kind: 'primitive', form: 'box', size: [1, 1, 1] } }]
+    }))
+  });
+  const { scene } = await call('get_active_scene', { projectId });
+  const request = { projectId, revision: updated.revision };
+  async function exportNodes(options) {
+    const { path } = await call('export_scene_glb', { ...request, ...options });
+    return (await new NodeIO().read(path)).getRoot().getDefaultScene().listChildren();
+  }
+  const full = await exportNodes({});
+  assert.deepEqual(full.map(node => node.getName()).sort(), ['Ground', 'Scenery', 'Subject']);
+  assert.equal(full.find(node => node.getName() === 'Ground').getExtras().popactGround, true);
+  assert.deepEqual((await exportNodes({ includeGround: false })).map(node => node.getName()).sort(), ['Scenery', 'Subject']);
+  const objectId = scene.modeling.objects.find(object => object.name === 'Subject').objectId;
+  assert.deepEqual((await exportNodes({ objectId })).map(node => node.getName()), ['Subject']);
+  await assert.rejects(call('export_scene_glb', { ...request, objectId, includeGround: false }), /includeGround/);
 });
 
 test('MCP reduces a material on a placed model, saves a placeable copy and preserves shared geometry', async t => {

@@ -1,13 +1,13 @@
-# 参数或功能标注和画面脱节
+# Anchor graphic labels to product features
 
-**适用条件**
+**When to use it**
 
-同一镜头需要对照尺寸、部件关系、模式或效果，观众需要借助简短文字或图形定位。
+Use when captions or graphics help viewers locate dimensions, part relationships, modes, or effects.
 
-**怎么拍**
+**How to shoot it**
 
-把标注放在对应的部件或效果旁。尺寸用能理解方向的正视、侧视或共同基准，功能图形在对象或结果出现时入场。给文字留净空，让产品的轮廓和关键材质在同一时刻保持可读。
+Place short annotations by the corresponding feature. Show dimensions from a front or side view or shared datum. Introduce functional graphics with the object or result. Leave clear space for text and preserve the silhouette and important finish.
 
-**怎么快速验证**
+**How to check it quickly**
 
-缩到成片实际观看大小，检查一帧能否看懂标注对象和方向；关键切点检查标注是否跟错状态。数值、规格与功能描述都和实际资料对得上。
+Check subject and direction at delivery size. At cuts, verify annotations follow the correct state. Confirm numbers, specifications, and functions against the source.

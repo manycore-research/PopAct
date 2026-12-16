@@ -1,22 +1,22 @@
-# 灯光与材质
+# Lights and materials
 
-从选定相机看画面。先用背景分出整机轮廓，再让主反射或阴影交代体积，最后为卖点加一处局部强调。场景常用单一棚景和基础灯组，反光卡或强调光按镜头局部调整。先比较不同角度下高光落点，再决定是否需要动画灯光。
+Look at the image from the selected camera. First the full profile is derived from the background, then the main reflection or shadow is given to the volume, and then a local emphasis is added to the selling point. The scene used to be a single set and a basic light set, a reflection card or an emphasis of light adapted to the lens. Let's compare the high-light points at different angles before deciding whether or not animated lights are needed.
 
-| 对象 | 搭建顺序 | 看什么 |
+| Object | Set the order | What are you looking at? |
 |---|---|---|
-| 金属、亮漆与倒角 | 先用宽面光或亮卡建立连续渐变，再移动窄条反射加强转角；可用暗卡在亮面留边 | 高光有方向和宽度，转角有层次，拉丝或标识没有被压平 |
-| 黑塑料、橡胶与磨砂件 | 保留主面色，用侧上方掠光显形；暗边和背景粘连时，先把背后的背景或轮廓光局部提亮 | 按键、开孔、接缝还能看清，磨砂和光滑表面有区别 |
-| 透明或烟透明件 | 先回读实际材质绑定、透射、金属度、粗糙度和厚度；用亮区与暗边交代壳体，给透过外壳能看到的内部留独立明暗 | 边缘和内层同时可辨；内件被遮挡时，分辨材质、实体遮挡和拍摄角度的影响 |
-| 屏幕、文字和印刷 | 灯先避开标识和屏幕重要区域，再调亮屏与反射的层级；屏幕各状态保留检查帧 | 字和图标在最终画幅可读，灭屏仍有屏镜边界，亮屏保留内容 |
+| Metals, paints and penthouses | A continuous gradient is built with a wide-faced light or a flash card, and a narrow-line reflection is moved to reinforce the corner; You can leave side by side with a dark stick on the bright side. | The light has direction and width, the corner has layers, the radish or the marking is not even. |
+| Black plastics, rubber and sand | (a) To retain the main colour and to make light on the top side; When the dark edge and background are attached, the background or the contours of the background are partially highlighted | Keys, openings, seams. There's a difference between sand and smooth surfaces. |
+| Transparent or smoke-transparent | Read back the actual material bindings, perforation, metallicity, roughness and thickness; Use the bright zone and the dark edge to leave the inside as it can be seen through it. | Both the edge and the inner layer are identifiable; When the inner part is blocked, the effects of the material, the physical cover and the photograph angle are identified |
+| Screen, text and printing | The light avoids the markings and critical areas of the screen, and then sets the level of the screen and reflection; Keep check frame for screen status | Words and icons are readable at the end, screen borders are still in the end, and bright screens keep content |
 
-先在起幅、关键显露、落幅检查轮廓与反光。区分是相机在跨过反光角，还是亮带主动移动。连续展示机构动作时保持可读主光，只有反光变化是卖点的一部分才给光单独的动作。验证材质修改时固定机位和灯光，直接对照关键区域。
+First, check the contours and reflections at the beginning, with key displays, end frama. Whether the camera is crossing the reflector angle or the light belt is moving proactively. The main readable light is maintained during the continuous display of the agency ' s actions, and only the reflection changes are part of the selling point is the light given to the individual action. Fixed slots and lights are used to verify material modifications, directly against key areas.
 
-需要比较冷暖、明暗层级或反光形状时，参照[美术指导](art-direction.md)的色彩关系、光影与反射。
+If you need a warmer, darker stage or reflecting shape, refer to [ Art director.](art-direction.md) The color relationship, the light and the reflection.
 
-## 轮廓光的溢光与反射
+## Rim light spill and reflections
 
-使用条灯、亮卡或掠光时，先确定亮带应出现在哪条壳沿或曲面，再从成片机位同时检查背景、屏幕、亮面金属和透明件。看起幅、关键显露与最强反光时刻。背景亮区与多处镜面高光在斜视角的投影上连成一片，会削弱前后层次，甚至形成亮带穿过零件的观感。
+When using a light, flash card or frowning, determine which side of the shell should appear, and then check the background, screen, bright face metal and transparency from the stage. It's a time to look at the scale, the key display and the strongest reflections. The background bright zone is linked to multiple mirror highs in a slant-view projection, which weakens the back and back, and even creates a perception of the light belt through the parts.
 
-有疑问时固定帧、机位与曝光，逐次关闭一盏可疑灯，分辨背景直照、材质反射和实际遮挡。若怀疑光源或零件发生空间相交，再用侧视和实测净距核对。保留可读的壳沿后，依次用灯的朝向、位置、宽度或出光范围调整亮带；需要时加遮扉或调整背景补光。比较修改前后时一次只改影响判断的一个条件。最终画面里，最亮处应服务对应镜头的卖点，屏幕内容、开孔及层间边界都应可辨。
+In case of doubt, the frame, position and exposure are fixed, and a suspicious lamp is shut down one by one, identifying the background straightness, material reflection and actual cover-up. If there is a suspected spatial intersection of light sources or parts, cross-referenced with a side view and a measured net range. (a) Retain the readable shell and adjust the light belts in the direction, position, width or light range of the light, in turn; Hides or adjusts the background light when required. Only one condition that affects judgement is changed at a time when a comparison is made. At the end of the picture, the most bright spot to serve the point of sale, the contents of the screen, the openings and the boundary between the layers should be identifiable.
 
-[布景与产品间隔](scene.md#悬空产品与背景板的间隔) · [美术指导](art-direction.md#棚景间隔与亮带控制)
+[Scheduling and Product Spacing](scene.md#clearance-between-a-floating-product-and-the-backdrop) · [ Art director.](art-direction.md#set-clearance-and-highlight-control)

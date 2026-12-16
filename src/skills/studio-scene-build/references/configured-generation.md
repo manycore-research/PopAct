@@ -1,9 +1,9 @@
-# 使用客户端配置的图生 API
+# Use a configured image-to-3D API
 
-上游 ready.json 给出已选资产及对应输入图。两种宿主都保留该清单；配置缺失、授权范围和任务结果单独记在执行记录里。
+The preparation workflow writes selected assets and their input images to `ready.json`. Both project workflows keep that file. Record missing configurations, authorization scope, and task outcomes in the execution log.
 
-1. 对本次获准图生的资产调用 `list_3d_generation_apis`。只选返回列表中支持 `image` 的配置。用户指定配置或模型时，按实际返回的 ID 和型号精确选择。如果指定项不可用，说明原因，用本地资产或本地几何继续搭建。没有图生配置时也走本地流程。
-2. 选择提交目标时把工具返回的配置数组存为 apis.json。在 blender 目录运行 `python scripts/plan_generation.py 输入目录/ready.json apis.json`。指定配置或模型时附加 `--profile-id 配置ID` 或 `--model 型号`，两者可同时使用。脚本在符合指定条件的图生配置中按客户端顺序选择。输出中 local 的资产留给本地制作。保留原候选的评分、类别和裁图。
-3. 对每个就绪原型调用 `start_3d_generation`。传 mode=image、选中的 target（profileId、provider、model）、expectedProvider=target.provider、list_skills 返回的 skill 名称和 source。为每次生成意图分配独立的 requestId，重试沿用原值。在 PopAct 项目中带 targetProjectId。imageAttachment 只传本次获准的原图或裁图，含文件名 name、mime 及 Base64 字节 data；需要用户自己选图时省略附件。配置与凭据由客户端管理。
-4. 自定义配置会直接提交并由其账户计费。用户只要求询价时调用 `quote_3d_generation`。返回 submitted 时保存 taskId，使用 `get_3d_generation` 按 pollAfterMs 查询。若返回 quoted，按已确认的报价用原 requestId 和 quoteId 调用 `generate_3d_model`。提交状态不明时核对原任务，避免重复付费。等待期间继续搭支撑、地形与相机。
-5. localState 为 STORED 后，在 PopAct 用 localAssetId 放置实例。在 Blender 分支用 `export_local_model` 导出该 GLB，按实际路径导入工作工程，检查朝向、尺度与支点。同形资产复用一次生成结果。
+1. Call `list_3d_generation_apis` for authorized assets. Use a returned profile that supports `image`. Match a user-specified configuration or model to its actual ID and model name. If unavailable, explain why and continue using local assets or geometry.
+2. Save the returned profiles as `apis.json`. From `blender/`, run `python scripts/plan_generation.py input-directory/ready.json apis.json`. Use `--profile-id configuration-id` or `--model model-name` to narrow the selection. The script selects the first matching profile in client order and marks assets for local modeling when none matches. Keep the original crop, category, and scores.
+3. Call `start_3d_generation` for each ready prototype with `mode: "image"`, the selected `target` (`profileId`, `provider`, `model`), matching `expectedProvider`, and the skill name and source returned by `list_skills`. Assign a unique `requestId` per generation intent and reuse it for retries. Include `targetProjectId` for a PopAct project. An `imageAttachment` carries the approved source or crop as `name`, `mime`, and Base64 `data`. Omit it when the user needs to pick the image. The client manages configuration and credentials.
+4. Custom profiles submit directly and charge their account. Use `quote_3d_generation` for quote-only requests. For a `submitted` response, save the `taskId` and poll with `get_3d_generation` following `pollAfterMs`. For a confirmed `quoted` response, call `generate_3d_model` with the original `requestId` and `quoteId`. Check the existing task if submission is uncertain. Continue supports, terrain, and camera work while waiting.
+5. Once `localState` is `STORED`, instance the asset with `localAssetId` in PopAct. In Blender, use `export_local_model` and import the resulting GLB path. Verify orientation, size, and support points. Reuse one generated result for repeated shapes.

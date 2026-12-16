@@ -1,7 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import type { DesktopAgent } from '../shared/project';
+import { useEffect, useState } from 'react';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
-import { CopyIcon, PlugIcon } from 'lucide-react';
+import { PlugIcon } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { WorkBuddyLaunchDialog } from './workbuddy-launch-dialog';
 import { AgentConnectionDialog } from './agent-connection-dialog';
@@ -12,21 +11,21 @@ import { Toast } from './components/ui/toast';
 import { useLanguage } from './language';
 import type { Message } from './i18n/locale';
 
-const examples = [
-  'home.cosmeticsExample',
-  'home.headphonesExample',
-  'home.cityExample',
-  'home.characterExample'
-] as const;
-
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
+type LocalAgent = typeof localAgents[number];
+const quickStartGuideBase = 'https://github.com/manycore-research/PopAct/blob/master/docs/quick-start/';
 
-function LocalAgentLaunchers({ connection }: { connection: ReactNode }) {
+function HomeAgentSection({ onConnectionPromptCopied }: {
+  onConnectionPromptCopied(): void;
+}) {
   const { t } = useLanguage();
   const [confirmWorkBuddy, setConfirmWorkBuddy] = useState(false);
   const [launch, setLaunch] = useState<CodexLaunch>({ phase: 'idle' });
-  const [opening, setOpening] = useState<DesktopAgent | null>(null);
-  const [failed, setFailed] = useState<{ agent: DesktopAgent; key: 'home.agentOpenFailed' | 'home.agentConfigFailed' } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState<{
+    agent: LocalAgent;
+    key: 'home.agentOpenFailed' | 'home.agentConfigFailed';
+  } | null>(null);
   const [revision, refresh] = useState(0);
   useEffect(() => {
     let active = true;
@@ -45,61 +44,89 @@ function LocalAgentLaunchers({ connection }: { connection: ReactNode }) {
     return () => { active = false; window.clearTimeout(timer); };
   }, [revision]);
 
-  async function openAgent(agent: typeof localAgents[number]) {
+  async function openAgent(agent: LocalAgent, replace = false) {
+    if (opening) return;
+    setOpening(true);
     setFailed(null);
-    if (agent === 'Codex') return startCodex();
-    setOpening(agent);
     try {
-      if (await window.studio.openDesktopAgent(agent, 'home') === 'configFailed') {
+      if (agent === 'Codex') {
+        await startCodex(replace);
+      } else if (await window.studio.openDesktopAgent(agent, 'home') === 'configFailed') {
         setFailed({ agent, key: 'home.agentConfigFailed' });
       }
     } catch {
       setFailed({ agent, key: 'home.agentOpenFailed' });
     } finally {
-      setOpening(null);
+      setOpening(false);
     }
   }
 
-  async function startCodex() {
+  async function startCodex(replace: boolean) {
     setLaunch({ phase: 'opening' });
     try {
-      setLaunch(await window.studio.startCodexChat(launch.phase === 'conflict'));
+      const result = await window.studio.startCodexChat(replace);
+      setLaunch(result);
       refresh(value => value + 1);
     } catch (error) {
       setLaunch(codexLaunchError('studio', error));
     }
   }
 
+  const codexBusy = launch.phase === 'opening' || launch.phase === 'waiting';
+  const switching = launch.phase === 'conflict';
   const status = codexLaunchMessage(launch, t);
-  return <div className="w-full">
-    <ul className="flex flex-wrap items-center gap-3">
-      {localAgents.map(agent => {
-        const switching = agent === 'Codex' && launch.phase === 'conflict';
-        const busy = agent === 'Codex' && (launch.phase === 'opening' || launch.phase === 'waiting');
-        return <li key={agent} className="flex items-center gap-2.5 rounded-full bg-muted py-1.5 pr-1.5 pl-3">
-          <span className="text-sm font-semibold">{agent}</span>
-          <Button variant="secondary" size="sm" className="ml-1 bg-background hover:bg-input"
-            disabled={opening !== null || busy}
-            aria-label={switching ? t('home.codexSwitch') : t('home.openNamedAgent', { agent })}
-            onClick={() => {
-              if (agent === 'WorkBuddy') setConfirmWorkBuddy(true);
-              else void openAgent(agent);
-            }}>
-            {t(switching ? 'home.codexSwitch' : 'home.openAgent')}
-          </Button>
-        </li>;
-      })}
-      <li>{connection}</li>
-    </ul>
+  const codexStatus = status && <p role="status" className="mt-2 text-sm whitespace-pre-line wrap-anywhere text-muted-foreground">{status}</p>;
+  const failure = failed && <p role="alert" className="mt-2 text-sm text-destructive">{t(failed.key, {
+    agent: failed.agent, file: failed.agent === 'WorkBuddy' ? 'mcp.json' : '.claude.json'
+  })}</p>;
+
+  function openConnection(agent: LocalAgent) {
+    if (agent === 'WorkBuddy') setConfirmWorkBuddy(true);
+    else void openAgent(agent, agent === 'Codex' && switching);
+  }
+
+  return <>
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
+      <div>
+        <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
+      </div>
+      <div className="w-full">
+        <ul className="flex flex-wrap items-center gap-3">
+          {localAgents.map(agent => {
+            const switchConnection = agent === 'Codex' && switching;
+            return <li key={agent} className="flex items-center gap-2.5 rounded-full bg-muted py-1.5 pr-1.5 pl-3">
+              <span className="text-sm font-semibold">{agent}</span>
+              <Button variant="secondary" size="sm" className="ml-1 bg-background hover:bg-input"
+                disabled={opening || (agent === 'Codex' && codexBusy)}
+                aria-label={switchConnection ? t('home.codexSwitch') : t('home.openNamedAgent', { agent })}
+                onClick={() => openConnection(agent)}>
+                {t(switchConnection ? 'home.codexSwitch' : 'home.openAgent')}
+              </Button>
+            </li>;
+          })}
+          <li>
+            <AgentConnectionDialog onCopied={onConnectionPromptCopied} trigger={
+              <Button variant="default" className="h-[44px]">
+                <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
+              </Button>
+            } />
+          </li>
+        </ul>
+        {codexStatus}
+        {failure}
+      </div>
+    </section>
+
     <WorkBuddyLaunchDialog open={confirmWorkBuddy} onOpenChange={setConfirmWorkBuddy}
       onConfirm={() => void openAgent('WorkBuddy')} />
-    {status && !failed && !opening && <p role="status" className="mt-2 text-sm whitespace-pre-line wrap-anywhere text-muted-foreground">{status}</p>}
-    {failed && <p role="alert" className="mt-2 text-sm text-destructive">{t(failed.key, { agent: failed.agent, file: failed.agent === 'WorkBuddy' ? 'mcp.json' : '.claude.json' })}</p>}
-  </div>;
+  </>;
 }
 
 export function HomePage() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const guideFile = language === 'zh-CN' ? 'README.md' : 'README.en.md';
+  const quickStartPrompt = t('home.quickStartPrompt', { url: quickStartGuideBase + guideFile });
   useEffect(() => {
     void window.studio.reportHomeVisible(true);
     return () => { void window.studio.reportHomeVisible(false); };
@@ -111,10 +138,10 @@ export function HomePage() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  async function copy(text: string) {
+  async function copyQuickStart() {
     try {
-      await navigator.clipboard.writeText(text);
-      setNotice({ message: 'home.exampleCopied' });
+      await navigator.clipboard.writeText(quickStartPrompt);
+      setNotice({ message: 'home.quickStartCopied' });
     } catch {
       setNotice({ message: 'home.copyFailed' });
     }
@@ -128,30 +155,18 @@ export function HomePage() {
         <p className="mt-2 px-4 text-sm text-muted-foreground">{t('home.heroDescription')}</p>
       </header>
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
-        <div>
-          <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
-        </div>
-        <LocalAgentLaunchers connection={
-          <AgentConnectionDialog onCopied={() => setNotice({ message: 'home.promptCopied' })} trigger={
-            <Button variant="default" className="h-[44px]">
-              <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
-            </Button>
-          } />
-        } />
-      </section>
-
+      <HomeAgentSection onConnectionPromptCopied={() => setNotice({ message: 'home.promptCopied' })} />
       <section className="rounded-2xl border p-5">
         <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
-        <ul className="mt-4 grid gap-2 lg:grid-cols-2">
-          {examples.map(example => <li key={example} className="flex items-center justify-between gap-3 rounded-xl border p-3">
-            <span className="select-text leading-relaxed">{t(example)}</span>
-            <Button variant="secondary" size="icon-sm" aria-label={t('home.copyExample', { example: t(example) })}
-              title={t('home.copyInstruction')} onClick={() => void copy(t(example))}><CopyIcon aria-hidden="true" /></Button>
-          </li>)}
-        </ul>
+        <div className="mt-4 flex items-center gap-3">
+          <p className="min-w-0 flex-1 rounded-xl border bg-muted p-3 text-sm leading-relaxed wrap-anywhere select-text">
+            {quickStartPrompt}
+          </p>
+          <Button variant="outline" className="shrink-0" onClick={() => void copyQuickStart()}>
+            {t('home.quickStartCopy')}
+          </Button>
+        </div>
       </section>
     </div>
     {notice && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">

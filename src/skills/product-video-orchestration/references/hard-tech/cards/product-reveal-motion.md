@@ -1,15 +1,15 @@
-# 轮廓与姿态
+# Reveal the product through motion
 
-**适用条件**
+**When to use it**
 
-产品轮廓、厚度或可识别面足以支撑主镜头，单纯缓慢绕拍显得平均。
+Use when silhouette, thickness, or a recognizable face can drive the hero shot.
 
-**怎么拍**
+**How to shoot it**
 
-从最能认出商品的角度倒推起幅。取壳体暗部的低彩色作背景，在亮边后留一块暗面；宽反射描弧面，较窄的反射留给倒角。开场只露局部侧影，整机转身时相机沿前缘横移一小段，让近边先让开、主面随后出现。轮廓变化最快时相机收住，主面转入宽光，亮暗重心随之从边缘移向主体。读清识别面再沿同一条边切近。需要明亮轻盈的画面时，可反过来用浅底和暗反射边刻出形状。 遇到窄口时把亮面留给唇边、用暗反射面压住内壁，移开争光的邻物。
+Work backward from the clearest angle. Use a muted color from the dark housing for the backdrop and leave dark space beyond the lit edge. Give the curve a broad reflection and bevel a narrow one. Start on a partial silhouette. Truck a short distance as the product turns so the near edge clears and the main face enters. Settle the camera at the fastest silhouette change and let the main surface take the broad light. Once the face reads, cut close along the same edge. A bright set can use a pale background and dark reflector. Keep a narrow mouth lit at the lip with the inner wall dark.
 
-需要悬浮或翻转时，以整机根节点控制姿态，并给悬浮主体保留空间参照；背景与主体粘连时查[空间分层](space.md)。
+Use the full-product root for floating or flipping and keep a spatial cue. [Space and depth](space.md)
 
-**怎么快速验证**
+**How to check it quickly**
 
-看起动、速度峰值、显露和落幅。短播检查轮廓完整、运动有方向、摆动回到可读的姿态，落幅的正面或关键面有足够时间辨认。与静止镜头相比，能指出运动新交代的外形或结构。
+Review start, peak speed, reveal, and close. Play the move and check clear contours, directional motion, and a readable final pose. Identify what shape or structure the move adds to a static view.

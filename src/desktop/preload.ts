@@ -2,7 +2,6 @@
 const { contextBridge, ipcRenderer }: typeof import('electron') = require('electron');
 // The desktop can request navigation before the language bundle or React is ready.
 type PageRequest = import('../shared/navigation').PageRequest;
-const languageArgument = '--studio-preferred-languages=';
 let pendingPage: PageRequest | undefined;
 let pageListener: ((request: PageRequest) => void) | undefined;
 ipcRenderer.on('studio:open-page', (_event, request: PageRequest) => {
@@ -76,8 +75,8 @@ const studio: import('../shared/project').StudioBridge = {
   },
   listAgentConnections: () => ipcRenderer.invoke('studio:agent-connections'),
   openWorkBuddyAuthorization: () => ipcRenderer.invoke('studio:open-workbuddy-authorization'),
-  openDesktopAgent: (agent, entry) => ipcRenderer.invoke('studio:open-desktop-agent', agent, entry),
-  startCodexChat: replace => ipcRenderer.invoke('studio:start-codex-chat', replace),
+  openDesktopAgent: (agent, entry, draft) => ipcRenderer.invoke('studio:open-desktop-agent', agent, entry, draft),
+  startCodexChat: (replace, draft) => ipcRenderer.invoke('studio:start-codex-chat', replace, draft),
   getMcpConnection: () => ipcRenderer.invoke('studio:mcp-connection'),
   getCodexLaunch: () => ipcRenderer.invoke('studio:codex-launch'),
   convertAsset: (extension, bytes) => ipcRenderer.invoke('studio:convert-asset', extension, bytes),
@@ -93,12 +92,12 @@ const studio: import('../shared/project').StudioBridge = {
     ipcRenderer.on('studio:session-changed', changed);
     return () => { ipcRenderer.removeListener('studio:session-changed', changed); };
   },
-  signIn: () => ipcRenderer.invoke('studio:sign-in'),
+  recommendLoginRegion: () => ipcRenderer.invoke('studio:recommend-login-region'),
+  signIn: (language, region) => ipcRenderer.invoke('studio:sign-in', language, region),
   skipSignIn: () => ipcRenderer.invoke('studio:skip-sign-in'),
   signOut: () => ipcRenderer.invoke('studio:sign-out'),
   opensStartupProject: process.argv.includes('--studio-open-project'),
   platform: process.platform,
-  preferredSystemLanguages: process.argv.find(arg => arg.startsWith(languageArgument))?.slice(languageArgument.length).split(',').filter(Boolean) ?? [],
   openGitHub: () => ipcRenderer.invoke('studio:open-github'),
   releaseVersion: process.argv.find(arg => arg.startsWith('--studio-release='))!.slice('--studio-release='.length),
   checkClientUpdate: () => ipcRenderer.invoke('studio:check-client-update'),

@@ -1,28 +1,17 @@
 import { join } from 'node:path';
-import { BrowserWindow, dialog, session, shell, type IpcMainEvent, type Session } from 'electron';
-import type { LuxRealRegion, LuxRealSession } from '../shared/session';
+import { BrowserWindow, session, shell, type IpcMainEvent, type Session } from 'electron';
+import type { Language } from '../shared/language';
+import type { LuxRealSession } from '../shared/session';
 import { browserGoogleLogin, googleLoginUrl, type GoogleLoginResult } from './browser-google-login';
 import { luxRealLoginBackground, showLuxRealLoginLoading } from './luxreal-login-loading';
-import { luxRealSite, type LuxRealSite } from './luxreal-site';
+import type { LuxRealSite } from './luxreal-site';
 
 const userInfoPath = '/render/lss/api/user/common/user-info';
 const creditPath = '/render/lss/api/user/credit';
 const signInCheckIntervalMs = 2000;
 const signInPageTimeoutMs = 15_000;
-
-export async function chooseLuxRealLoginRegion(parent: BrowserWindow, suggested: LuxRealRegion, locale: string): Promise<LuxRealRegion | undefined> {
-  const chinese = locale.startsWith('zh');
-  const regions = ['cn', 'global'] as const;
-  const labels = chinese ? ['国内站', '国际站'] : ['China', 'International'];
-  const buttons = regions.map((region, index) => labels[index] + ' · ' + new URL(luxRealSite(region).origin).hostname);
-  const { response } = await dialog.showMessageBox(parent, {
-    type: 'question', title: 'LuxReal',
-    message: chinese ? '选择 LuxReal 登录站点' : 'Choose your LuxReal sign-in site',
-    buttons: [...buttons, chinese ? '取消' : 'Cancel'],
-    defaultId: regions.indexOf(suggested), cancelId: buttons.length, noLink: true
-  });
-  return regions[response];
-}
+const localeCookie = 'qh-locale';
+const loginLocales: Record<Language, string> = { 'zh-CN': 'zh_CN', en: 'en_US', ja: 'ja_JP', ko: 'ko_KR', es: 'es_ES' };
 
 function avatarUrl(value: unknown, origin: string): string | null {
   if (typeof value !== 'string' || !value.trim() || !URL.canParse(value, origin)) return null;
@@ -118,7 +107,12 @@ export function createLuxRealLogin(parent: BrowserWindow, icon: string, site: Lu
     return child;
   }
 
-  async function run() {
+  async function run(language: Language) {
+    // The LuxReal server uses this cookie to choose translation resources before rendering the form.
+    await webSession.cookies.set({
+      url: origin, domain: new URL(origin).hostname.replace(/^www\./, ''), path: '/', secure: true,
+      name: localeCookie, value: loginLocales[language]
+    });
     const child = createSignInWindow();
     popup = child;
     const dismissLoading = showLuxRealLoginLoading(child, origin);
@@ -227,12 +221,13 @@ export function createLuxRealLogin(parent: BrowserWindow, icon: string, site: Lu
     modelGenerationRequest,
     async read(signal?: AbortSignal) {
       if (pending) return pending;
-      if (!(await webSession.cookies.get({ url: origin + userInfoPath })).length) return undefined;
+      const cookies = await webSession.cookies.get({ url: origin + userInfoPath });
+      if (!cookies.some(cookie => cookie.name !== localeCookie)) return undefined;
       return (await readAccount(undefined, signal)).account;
     },
-    signIn() {
+    signIn(language: Language) {
       if (pending) popup?.focus();
-      else pending = run().finally(() => { pending = undefined; });
+      else pending = run(language).finally(() => { pending = undefined; });
       return pending;
     },
     async signOut() {

@@ -1,13 +1,13 @@
-# 机身厚度或层间距被压平
+# Use perspective to show thickness and layer spacing
 
-**适用条件**
+**When to use it**
 
-需要看清侧影、曲率、接缝或一组前后重叠的部件。
+Use when a front view flattens thickness, curvature, a seam, or overlapping parts.
 
-**怎么拍**
+**How to shoot it**
 
-换到斜侧或接近侧面的机位，让真实距离在画面形成空隙。要保持比例时先改相机距离再重新取景。
+Choose an oblique or near-side camera that makes the real spacing visible. If proportional accuracy matters, set working distance before reframing.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排看两个机位的关键帧，选厚度可读且主体比例自然的一张。
+Compare both cameras at the key frame. Choose readable thickness and natural proportions.

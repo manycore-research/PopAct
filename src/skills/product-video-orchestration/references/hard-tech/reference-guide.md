@@ -1,31 +1,31 @@
-# 纯产品视频怎么拍
+# How do you film a pure-product video?
 
-从[选卡索引](index.md)确定主卡与机位后，按当前难点查下表或[专题明细](details.md)。需要改变整片叙事或风格时，再查[叙事路线](story.md)或[视觉风格](style.md)。
+From [ Card Index](index.md) Once the main card and flight space have been determined, check the table or the current difficult points [ Topical breakdown](details.md). If you need to change the entire narrative or style, check it out.[ Narrative route](story.md) or [ Visual style](style.md).
 
-| 观看目标 | 场景与光 | 产品、灯和机位怎样配合 | 最省的预览与判断  |
+| Watch the target | The scene and the light | How's the product, the light and the plane? | The most economical preview and judgement. |
 |---|---|---|--- |
-| 看清外壳曲率、倒角与表面 | 简洁棚景，以底色分开轮廓。宽反射描述主面，窄亮带落在转角 | 固定产品和机位，让亮带经过特征。表面原本已清楚时可直接停留 | 短段低清扫光，看亮带能否连续跨过转角，同时保住暗面  |
-| 看清透明件的厚度 | 选择能同时分开内外边缘的底色，利用邻近深色开口作参照 | 先定机位与灯位。边缘重叠时微调角度；只在变化能显露厚度时侧移 | 先看最近景别一帧，核对内外轮廓和穿透后的背景  |
-| 看懂分层和装配顺序 | 用稳定侧光区分薄层，展开方向留空 | 留一层作参照，其余按真实装配轴错时移动。机位略偏轴线，层间关系最清楚时停留 | 看展开、首次接触和闭合；部件有交错时再播接触区间  |
-| 看懂转轴、卡位或短行程 | 背景与活动件分离，让支点、固定件和活动件同时入画 | 机位与用光稳定，活动件完成一次动作并停在读得清的状态 | 比较两端姿态与中途净空；看不清支点先调角度  |
-| 看清尺度、薄度或重复结构 | 让侧影贴干净背景，或让阵列向纵深延伸 | 产品与主光固定。可切到薄侧面，或用沿阵列的短移交代间距 | 比较起止画面，看第二个机位多揭示了哪一面；看中幅有无遮挡  |
-| 看懂触发与反馈 | 需要解释用途时引入对应的设备或材料，留出反馈区域 | 固定参照，先交代初始状态，再呈现有依据的亮屏、位移或接触效果 | 低清播放触发前后，观众能指出动作发生处和结果出现处  |
-| 看懂单件与使用环境的关系 | 先给产品尺度参照，再露出阵列、建筑或关联设备 | 让设备与支撑保持稳定，拉远或切到广景时保留同一朝向、连接点或外观特征 | 先看两端构图；连续运镜经过遮挡时补看中段  |
+| Look at the curvature, the angles and the surface. | Simplicity, schematics separated from the background. Wide-reflection describes the main side, with a narrow-light belt at the corner. | Fixed products and slots, allowing the light belt to pass through the feature. You can stay here when the surface is clear. | Short, low-cleaning light, see if the light belt can cross the corner, while keeping the dark side. |
+| Look at the thickness of the transparency. | Select the submersible colour that separates the outer and outer edges at the same time and uses the adjacent dark openings for reference | Set the flight and the lights first. fine-tune the angle when the edge overlaps; Move side by side only when change reveals thickness | Let's look at the recent frame, check the internal and external contour and the penetrating background. |
+| You know the order of the layers and the assembly. | Distinct the thin layer with a stable sidelight, and leave the spread empty. | A layer is left for reference and the rest moves when the real assembly axis is wrong. It's slightly off-axis. Stay when the relationship between the layers is clear. | See for roll-out, first contact and closure; We've got a staggered area of contact. |
+| You can read the scrolls, the cards, or the short trip. | The background is separated from the active one, and the feeder, fixed and active one is displayed at the same time | The space and light are stable, the active parts complete a single move and stop in a readable state. | A comparison between the two ends of the attitude and the cleanness of the way; I can't see the dots first. |
+| See scale, thinness, or repeat structure | Let the side shadow clean the background, or let the array extend deep. | The product is fixed to the main light. You can cut to the thin side, or you can use short transfer intervals along arrays. | Compare the picture, see which side the second slot reveals; Let's see if there's any cover. |
+| You can see the trigger and the feedback. | Include corresponding equipment or materials where use needs to be explained and leave feedback areas | Fixed reference, first presenting the initial state, then presenting a reasoned bright screen, shift or exposure effect | Before and after the low-resolution play, the audience can point out where the action is and where the result is. |
+| Understand the relationship between one piece and the use of the environment | Reference to product scales, then displaying arrays, buildings or associated equipment | Keep the device and support stable, and maintain the same orientation, connection point or appearance when moving or cutting to a broad view | Read both ends first; Continuous camera movement supplements the middle segment while it is covered |
 
-### 从单个卖点展开成完整产品片
+### Start from a single selling point into a complete product piece
 
-无指定时长的完整主片默认 15 秒。根据产品辨识、细节显露、动作完成和结果停留所需的时间决定切点。观众能通过同一镜读懂两个环节时可合镜。
+No full-time host is specified by default 15 seconds. The point is determined by the time required to identify the product, show the details, complete the action and stay the result. The viewer can read the two links through the same lens.
 
-镜头顺序由卖点之间的关系决定。例如整机已建立了部件位置，下一镜可以直接推进；核心是操作结果时，也可以先给结果，再以共同部位带回触发前。仅在增加新信息时切换，落幅留到结果读清。
+The sequence of the lens is determined by the relationship between the points of sale. For example, full protection has been established and the next mirror can go directly; When the core is an operational result, the result can also be given before the trigger is returned with a common location. Switches only when adding new information, end fire to read out the result.
 
-### 多版怎样共用一套工程
+### How to share a set of projects in multiple editions
 
-外观版可以复用整机闭合状态、背景和根节点，只切换反射卡与特写机位。机构版沿用同一整机，为要动的部件准备局部轴和止点。功能版优先复用已有屏幕材质、开关或连接口，只给有产品依据的反馈建状态。版本之间用同一整机角度核对尺度、材质和闭合外形。
+Appearance versions can be reused for full project closed status, background and root nodes, and only toggle reflect cards and close-up slots. The institutional version follows the same full project to prepare local axes and stop points for the parts to be moved. The functional version gives priority to the re-use of existing screen material, switches or connectors, and only provides a product-based feedback status. Between versions, check scales, materials and closed outer shapes from the same full perspective.
 
-灯位或相机连续变化会改变反光和遮挡，只在起止状态不同且都具有观看价值时使用。既有的首览足够判断时直接沿用。只对曝光、接触或遮挡有疑问的区间试拍，可减少整段反复预览；耗时以项目记录为准。
+The continuous change of the lamp slot or camera changes the reflection and shielding only when it is in a different state and has a value of viewing. The existing overview is used directly when it is sufficiently judged. (a) Tests only in areas where exposure, exposure or cover-up is in doubt can reduce the re-examination of the entire section; Time-consuming is based on the project record.
 
-[美术指导](art-direction.md)用于把风格落实到构图、色彩、材质反光、镜头与动作节奏。
+[ Art director.](art-direction.md) Use to apply style to the image, colour, material reflection, lens and action rhythm.
 
-### 按当前镜头的问题查阅
+### Look at it from the current camera.
 
-[场景](scene.md) · [背景底色](background.md) · [灯光](light.md) · [部件动效](motion.md) · [镜头](camera.md) · [效果](fx.md)
+[ scene](scene.md) · [ Background background](background.md) · [ Lights](light.md) · [ Widget Activation](motion.md) · [ Camera](camera.md) · [ Effects](fx.md)

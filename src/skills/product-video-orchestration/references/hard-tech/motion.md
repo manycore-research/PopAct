@@ -1,15 +1,15 @@
-# 部件动效
+# Widget Activation
 
-先给每一镜一个主要变化，如显露曲面、展开层次、转轴开合或状态反馈。静止部件、底座、对称轴或背景中的固定方向可以提供参照。光、机位和产品能同时变化时，为每项变化明确作用并排先后。
+A major change is given to each mirror first, such as the appearance of the curve, the extension level, the re-axis opening or the state feedback. The stationary parts, substrates, symmetric axes or fixed direction in the background may provide reference. When light, space and products change simultaneously, the roles of each change are clearly identified and prioritized.
 
-| 动效 | 如何搭 | 何时停 |
+| Activate | How? | When does it stop? |
 |---|---|---|
-| 爆炸与归位 | 从闭合姿态标定根节点、局部装配轴、各组闭合变换和止点。固定可识别的基准层；按层序错时展开，在通过接触面时约束轴向；回装按项目实际配合顺序减速落座 | 展开最远且层间边界清楚时停一次，最后闭合到位再停一次 |
-| 转轴、滑轨和按压 | 把枢轴放到实际铰链或滑轨，固定外壳，限制自由度。动作镜头优先同时看见固定件、运动件和止点 | 让开到位、滑到位或按到底的状态可读，再按需要回弹 |
-| 外形显露 | 保持产品稳定，用短行程镜头或扫光显示一项几何信息。展示转台时固定机位和主反射基础 | 转角、侧影或加工纹显露后留出辨认时间，再切整机 |
-| 触发与反馈 | 先显示初始状态，再给出触发动作、机械或界面结果。功能资料不足时只展示可见的物理状态 | 状态变化后给观众读清，必要时收回整机 |
-| 配色与版本切换 | 保留同一轮廓或接触点，用匹配剪辑比较已知配色、附件或形态 | 各款重点至少有一个可比较的清楚画面 |
+| Explosion and return. | (b) Marking root nodes from closed positions, local assembly axes, groups of closed transformations and stop points. (b) Fixed and identifiable baseline layers; (b) Sequenceally wrongly spread and limit the axis direction at the point of contact; Reloads slow down in the order in which the project actually works. | One stop when the boundary is clear, and one stop when it's closed. |
+| Turn axis, slide and press | Put the axis in a physical chain or slide, fix the shell, and limit freedom. The action lens gives priority to seeing both the fixtures, the motion and the stop points. | Get out of the way, slide in, or read through, and reset as required. |
+| Visibility | Keep the product stable and display a geometric information with short trip lenses or scans. Shows fixed position and main reflector base at switch time | Once the corner, side shadow or processing texture is shown, then the full process is marked. |
+| Trigger and feedback | Displays the initial state and gives the trigger action, mechanical or interface results. Show only visible physical state when functional information is insufficient | Read it to the audience after the change of status and take it back if necessary |
+| Color & Version Switch | Keep the same contour or contact point and compare known colours, attachments or forms with matching clips | At least one clear and comparable picture of each section ' s focus |
 
-刚性件接触与停止的关键帧以配合关系为准。用可控的缓入缓出维持重量感，检查曲线在止点是否过冲。短接触或卡顿有表现依据才强化。转场表按切点记录前后产品状态，特写可改变景别，产品闭合状态、层级位置与反馈状态要能解释。先看关键帧与切点，只有运动路径、反光或接触靠静帧无法判断时再试拍那一小段。
+The key frame of rigidity contact and cessation is based on co-operation. Maintains a weight sense with a controlled slow-in and slow-out to check if the curve is overstretched at the endpoint. Short contact or Carton has a performance basis to strengthen. The rotation table records the pre-point and post-point product state, and the feature changes the view, and the product closed, hierarchical and feedback status is explained. First look at the key frames and cut points, and only the small part of the motion path, reflection or contact cannot be judged by the silent frame.
 
-设计重量感、动作停顿和切镜节奏时，参照[美术指导](art-direction.md)的动效与剪辑条目。
+When designing a sense of weight, a pause in action and a scissor rhythm, refer to [ Art director.](art-direction.md). The action and clip entry.

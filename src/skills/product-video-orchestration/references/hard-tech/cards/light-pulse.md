@@ -1,13 +1,13 @@
-# 用局部脉冲、点亮顺序或闪烁做重音
+# Use a light pulse to guide attention
 
-**适用条件**
+**When to use it**
 
-有扣合、点按、切换、亮相或多个部件错时显露等明确节拍。适合科技感、发布会、舞台提示或有依据的指示灯展示。
+Use for a distinct beat such as closure, a press, mode change, reveal, or staggered presentation.
 
-**怎么拍**
+**How to shoot it**
 
-把节拍绑到事件帧，用独立的局部灯、背景灯带或发光材质控制起亮、峰值、持续和衰减。短促脉冲适合突出一次接触；逐段点亮适合跟随连续显露；需要有意闪烁时，用少量可数的亮灭拍沿对应部位或灯组推进。按表达选择利落的开关或有过渡的高光。可用冷色边光持续读形，在关键一拍用另一色短亮，然后把注意力交回实物结果。保留基础照明和可识别的产品状态，强调光尽量落在局部。
+Tie onset, peak, duration, and falloff to the actual event. Use a local light, background strip, or emissive material. Pulse briefly for contact and light in sequence for a series of reveals. If blinking is intentional, make a few countable beats across the relevant parts. Use crisp or eased timing as the event demands. Keep the base lighting and product state readable and limit the emphasized area.
 
-**怎么快速验证**
+**How to check it quickly**
 
-原速从触发前看到稳定结果，确认光变化能和动作对上，观众有时间分辨每次变化。核对最亮帧和相邻帧的标签、屏幕与轮廓，避免大片高对比亮灭连成令人不适的闪烁。关掉一组强调光回放，判断画面变化来自设计曲线还是反射、遮挡或预览噪点。
+Play from before the trigger through the result. Give viewers time to distinguish changes. Check labels, screen, and contour at peak and nearby frames. Toggle an accent group to distinguish planned flashes from reflections, occlusion, or noise.

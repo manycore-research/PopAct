@@ -67,7 +67,7 @@ export function desktopWorkbenchActions(services: Services) {
       const executable = await services.blenderExecutable();
       if (!executable) throw new StudioError('unavailable', 'Blender 4.4 or newer is required.');
       const path = await destination(projectId, 'blend');
-      const completion = blender.start(workspace, projectId, revision, async () => ({ executable, destination: path }));
+      const completion = blender.start(workspace, projectId, revision, { executable, destination: path });
       void completion.catch(() => {}); // BlenderExport records failures in the project receipt.
       return blender.state(projectId);
     },

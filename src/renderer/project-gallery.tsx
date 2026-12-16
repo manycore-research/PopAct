@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Columns2, Download, FolderOpen, Image, Info, LoaderCircle, Play, Trash2 } from 'lucide-react';
 import { galleryFrameResolution, type GalleryItem } from '../shared/frame-render';
 import type { GalleryVideo } from '../shared/video-export';
@@ -82,13 +82,13 @@ function CopyRenderTaskId({ operationId }: { operationId?: string }) {
   </button>;
 }
 
-function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpened }: GalleryProps) {
+function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpened, initiallyOpen }: GalleryProps & { initiallyOpen: boolean }) {
   const { t, language } = useLanguage();
   const [openedAt] = useState(Date.now);
   const previousStates = useRef(new Map<string, string>());
   const [failureNotice, setFailureNotice] = useState(0);
   const galleryTitle = useRef<HTMLHeadingElement>(null);
-  const [open, setOpen] = useState(!!onClose);
+  const [open, setOpen] = useState(initiallyOpen || !!onClose);
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [videos, setVideos] = useState<GalleryVideo[]>();
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
@@ -204,10 +204,7 @@ function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpene
     const timestamps = entries.map(created);
     function refreshClock() {
       window.clearTimeout(timer);
-      const { videos: offlineVideos } = renders;
-  const entries = useMemo(() => [...items, ...(videos ?? []), ...offlineVideos].sort((a, b) => created(b) - created(a)),
-    [items, videos, offlineVideos]);
-  const now = new Date();
+      const now = new Date();
       const nowMs = now.getTime();
       setClock(nowMs);
       let delay = cardTimeRefreshDelay(timestamps, now);
@@ -456,5 +453,41 @@ function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpene
 
 export function ProjectGallery(props: GalleryProps) {
   const { account } = useSession();
-  return <Gallery key={JSON.stringify([props.projectId, account?.siteKey, account?.id])} {...props}/>;
+  const key = JSON.stringify([props.projectId, account?.siteKey, account?.id]);
+  return <GalleryErrorBoundary key={key} fallback={retry => <GalleryRecovery retry={retry} onClose={props.onClose} />}>
+    {retrying => <Gallery {...props} initiallyOpen={retrying} />}
+  </GalleryErrorBoundary>;
+}
+
+class GalleryErrorBoundary extends Component<{
+  children(retrying: boolean): ReactNode;
+  fallback(retry: () => void): ReactNode;
+}> {
+  state = { failed: false, retrying: false };
+
+  static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidCatch(error: Error) { console.error('[Gallery] Failed to render', error); }
+
+  render() {
+    return this.state.failed ? this.props.fallback(() => this.setState({ failed: false, retrying: true }))
+      : this.props.children(this.state.retrying);
+  }
+}
+
+function GalleryRecovery({ retry, onClose }: { retry(): void; onClose?: () => void }) {
+  const { t } = useLanguage();
+  if (!onClose) return <ViewportTooltip label={t('render.galleryLoadFailed')}>
+    <Button size="icon-sm" variant="ghost" aria-label={t('common.retry')} onClick={retry}><Image /></Button>
+  </ViewportTooltip>;
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+    <DialogContent showCloseButton={false}>
+      <DialogTitle>{t('render.gallery')}</DialogTitle>
+      <p role="alert">{t('render.galleryLoadFailed')}</p>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>{t('common.close')}</Button>
+        <Button onClick={retry}>{t('common.retry')}</Button>
+      </div>
+    </DialogContent>
+  </Dialog>;
 }

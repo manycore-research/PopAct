@@ -1,8 +1,8 @@
 import chinese from './dict/zh-CN';
 import { readPreference, savePreference } from '../lib/preferences';
+import { isLanguage, type Language } from '../../shared/language';
 
-export const languages = { 'zh-CN': '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español' } as const;
-export type Language = keyof typeof languages;
+export { languages, type Language } from '../../shared/language';
 export type Message = keyof typeof chinese;
 export type Dictionary = Partial<Record<Message, string>>;
 
@@ -17,29 +17,13 @@ const pending = new Map<Language, Promise<void>>();
 const listeners = new Set<() => void>();
 const preference = 'studio.language';
 
-function isLanguage(value: string | null): value is Language {
-  return value !== null && Object.hasOwn(languages, value);
-}
-
-function initialLanguage(systemLanguages: readonly string[]): Language {
-  const saved = readPreference(preference);
-  if (isLanguage(saved)) return saved;
-  const preferred = systemLanguages.length ? systemLanguages : navigator.languages;
-  for (const tag of preferred.length ? preferred : [navigator.language]) {
-    const base = tag.toLowerCase().split(/[-_]/, 1)[0];
-    if (base === 'zh') return 'zh-CN';
-    if (isLanguage(base)) return base;
-  }
-  return 'en';
-}
-
 let current: Language = 'en';
 
 function languageSnapshot() {
   const dictionary = dictionaries[current];
   const fallback = current === 'zh-CN' ? undefined : dictionaries.en;
   function t(key: Message, params?: Record<string, string | number>): string {
-    const text = dictionary?.[key] ?? fallback?.[key] ?? chinese[key];
+    const text = dictionary?.[key] ?? fallback?.[key] ?? chinese[key] ?? key;
     return params ? text.replace(/\{(\w+)\}/g, (token, name: string) =>
       Object.hasOwn(params, name) ? String(params[name]) : token) : text;
   }
@@ -79,8 +63,9 @@ function loadLanguage(language: Language) {
   return Promise.all([loadDictionary(language), loadDictionary('en')]);
 }
 
-export function initializeLanguage(systemLanguages: readonly string[] = []) {
-  current = initialLanguage(systemLanguages);
+export function initializeLanguage() {
+  const saved = readPreference(preference);
+  current = isLanguage(saved) ? saved : 'en';
   document.documentElement.lang = current;
   publish();
   return loadLanguage(current);

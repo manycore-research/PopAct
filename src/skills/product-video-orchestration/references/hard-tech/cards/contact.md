@@ -1,13 +1,13 @@
-# 扣合有穿插或弹跳
+# Show where parts make contact
 
-**适用条件**
+**When to use it**
 
-主镜头要看清插入、滑轨、铰链或壳体落座。
+Use when a shot depends on an insertion, slide, hinge, or shell seating correctly.
 
-**怎么拍**
+**How to shoot it**
 
-保存闭合变换、局部轴、配合面和止点。临近接触收速，检查曲线过冲。按实际配合顺序移动刚性部件。
+Save the closed transform, local axis, mating surfaces, and travel limit. Ease into contact and check curve overshoot. Move rigid parts in real assembly order.
 
-**怎么快速验证**
+**How to check it quickly**
 
-检查首次接触、最小间隙和最后闭合的求值几何；有风险时只播放该区间。
+Check evaluated geometry at first contact, minimum clearance, and closure. Replay the risky interval.

@@ -1,3 +1,3 @@
 interface:
-  display_name: "相机动效初稿"
-  short_description: "相机动效初稿，支持可编辑 Blender 工程与场景运镜交接。"
+  display_name: "Camera Motion Draft"
+  short_description: "Design editable camera movement for PopAct or Blender scenes."

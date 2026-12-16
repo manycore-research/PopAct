@@ -1,13 +1,13 @@
-# 款式或功能对照失焦
+# Make a fair product comparison
 
-**适用条件**
+**When to use it**
 
-有两种版本、配色、模式或可被验证的差异。
+Use for two variants, colors, modes, or demonstrable outcomes.
 
-**怎么拍**
+**How to shoot it**
 
-用同尺度、同机位、同照明比较配色、外观或功能。一次只发生一项有意义的变化，例如更换面板或改一个模式。多个款式可以先从代表款明确差异，再排成同一视角的系列。功能比较用同一初态和参照物。
+Match scale, camera, and light. Change one relevant feature per comparison. Start with a lead variant and show a larger series from the same angle. For functional comparisons, use the same starting conditions and reference object.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排比较首帧和变化帧，能说出变的是哪个部位或哪个状态。色彩、规格或结果对比按同样的观看条件核对。
+Compare the first and changed frames side by side. Identify the changed part or state and verify color, specifications, or results under the same viewing conditions.

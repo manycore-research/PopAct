@@ -1,15 +1,13 @@
-# 出光本身就是产品功能
+# Show light as a product function
 
-**适用条件**
+**When to use it**
 
-卖点是灯头方向、灯光覆盖、亮度状态或指示灯变化，且产品的发光位置或状态有依据。
+Use when head direction, lighting coverage, brightness, or indicator state is a supported product function.
 
-**怎么拍**
+**How to shoot it**
 
-保留一块能接住光的表面。用固定相机、独立的基础照明和稳定曝光建立前后对照。产品出光与照亮产品的灯分开控制。只改变当前在看的灯头方向或灯光状态；需要看形体时另切一个能读轮廓的角度。
+Provide a surface to receive the light. Use fixed camera, exposure, and independent base light. Control product emission separately from studio lighting. Change the featured direction or state only, and use a separate angle if the silhouette needs explanation. For perforated surfaces, first show holes with oblique light, then raise light behind them at the same angle. Studio backlight can reveal the structure.
 
-穿孔表面可先以斜侧光交代网孔，再保持机位，让孔后光局部升起。孔后是棚灯时，只用于显露结构。
+**How to check it quickly**
 
-**怎么快速验证**
-
-并排看变化前、后两帧，能指出发光位置和被照亮的区域。只切换产品灯做对照，检查光斑、实体遮挡和周围材质是否对应。
+Compare before and after. Identify the emitter and lit region. Toggle just the product light to verify the beam pattern, occlusion, and response of nearby materials.

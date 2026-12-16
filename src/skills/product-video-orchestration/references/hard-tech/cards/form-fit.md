@@ -1,13 +1,13 @@
-# 外形和内部或配合面有什么关系
+# Show how shapes fit together
 
-**适用条件**
+**When to use it**
 
-外轮廓与内部占位、材料层厚或贴合对象有可见的对应关系，且这层关系值得观众看清。
+Use when the outside contour visibly corresponds to an internal position, material thickness, or a mating object.
 
-**怎么拍**
+**How to shoot it**
 
-找到外壳与内件或承托面共用的一条边。选能分清两层的斜侧角度，用低彩背景保留外壳本色；宽反射描述外表面，较暗的内面衬出截面厚度。顺着共边短移，产品轻转或活动组沿真实配合方向靠近；镜头到位时稳住，接触或对齐的一刻让窄亮边沿折角转过去。缩短中间行程，给最后间隙和接触线留时间，再沿同一轮廓带回整机。局部透开或剖示只画能核实的层次。
+Find a shared edge between the shell and internals or support. Use an oblique view, muted set, broad exterior reflection, and darker inner surface. Move along the common edge as the product turns or the moving group approaches along its real axis. Settle the camera and send a narrow highlight around the fold on contact. Shorten empty travel and hold the last gap and contact line. Return to the full product along the same contour. Show verified layers in a partial cutaway.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排看局部和整机，能指出外面哪条线对应里面哪件结构，或哪里与承托物接触。
+Compare detail and full view. Identify which exterior line corresponds to the internal part, or where the support contacts it.

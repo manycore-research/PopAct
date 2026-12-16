@@ -1,13 +1,13 @@
-# 轮廓光像穿过零件
+# Control light spill
 
-**适用条件**
+**When to use it**
 
-同一镜头里，背景亮带和屏幕、金属或透明件的高光连成一片。
+Use when a background strip appears to merge with a screen, metal highlight, or transparent edge.
 
-**怎么拍**
+**How to shoot it**
 
-固定风险帧、机位和曝光，逐个关闭可疑灯、产品自发光或背景发光，先定位是直射、反射还是透过表面的亮带。根据来源调整光形、朝向、遮扉或材质，保留关键轮廓所需的亮面。
+Hold frame, camera, and exposure. Toggle lights, product emission, and background emission one at a time to identify direct light, reflection, or transmission. Adjust source shape, direction, flags, or material while preserving the highlight needed to read the contour.
 
-**怎么快速验证**
+**How to check it quickly**
 
-对照原帧和只调整一个光源的结果。背景、壳沿和屏幕亮带各有归属，关键孔位或文字可读。光线或零件在动时，再短播最接近重叠的片段。
+Compare the original to a one-source adjustment. Identify each bright area and check lettering and openings. For moving shots, replay the interval of closest overlap.

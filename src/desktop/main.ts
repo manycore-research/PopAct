@@ -26,8 +26,10 @@ import { PageNavigation } from './page-navigation';
 import type { PageRequest } from '../shared/navigation';
 import { SessionStore } from './session-store';
 import { readWindowState, rememberWindowState } from './window-state';
-import { chooseLuxRealLoginRegion, createLuxRealLogin } from './luxreal-login';
-import { luxRealSite, openSitePreferences, resolveLoginRegion, suggestedRegion } from './luxreal-site';
+import { createLuxRealLogin } from './luxreal-login';
+import { isLanguage } from '../shared/language';
+import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-start-draft';
+import { luxRealRegion, luxRealSite, openSitePreferences, recommendLoginRegion, suggestedRegion } from './luxreal-site';
 import type { LuxRealRegion, LuxRealSession, SessionState } from '../shared/session';
 import { createOfficialMedia, officialResult } from './official-media-desktop';
 import { mediaKind, mediaRequest } from '../shared/media-generation';
@@ -36,6 +38,7 @@ import { GenerationProfiles } from './generation-profiles';
 import { listNativeGenerationModels } from './native-model-catalog';
 import { OfficialModelGenerationProvider } from './official-model-generation';
 import { importIntoProject } from './project-import';
+import { installExampleProjects } from './example-projects';
 import { DesktopModelLibrary } from './model-library';
 import { uploadOusImage } from './ous-upload';
 import { ModelGenerationService, openGenerationRoutes } from './model-generation';
@@ -54,7 +57,7 @@ import { TimelineVideoExporter } from './timeline-video';
 import { VideoGallery, type VideoOwner } from './video-gallery';
 import { availableVideoPath, videoFilename } from './video-filename';
 import { exportSceneGlb, readModelAsset } from '../runtime/glb-export';
-import { exportModelAsset, exportTimeline, exportViewport } from '../runtime/edit';
+import { exportGlb, exportModelAsset, exportTimeline, exportViewport } from '../runtime/edit';
 import { BlenderExport } from '../exports/blender/exporter';
 import { findBlender } from '../exports/blender/installation';
 import { EditorInspector } from './editor-inspector';
@@ -94,6 +97,7 @@ async function launch() {
     if (window && !window.isDestroyed()) window.webContents.send('studio:project-summary-changed', summary);
   });
   const opensProject = !!startup && process.env.STUDIO_OPEN_PROJECT === '1';
+  await installExampleProjects(directory);
   await workspace.init(opensProject);
   const release: { version: string; updateBaseUrl: string } = require('./release.json');
   const windowStateFile = join(app.getPath('userData'), 'window-state.json');
@@ -108,7 +112,6 @@ async function launch() {
     backgroundColor: '#edf0f0', icon,
     webPreferences: {
       additionalArguments: ['--studio-release=' + release.version,
-        '--studio-preferred-languages=' + app.getPreferredSystemLanguages().join(','),
         ...(!app.isPackaged ? ['--studio-skip-video-quote'] : []),
         ...(opensProject ? ['--studio-open-project'] : process.argv.includes('--studio-home') ? ['--studio-home'] : [])],
       preload: join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
@@ -154,11 +157,11 @@ async function launch() {
   };
   const agents = new AgentConnections();
   handle('agent-connections', () => agents.list());
-  async function openDesktopAgent(agent: unknown, entry?: unknown, retestPrompt?: string) {
+  async function openDesktopAgent(agent: unknown, entry?: unknown, workflowPrompt?: string | QuickStartDraft) {
     if (agent !== 'Claude Code' && agent !== 'WorkBuddy') throw new Error('Unknown desktop agent');
     agents.connecting(agent);
     try {
-      const url = desktopAgentLaunchUrl(agent, entry === 'home' ? configuration.connection : undefined, retestPrompt);
+      const url = desktopAgentLaunchUrl(agent, entry === 'home' ? configuration.connection : undefined, workflowPrompt);
       const configDir = desktopAgentConfigDir(agent, app.getPath('home'));
       try {
         if (agent === 'WorkBuddy') await configureWorkBuddyMcp(configDir, configuration.connection);
@@ -188,7 +191,8 @@ async function launch() {
     }
     await launchDesktopAgent('WorkBuddy', 'workbuddy://connectors?keyword=popact', link => shell.openExternal(link));
   });
-  handle('open-desktop-agent', (agent: unknown, entry?: unknown) => openDesktopAgent(agent, entry));
+  handle('open-desktop-agent', (agent: unknown, entry?: unknown, draft?: unknown) =>
+    openDesktopAgent(agent, entry, entry === 'home' ? quickStartDraftSchema.optional().parse(draft) : undefined));
   async function dispatchRetest(request: RetestRequest) {
     const task = await prepareRetest(join(app.getPath('userData'), 'retests'), request);
     if (request.agent === 'Codex') {
@@ -203,9 +207,10 @@ async function launch() {
     }
     return { agent: request.agent, briefSha256: task.briefSha256, decision: task.decision };
   }
-  handle('start-codex-chat', async (replace?: boolean) => {
+  handle('start-codex-chat', async (replace?: boolean, draft?: unknown) => {
+    const example = quickStartDraftSchema.optional().parse(draft);
     agents.connecting('Codex');
-    const launch = await codex.start(replace === true);
+    const launch = await codex.start(replace === true, example);
     if (launch.phase === 'error' && launch.reason === 'notInstalled') agents.cancel('Codex');
     else if (launch.phase === 'error' || launch.phase === 'conflict' || launch.phase === 'expired') agents.failed('Codex');
     return launch;
@@ -388,12 +393,12 @@ async function launch() {
     else setSessionAccount(account);
     return account ?? store.read();
   }));
-  handle('sign-in', () => queueAccount(() => activeSite.official.changeAccount(async () => {
-    const suggested = await resolveLoginRegion(savedRegion, defaultRegion, net.fetch.bind(net));
-    const region = await chooseLuxRealLoginRegion(studioWindow, suggested, app.getLocale());
-    if (!region) return store.read();
-    return await sites[region].login.signIn() ?? store.read();
-  })));
+  handle('recommend-login-region', () => recommendLoginRegion(savedRegion ?? defaultRegion, net.fetch.bind(net)));
+  handle('sign-in', (language: unknown, selection: unknown) => {
+    const region = luxRealRegion.parse(selection);
+    return queueAccount(() => activeSite.official.changeAccount(async () =>
+      await sites[region].login.signIn(isLanguage(language) ? language : 'en') ?? store.read()));
+  });
   handle('skip-sign-in', () => queueAccount(() => { setSessionAccount(); return store.skip(); }));
   handle('sign-out', () => queueAccount(() => activeSite.official.changeAccount(async () => {
     setSessionAccount();
@@ -588,13 +593,16 @@ async function launch() {
     const path = await chooseProjectOutput(projectId, 'o3studio');
     return path ? workspace.exportProjectFile(projectId, revision, path) : null;
   });
+  let choosingBlenderOutput = false;
   handle('export-blender-project', async (input: unknown) => {
     const { projectId, revision } = exportViewport.parse(input);
-    return blender.start(workspace, projectId, revision, async signal => {
-      const destination = await chooseProjectOutput(projectId, 'blend');
-      if (!destination || signal.aborted) return;
+    const { active, receipt } = blender.state(projectId);
+    if (choosingBlenderOutput || active)
+      throw new Error('A Blender export is already running');
+    choosingBlenderOutput = true;
+    try {
+      if (receipt) blender.dismiss(projectId, receipt.jobId);
       const executable = await findBlender(join(app.getPath('userData'), 'blender-path.txt'), async () => {
-        if (signal.aborted) return;
         const mac = process.platform === 'darwin';
         const { canceled, filePaths } = await dialog.showOpenDialog(studioWindow, {
           title: mac ? 'Blender.app' : process.platform === 'win32' ? 'Blender.exe' : 'Blender',
@@ -603,8 +611,12 @@ async function launch() {
         });
         return canceled ? undefined : filePaths[0];
       });
-      if (executable) return { executable, destination };
-    });
+      if (!executable) return null;
+      const destination = await chooseProjectOutput(projectId, 'blend');
+      return destination ? blender.start(workspace, projectId, revision, { executable, destination }) : null;
+    } finally {
+      choosingBlenderOutput = false;
+    }
   });
   handle('blender-export-state', (id: string) => blender.state(id));
   handle('dismiss-blender-export', (id: string, jobId: string) => blender.dismiss(id, jobId));
@@ -612,7 +624,7 @@ async function launch() {
     if (typeof jobId === 'string') return blender.cancel(jobId);
   });
   handle('export-scene-glb', async (input: unknown) => {
-    const request = exportViewport.parse(input);
+    const request = exportGlb.parse(input);
     const { filePath, canceled } = await dialog.showSaveDialog(window!, {
       defaultPath: join(app.getPath('documents'), request.projectId + '.glb'),
       filters: [{ name: 'glTF Binary', extensions: ['glb'] }]

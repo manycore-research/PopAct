@@ -1,17 +1,15 @@
-# 材质与反射
+# Reveal material through changing reflections
 
-**适用条件**
+**When to use it**
 
-表面纹路、曲面、透明边缘或涂层是卖点，且能从实物依据和可见反射中辨认。
+Use when a supported surface texture, curve, clear edge, or coating carries the selling point.
 
-**怎么拍**
+**How to shoot it**
 
-先在中景认出表面的位置，沿加工纹或倒角切入微距。底色借产品已有的次色，给金属留中性的亮暗反射面，让环境色只进入边缘。产品微倾时，宽亮面越过壳体、在折边收成一线，再掠过真实纹路。镜头沿纹路短移后停住，让亮带独自走完最后一段；在材质差异最强处留观，沿同一边界回到全貌。产品需要固定时，可改为动反射卡，让亮带走同一条可见路径。
+Establish the surface in a medium shot, then follow the grain or bevel into a macro. Use a secondary product color for the set and neutral bright and dark reflectors for metal. Tilt the product to let a broad highlight narrow at the corner and travel along the grain. Finish the camera move early so the highlight completes the last step by itself. Hold at maximum material distinction and return along the same edge. For a fixed product, move a reflector instead.
 
-需要动灯时，用稳定的基础光托住体积，以面积灯或反射卡控制亮带的起止位置、宽度和移动方向。亮卡避开机位与文字区。透光层次不足时查[透明材质](transparent.md)，亮带跨过背板时查[溢光与反射](spill.md)。
+Use stable base light and control the sweep with an area light or card. Keep cards out of the camera and lettering. For an angle-dependent coating, turn through the reflection with a thin edge or frame arm as an orientation cue. [Transparency](transparent.md) · [Light spill](spill.md) · [Set palette](product-palette.md)
 
-镀膜或镜面有角度色变时，可固定环境亮面，转产品经过反射角，保留镜腿或薄边作角度参照。结合[场景配色](product-palette.md)核对本色。
+**How to check it quickly**
 
-**怎么快速验证**
-
-抽起点、掠过目标和停留三帧，确认亮带沿同一表面经过。若像跨部件穿过去，固定机位与曝光，单关动画灯查背景直照和镜面反射。需要辨速度时只播掠光小段。
+Compare onset, target crossing, and hold. If the highlight appears to cross parts, lock exposure and camera and toggle the animated light to separate direct illumination from reflections. Replay just the sweep to judge speed.

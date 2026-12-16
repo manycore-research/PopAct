@@ -1,19 +1,19 @@
-# 按参考线生成地形
+# Generate terrain by reference line
 
-从原图登记相机画幅、可见山脊、河道左右岸和遮挡区。硬装衍生图可补充连续性。保留一部分可见边界用于独立比较。点只要覆盖形状转折和河宽变化，树冠或建筑挡住的河段标为推定。机位不确定时先用相机模块选定投影。
+From the original image, a picture of the camera, the visible ridge, the right-hand bank of the river and the protected area is registered. Hard-loaded derivatives can complement continuity. Maintain a portion of the visible boundary for independent comparison. The fraction of a tree canopy or of a river blocked by a building is presumed as long as the shape of the cover is turned and the river width changes. The projection is selected using the camera module when the location is uncertain.
 
-在首次组装前运行 [terrain_guides.py](../scripts/terrain_guides.py)。它在已有 Blender 地形的顶面上拟合山脊高度、按每个截面的两岸位置下切河床，并把相交的同水位支流合成一张水面。基础地形要覆盖整个可见范围，网格要能分辨最窄的河段与坡面，平面尺度用当前工程单位。被挡住的背坡延续基础地貌。山崖、悬挑、洞穴另外建立实体，按原图分别决定外海与高处河段的水位。不同水位相交处由实体跌水或坡降连接。
+Run before initial assembly [terrain_guides.py](../scripts/terrain_guides.py). It is designed on the top of the already existing Blender terrain to align the ridge height, to cut down the riverbeds below each cross-border position, and to synthesize the intersecting water table tributaries into a water surface. The base topography is to cover the entire visible range, the grid is to distinguish the narrowest segment of the river from the slope and the flat scale is to be used in the current engineering unit. The blocked slopes continue the basic landscape. A separate entity is set up for the cliffs, stiflings and caves, which determine the water level of the outer sea and the upper part of the river, as originally illustrated. Intersectional water levels are connected by physical drops or slopes.
 
-输入 JSON 使用当前场景对象名。命令为 `blender -b base.blend --python-exit-code 1 --python terrain_guides.py -- guides.json terrain.blend`。输出使用新路径。已有场景生成脚本也可导入 `apply(scene, spec)`，在摆实例前调用一次。
+Enter the name of the current scene object for JSON. The command is `blender -b base.blend --python-exit-code 1 --python terrain_guides.py -- guides.json terrain.blend`. The output uses the new path. Existing scene generation scripts can also be imported by `apply(scene, spec)`, which is called once before the example is set.
 
-| 字段 | 来源和作用 |
+| Fields | Sources and roles |
 |---|---|
-| `image_size, camera, terrain, top_group` | 原图宽高、已匹配相机、无修改器的基础网格、只含可变顶面顶点的顶点组。顶面可来自已有高程图或点图生成的地形。 |
-| `ridges[].uv_depth` | 有序的 `[u,v,轴向深度]`，UV 以画面左上为原点归一化。深度为沿相机前向轴的正距离，由已知尺度、点图或粗模估计，保留其依据。 |
-| `ridges[].shoulder_width` | 山脊影响宽度，按基底尺寸在世界单位下给出。 |
-| `rivers[].banks_uv` | 顺流排列的截面，每项为 `[[左岸u,v],[右岸u,v]]`。弯道、分叉、岸宽变化处单独采样。 |
-| `rivers[].water_z, depth, bank_blend` | 世界水位、河床深度、岸坡过渡宽度。水位可分段，指定工程内已有的 `water_material`。单图估计要标明。 |
+| `image_size, camera, terrain, top_group` | The original image is high in width, the matching camera, the base grid of the unmodified, and only the vertex group with variable vertebrae. The top can come from an existing high map or dot-to-3D landscape. |
+| `ridges[].uv_depth` | An orderly `[u,v,axial_depth]`, UV to the top left of the image. Depth is the positive distance along the front axis of the camera, estimated by the known scale, dot or rough model, and the basis for it is retained. |
+| `ridges[].shoulder_width` | The ridges have an impact width, given in base sizes in world units. |
+| `rivers[].banks_uv` | Lined crosses, each of which is `[[left_u, left_v],[right_u, right_v]]`. Separate samples are taken at bends, fork and bank width variations. |
+| `rivers[].water_z, depth, bank_blend` | World water level, river bed depth, land slope transition width. The water level can be divided to specify the existing `water_material` in the project. The individual figure is estimated to be indicated. |
 
-裸地形照片有可信相机与高程范围时可另选 Pixels2Peaks。作者实现从相机和点图估计可见高度，用高程扩散模型补遮挡区；依赖和推理成本需单独计量。模型默认的海拔、倾角及补全区域都是先验。插画俯视图、室内和大面积前景遮挡应按可辨证据选路。[作者论文与代码入口](https://aryamaanjain.github.io/)
+Pixels2Peaks may be selected when the photo of the naked terrain has a credible camera and a high range. The author achieves visible height estimates from cameras and dots, with high-range diffusion models to cover the area; Costs of reliance and reasoning need to be measured separately. The model's default elevation, inclination and completion areas are a priori. The illustration overhead view, interior and large area foreground cover should be chosen on the basis of identifiable evidence.[ Author paper and code entry](https://aryamaanjain.github.io/)
 
-这套轻量脚本借鉴视点约束的山脊编辑和用河网约束地形的做法。它接收已经登记的参考特征，输出可编辑网格。保留原机位和全局视图分别检查轮廓和水体连通。[Terrain Sketching](https://pubs.cs.uct.ac.za/id/eprint/516/) · [Hydrology-based terrain](https://perso.liris.cnrs.fr/apeytavi/website/publication/hal-01339224/)
+The light-weight script draws on ridge editing and the use of rivernets to limit the terrain, which are bound by the point of view. It receives registered reference features and output edits the grid. Retains the original space and global view to check the contours and water connections, respectively.[Terrain Sketching](https://pubs.cs.uct.ac.za/id/eprint/516/) · [Hydrology-based terrain](https://perso.liris.cnrs.fr/apeytavi/website/publication/hal-01339224/)

@@ -1,18 +1,18 @@
-# 版本与计量
+# Version and Measurement
 
 
 
-当前版本 `camera-skills-v2-independent` 自带34条模板规则、执行器与直接生成回退，可单独复制使用。正式对比前须冻结技能脚本、资产、输入、执行器和评价标准的哈希；历史版本的测评结果不能直接视为本版本的结果。
+The current version of `camera-skills-v2-independent` contains 34 template rules, implementers and direct generation retreats, which can be reproduced separately. Hashi, who is required to freeze skills scripts, assets, inputs, implementers and evaluation criteria prior to formal comparison; The results of the historical version cannot be considered directly as the results of this version.
 
 
 
-只有用户要求评测或成本记录时才生成独立记录。计时从相机任务准备/匹配开始，到相机执行、检查、必要保存结束；包含所有模型调用、错误、回退和修正。渲染、上传、视频初审不计入相机耗时；Blender首次启动单列。复用热进程、调用顺序、缓存及开发预检须披露。
+Independent records are generated only when the user requests an evaluation or a cost record. Time starts with camera mission preparation/matching and ends with camera execution, inspection and necessary preservation; Include all model calls, errors, regressions and fixes. Rendering, uploading, video first instance not counting camera time; For the first time, Blender started a separate column. Re-use heat processes, call sequences, caches and pre-development inspections must be disclosed.
 
 
 
-每次尝试单独记录：任务ID、分镜ID、路线direct/template/direct_fallback、规则ID、失败/回退原因、起止时间、相机耗时、模型实际调用次数、服务返回usage、输出哈希、检查和产物路径。没有usage时记缺失；本地命中没有模型调用才记0。当前对话的模型token不可从输出字数估算，无法取得时明确记录缺失。
+Each attempt is recorded separately: task ID, lens ID, route direct/template/direct_fallback, rule ID, cause of failure/return, start-up time, camera time, actual number of calls to the model, service return to usage, output Hashi, inspection and product path. No usage memory missing; There are no models to call in local life to remember zero. The current dialogue model token cannot be estimated from the output word count and is not clearly documented when it is not possible to obtain it.
 
 
 
-首次与累计分别汇总，失败和重试不剔除，不覆盖旧尝试。最终效果必须绑定对应尝试产物，累计成本包含此前尝试；不能把修正后视频配首次成本。分清结构/几何检查、视觉初审与人工盲评。普通制作不因本说明自动启动新基准、录制视频或额外调用收费接口。
+First and aggregates, failed and retry not to be eliminated and old attempts not to be covered. The end effect must bind the corresponding trial product, and the cumulative cost includes the previous attempt; The modified video cannot be matched with the first cost. Disaggregating structure/geometry, visual at first instance and artificial blinding. This note does not automatically initiate new benchmarks, videos or additional call-for-charge interfaces.
 
