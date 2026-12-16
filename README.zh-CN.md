@@ -1,10 +1,10 @@
 <p align="center">
-  <img alt="PopAct" src="./src/renderer/assets/brand/popact-logo.png" width="120">
+  <img alt="PopAct" src="./docs/logo/popact-logo-light.png" width="380">
 </p>
 
 <p align="center">
   <sub>by</sub>&nbsp;
-  <a href="https://luxreal.ai/?utm_source=github">
+  <a href="https://luxreal.ai/?utm_source=github&utm_campaign=popact">
     <img alt="LuxReal" src="./docs/logo/luxreal-logo.png" height="22" align="absmiddle">
   </a>
 </p>
@@ -99,7 +99,7 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 PopAct 提供本地 MCP（stdio）服务，连接 **Claude Code、Codex、WorkBuddy** 等支持 MCP 的编程助手后，可直接读取当前场景、修改机位与时间轴、预览指定时间点并导出画面或视频。
 
-- **桌面端快捷配置：** 从 PopAct 连接 Claude Code、Codex 或 WorkBuddy 时，客户端会自动为 `popact` 工具补充默认放行规则（已有审批规则保持优先）。
+- **桌面端快捷配置：** 点击「连接任意 Agent」即可复制内置配置提示词并发送给 Claude Code、Codex 或 WorkBuddy 自动完成 MCP 配置与验证；从 PopAct 连接 Claude Code、Codex 或 WorkBuddy 时，客户端会自动为 `popact` 工具补充默认放行规则（已有审批规则保持优先）。
 - **手动配置（源码构建）：** 运行 `npm run build` 后，将 MCP 客户端的 stdio 服务配置为 `node`，参数填写本工作区 `dist/node/mcp/main.js` 的绝对路径。
   使用 Codex 时，可以把下面的配置加入 `config.toml`，再重新连接 MCP 服务。
 
