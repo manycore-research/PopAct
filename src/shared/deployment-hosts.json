@@ -3,5 +3,6 @@
   "beta": "",
   "betaGlobal": "",
   "responsesGateway": "",
-  "testSettingsPath": ""
+  "testSettingsPath": "",
+  "modelImageStorageHosts": []
 }

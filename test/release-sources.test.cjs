@@ -1,12 +1,37 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { mkdtemp, mkdir, readFile, rename, rm, writeFile } = require('node:fs/promises');
+const { mkdtemp, mkdir, readFile, readdir, rename, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { ZipFile } = require('yazl');
+const { copySourceAttachments } = require('../code-builder/client-package.js');
 const { studioSourceRecord } = require('../scripts/source-integrity.cjs');
 const { verifySourceNotices } = require('../scripts/verify-release-sources.cjs');
+
+test('UPMS stages shared source ZIPs once and rejects a mismatched attachment', async t => {
+  const output = await mkdtemp(join(tmpdir(), 'studio-upms-'));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const source = join(output, 'source');
+  const release = join(output, 'release');
+  await Promise.all([mkdir(source), mkdir(release)]);
+  const name = 'shared.zip';
+  const bytes = Buffer.from('shared source');
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  await writeFile(join(source, name), bytes);
+  const attachments = new Map();
+  const records = [{ name, sha256 }];
+  await copySourceAttachments(source, release, records, attachments);
+  assert.deepEqual(await readFile(join(release, name)), bytes);
+  await rm(join(source, name));
+  await copySourceAttachments(source, release, records, attachments);
+  assert.deepEqual([...attachments.values()], [{ file: name, sha256 }]);
+
+  await writeFile(join(source, 'bad.zip'), 'mismatched source');
+  await assert.rejects(copySourceAttachments(source, release, [{ name: 'bad.zip', sha256 }], attachments),
+    /Source attachment checksum mismatch: bad.zip/);
+  assert.deepEqual(await readdir(release), [name], 'A mismatched ZIP must leave no release file or temporary copy');
+});
 
 test('the delivery directory must match the notices packaged for this build and platform', async t => {
   const output = await mkdtemp(join(tmpdir(), 'studio-release-'));

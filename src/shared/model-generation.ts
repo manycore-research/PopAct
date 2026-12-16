@@ -1,5 +1,8 @@
 import type { SkillGeneration } from './skills';
+import hosts from './deployment-hosts.json';
 import { z } from 'zod';
+
+const modelImageStorageHosts: readonly string[] = hosts.modelImageStorageHosts ?? [];
 
 export const imageRecipe = z.discriminatedUnion('provider', [
   z.strictObject({ provider: z.literal('luxreal'), enablePbr: z.boolean() }),
@@ -57,7 +60,7 @@ export const modelImageLink = z.strictObject({
         /(?:^|\.)cos\.[a-z0-9-]+\.myqcloud\.com$/.test(host) ||
         /(?:^|\.)oss-[a-z0-9-]+\.aliyuncs\.com$/.test(host) ||
         /(?:^|\.)s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$/.test(host) ||
-        ['qhvideopkg-cos.kujiale.com', 'qhrenderstorage-oss.kujiale.com'].includes(host);
+        modelImageStorageHosts.includes(host);
       return storage && u.protocol === 'https:' && !u.port && !u.username && !u.password && !u.hash;
     } catch { return false; }
   }, 'Expected an HTTPS image link on a supported storage host.')
