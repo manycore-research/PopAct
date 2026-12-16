@@ -55,6 +55,8 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
 
+用内置的复古收音机工程练习连接 Agent、修改镜头并导出 MP4。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
+
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。
 2. **AI 排镜 + 动手微调：** 连接本地 MCP 后，让 Claude Code、Codex 或 WorkBuddy 排出第一版镜头；在 3D 视口和时间轴里直接拖机位、调焦距与时长，也可以点选场景对象（`@` 引用）后回到原对话让助手接着改。
 3. **导出视频或工程：**

@@ -15,12 +15,6 @@ import { Toast } from './components/ui/toast';
 import { useLanguage } from './language';
 import type { Message } from './i18n/locale';
 
-const quickStartExamples = [
-  'home.cosmeticsExample',
-  'home.headphonesExample',
-  'home.cityExample',
-  'home.characterExample'
-] as const;
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
 type LocalAgent = typeof localAgents[number];
 
@@ -134,10 +128,7 @@ export function HomePage() {
   const { language, t } = useLanguage();
   const guideLanguage = language === 'zh-CN' ? 'zh-CN' : 'en';
   const guide = guideLanguage === 'zh-CN' ? chineseQuickStart : englishQuickStart;
-  const quickStartPrompt = [
-    t('home.quickStartPrompt'),
-    ...quickStartExamples.map((example, index) => `${index + 1}. ${t(example)}`)
-  ].join('\n');
+  const quickStartPrompt = guide.match(/^```text\r?\n([\s\S]+?)\r?\n```$/m)?.[1];
   useEffect(() => {
     void window.studio.reportHomeVisible(true);
     return () => { void window.studio.reportHomeVisible(false); };
@@ -150,6 +141,7 @@ export function HomePage() {
   }, [notice]);
 
   async function copyQuickStart() {
+    if (!quickStartPrompt) return;
     try {
       await navigator.clipboard.writeText(quickStartPrompt);
       setNotice({ message: 'home.quickStartCopied' });
@@ -176,19 +168,22 @@ export function HomePage() {
             </DialogTrigger>
             <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
               <DialogTitle className="sr-only">{t('home.quickStartGuide')}</DialogTitle>
-              <div lang={guideLanguage} className="space-y-3 pr-6 text-sm leading-relaxed select-text [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_blockquote]:border-l-2 [&_blockquote]:pl-3">
+              <div lang={guideLanguage} className="space-y-3 pr-6 text-sm leading-relaxed select-text
+                [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold
+                [&_li+li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5
+                [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
                 <Markdown options={{ wrapper: null, disableParsingRawHTML: true }}>{guide}</Markdown>
               </div>
             </DialogContent>
           </Dialog>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
-        <div className="mt-4 flex items-center gap-3">
+        {quickStartPrompt && <div className="mt-4 flex items-center gap-3">
           <p className="min-w-0 flex-1 rounded-xl border bg-muted p-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-line select-text">
-            {quickStartPrompt}
+            <span lang={guideLanguage}>{quickStartPrompt}</span>
           </p>
           <Button variant="outline" onClick={() => void copyQuickStart()}>{t('home.quickStartCopy')}</Button>
-        </div>
+        </div>}
       </section>
     </div>
     {notice && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">

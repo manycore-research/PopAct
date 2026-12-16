@@ -32,6 +32,8 @@ That framing becomes the starting point for the next shot. Back in the same chat
 
 ## Quick start
 
+For the desktop walkthrough with the built-in retro radio project, see the [quick start in English](./docs/quick-start/README.en.md) or [简体中文](./docs/quick-start/README.md).
+
 ### Make your first product video from an agent chat (first-release goal)
 
 1. **Create a project.** In a local Codex or WorkBuddy chat, ask “Create a speaker project and model its enclosure and faceplate.” The agent creates an empty project through MCP and adds the parts. Open the project to inspect the model.

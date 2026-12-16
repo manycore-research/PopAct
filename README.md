@@ -55,6 +55,8 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
+Use the built-in retro radio project to connect an agent, edit your first shot, and export an MP4. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
+
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
 2. **Block with AI + direct by hand:** Connect local MCP and let Claude Code, Codex, or WorkBuddy draft the first cut. Adjust camera angles, focal length, and timing directly in the 3D viewport and timeline—or select objects in the scene (`@` mention) and return to the chat so your agent builds on your exact adjustments.
 3. **Export video or project:**
