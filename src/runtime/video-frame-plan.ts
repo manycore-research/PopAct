@@ -18,11 +18,12 @@ export function planStill(scene: StudioProject, timeMs: number, cameraId?: strin
   const ranges = cameraId ? all.filter(range => range.shot.cameraId === cameraId) : visibleShotRanges(all, cameras);
   const clip = shotAt(ranges, timeMs, cameras);
   const camera = cameras.find(item => item.id === clip?.shot.cameraId) ?? cameras[0];
+  const aspect = scene.projectAspect ? aspectRatio(scene.projectAspect) : clip?.shot.aspect ?? camera.aspect;
   const frame: VideoFrameRequest = {
     view: sampleShootingCamera(camera, clip, ranges, timeMs, sceneTargets(scene)),
     objects: objectFrames(sequence.objects, timeMs, scene.modeling?.objects),
     sceneTimeMs: timeMs, resolution: 1080,
-    shotAspect: scene.projectAspect ? aspectRatio(scene.projectAspect) : clip?.shot.aspect ?? camera.aspect
+    aspect, shotAspect: aspect
   };
   return { frame, cameraId: camera.id, timeMs };
 }

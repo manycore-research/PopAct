@@ -54,7 +54,7 @@ import { TimelineVideoExporter } from './timeline-video';
 import { VideoGallery, type VideoOwner } from './video-gallery';
 import { availableVideoPath, videoFilename } from './video-filename';
 import { exportSceneGlb, readModelAsset } from '../runtime/glb-export';
-import { exportModelAsset, exportTimeline, exportViewport } from '../runtime/edit';
+import { exportGlb, exportModelAsset, exportTimeline, exportViewport } from '../runtime/edit';
 import { BlenderExport } from '../exports/blender/exporter';
 import { findBlender } from '../exports/blender/installation';
 import { EditorInspector } from './editor-inspector';
@@ -587,13 +587,16 @@ async function launch() {
     const path = await chooseProjectOutput(projectId, 'o3studio');
     return path ? workspace.exportProjectFile(projectId, revision, path) : null;
   });
+  let choosingBlenderOutput = false;
   handle('export-blender-project', async (input: unknown) => {
     const { projectId, revision } = exportViewport.parse(input);
-    return blender.start(workspace, projectId, revision, async signal => {
-      const destination = await chooseProjectOutput(projectId, 'blend');
-      if (!destination || signal.aborted) return;
+    const { active, receipt } = blender.state(projectId);
+    if (choosingBlenderOutput || active)
+      throw new Error('A Blender export is already running');
+    choosingBlenderOutput = true;
+    try {
+      if (receipt) blender.dismiss(projectId, receipt.jobId);
       const executable = await findBlender(join(app.getPath('userData'), 'blender-path.txt'), async () => {
-        if (signal.aborted) return;
         const mac = process.platform === 'darwin';
         const { canceled, filePaths } = await dialog.showOpenDialog(studioWindow, {
           title: mac ? 'Blender.app' : process.platform === 'win32' ? 'Blender.exe' : 'Blender',
@@ -602,8 +605,12 @@ async function launch() {
         });
         return canceled ? undefined : filePaths[0];
       });
-      if (executable) return { executable, destination };
-    });
+      if (!executable) return null;
+      const destination = await chooseProjectOutput(projectId, 'blend');
+      return destination ? blender.start(workspace, projectId, revision, { executable, destination }) : null;
+    } finally {
+      choosingBlenderOutput = false;
+    }
   });
   handle('blender-export-state', (id: string) => blender.state(id));
   handle('dismiss-blender-export', (id: string, jobId: string) => blender.dismiss(id, jobId));
@@ -611,7 +618,7 @@ async function launch() {
     if (typeof jobId === 'string') return blender.cancel(jobId);
   });
   handle('export-scene-glb', async (input: unknown) => {
-    const request = exportViewport.parse(input);
+    const request = exportGlb.parse(input);
     const { filePath, canceled } = await dialog.showSaveDialog(window!, {
       defaultPath: join(app.getPath('documents'), request.projectId + '.glb'),
       filters: [{ name: 'glTF Binary', extensions: ['glb'] }]

@@ -19,7 +19,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { isJSONRPCResultResponse, type JSONRPCMessage, type RequestId } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { createProject, exportTimeline, exportViewport, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from '../runtime/edit';
+import { createProject, exportGlb, exportTimeline, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from '../runtime/edit';
 import { scenePython } from '../runtime/scene-python';
 import { skillName } from '../shared/skills';
 import { retestInstructions } from '../shared/retest-instructions';
@@ -422,8 +422,8 @@ server.registerTool('get_video_export', { description: 'Read video export progre
 server.registerTool('cancel_video_export', { description: 'Cancel an in-progress video export by its id.',
   inputSchema: z.strictObject({ id: z.uuid() }) }, async args => result(await request('/v1/timeline/export/cancel', args)));
 server.registerTool('export_scene_glb', {
-  description: 'Export the active project revision as a self-contained glTF 2.0 binary with meshes, hierarchy, transforms and PBR materials. Returns the local .glb path and byte size.',
-  inputSchema: exportViewport
+  description: 'Export the active project as a self-contained GLB. Supply objectId to export only that model, or includeGround: false to omit the generated ground from a scene export. Returns the local .glb path and byte size.',
+  inputSchema: exportGlb
 }, async args => result(await request('/v1/scene/export-glb', args)));
 server.registerTool('export_viewport', {
   description: 'Export a local PNG and return its path and dimensions. Supply cameraId or timeMs to render a saved shooting view in the background, even when the project is not displayed if you have an active build. Time is in milliseconds and defaults to zero. Omit both for the displayed viewport.',

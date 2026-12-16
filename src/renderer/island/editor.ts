@@ -277,7 +277,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     let largest = 0;
     let front = new Vec3(0, 0, 1);
     for (const subject of subjects) {
-      const size = subjectBounds(subject)?.halfExtents.lengthSq() ?? 0;
+      const size = subjectBounds(subject, false, true)?.halfExtents.lengthSq() ?? 0;
       if (size > largest) {
         largest = size;
         front = subject.getRotation().transformVector(new Vec3(0, 0, 1));

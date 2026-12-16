@@ -197,6 +197,11 @@ export interface ProjectMenuOptions {
   labels: Record<ProjectMenuAction, string>;
 }
 
+export type SceneGlbExportRequest = Pick<StudioProject, 'projectId' | 'revision'> & {
+  objectId?: string;
+  includeGround?: boolean;
+};
+
 export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGenerationBridge, GenerationProfileBridge, ModelLibraryBridge {
   onProjectDeleted(listener: (projectId: string) => void): () => void;
   onSkillsChanged(listener: () => void): () => void;
@@ -253,7 +258,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   saveProjectCover(projectId: string, snapshot: ViewportSnapshot): boolean;
   closeProject(): Promise<void>;
   forgetProjectTab(id: string): Promise<boolean>;
-  exportSceneGlb(request: { projectId: string; revision: number }): Promise<string | null>;
+  exportSceneGlb(request: SceneGlbExportRequest): Promise<string | null>;
   exportBlenderProject(request: { projectId: string; revision: number }): Promise<string | null>;
   getBlenderExportState(projectId: string): Promise<BlenderExportState>;
   onBlenderExportChanged(listener: () => void): () => void;

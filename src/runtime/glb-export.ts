@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import type { StudioProject } from '../shared/project';
+import type { SceneGlbExportRequest, StudioProject } from '../shared/project';
 import { selectionAsset } from './selection-asset';
 import { maxAssetBytes } from '../shared/asset-limits';
 import { StudioError, type Workspace } from './workspace';
 
-export async function exportSceneGlb(workspace: Workspace, request: { projectId: string; revision: number },
+export async function exportSceneGlb(workspace: Workspace, request: SceneGlbExportRequest,
   directory: string, destination?: string) {
   const scene = await workspace.active();
   if (!scene || scene.projectId !== request.projectId || scene.revision !== request.revision)
@@ -18,7 +18,14 @@ export async function exportSceneGlb(workspace: Workspace, request: { projectId:
   const path = destination ?? join(directory, scene.projectId + '-r' + scene.revision + '-' + randomUUID() + '.glb');
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
-    await writeGlbSnapshot(scene, temporary, resourceSource);
+    if (request.objectId !== undefined) {
+      const bytes = await readModelAsset(workspace, { ...request, objectId: request.objectId });
+      await writeFile(temporary, bytes, { flag: 'wx', mode: 0o600 });
+    } else {
+      const snapshot = request.includeGround === false && scene.modeling
+        ? { ...scene, modeling: { ...scene.modeling, ground: undefined } } : scene;
+      await writeGlbSnapshot(snapshot, temporary, resourceSource);
+    }
     const { size } = await stat(temporary);
     await rename(temporary, path);
     return { projectId: scene.projectId, revision: scene.revision, path, bytes: size };

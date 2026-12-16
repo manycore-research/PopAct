@@ -82,26 +82,40 @@ test('roots, following cameras and lights share subframe movement and segment ro
   }
 });
 
-test('a remounted project can recover its export; stale cancels and acknowledgements are ignored', async () => {
+test('a remounted project can recover its export; stale cancels and acknowledgements are ignored', async t => {
   const events = [];
   const jobs = new BlenderExport(() => events.push(jobs.state('a')));
-  const selected = Promise.withResolvers();
-  const first = jobs.start(null, 'a', 0, () => selected.promise);
+  const directory = await mkdtemp(join(tmpdir(), 'studio-blender-job-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const destination = join(directory, 'test.blend');
+  const options = { executable: 'blender', destination };
+  const snapshot = Promise.withResolvers();
+  const snapshotStarted = Promise.withResolvers();
+  const first = jobs.start({ snapshotForBlender: () => {
+    snapshotStarted.resolve();
+    return snapshot.promise;
+  } }, 'a', 0, options);
   const active = jobs.state('b').active;
   assert.equal(active.projectId, 'a');
   assert.equal(jobs.state('a').active.jobId, active.jobId);
   await jobs.cancel('old-job');
   assert.ok(jobs.state('a').active);
-  selected.reject(new Error('BLENDER_VERSION_UNSUPPORTED'));
+  await snapshotStarted.promise;
+  snapshot.reject(new Error('Snapshot failed'));
   await assert.rejects(first);
   assert.equal(jobs.state('b').receipt, undefined);
-  assert.deepEqual(jobs.state('a').receipt, { jobId: active.jobId, failed: 'version' });
-  const next = jobs.start(null, 'b', 0, signal => new Promise(resolve => {
-    if (signal.aborted) resolve();
-    else signal.addEventListener('abort', () => resolve(), { once: true });
-  }));
+  assert.deepEqual(jobs.state('a').receipt, { jobId: active.jobId, failed: 'blender' });
+  const started = Promise.withResolvers();
+  const workspace = { snapshotForBlender: async (_id, _revision, _path, signal) => {
+    started.resolve();
+    if (!signal.aborted) await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+    signal.throwIfAborted();
+  } };
+  const next = jobs.start(workspace, 'b', 0, options);
+  await started.promise;
   await jobs.cancel(jobs.state('a').active.jobId);
   assert.equal(await next, null);
+  await assert.rejects(stat(destination), { code: 'ENOENT' });
   jobs.dismiss('a', 'old-job');
   assert.ok(jobs.state('a').receipt);
   jobs.dismiss('a', active.jobId);
@@ -187,7 +201,7 @@ test('Blender renders each camera gate after reopening a mixed-aspect export',
     await ws.init(true);
     const destination = join(dir, 'result.blend'), executable = process.env.STUDIO_TEST_BLENDER;
     const jobs = new BlenderExport();
-    assert.equal(await jobs.start(ws, project.projectId, project.revision, async () => ({ executable, destination })), destination);
+    assert.equal(await jobs.start(ws, project.projectId, project.revision, { executable, destination }), destination);
     assert.equal(jobs.state(project.projectId).receipt.path, destination);
     await promisify(execFile)(executable, ['--background', '--factory-startup', '--disable-autoexec', destination,
       '--python-exit-code', '1', '--python', join(__dirname, 'fixtures', 'verify-blender-gates.py')],

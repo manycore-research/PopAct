@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
-import { createProject, exportTimeline, exportViewport, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from './edit';
+import { createProject, exportGlb, exportTimeline, exportViewportStill, previewTimeline, projectId, selectObject, setView, updateScene } from './edit';
 import type { SkillRegistry } from './skills';
 import { runScenePython, scenePython } from './scene-python';
 import { skillName } from '../shared/skills';
@@ -282,7 +282,7 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
       }
       case 'POST /v1/scene/export-glb': {
         if (!glbDirectory) throw new StudioError('unavailable', 'Scene export is unavailable.');
-        return exportSceneGlb(workspace, exportViewport.parse(await body(req)), glbDirectory);
+        return exportSceneGlb(workspace, exportGlb.parse(await body(req)), glbDirectory);
       }
       case 'POST /v1/viewport/export': {
         const args = exportViewportStill.parse(await body(req));

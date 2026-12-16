@@ -372,7 +372,8 @@ export function CameraWorkspace({ project, port, children }: {
           pickingPaused={saving || locked || !!framingCamera || editingClips > 0 || !!guideDraft || !!state.inspectorPreview || !!draft || !!previewLight} />
       }>
       <ProjectGallery projectId={project.projectId} exportingVideo={videoJob?.state === 'rendering'} />
-      <VideoExportControls project={project} selecting={!!exportRange} submitting={state.startingExport}
+      <VideoExportControls project={project} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
+        selecting={!!exportRange} submitting={state.startingExport}
         disabled={!port || generating || !!guideDraft || bounds.endMs - bounds.startMs < minSelectionMs || saving || state.startingExport || (!exportRange && playing)}
         job={videoJob} begin={beginExport} confirm={confirmExport} cancel={cancelSelection}>
         {exportRange && <VideoExportSettings range={exportRange} bounds={bounds}
