@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { mkdtemp, mkdir, readFile, readdir, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, dirname, join, relative, resolve, sep } = require('node:path');
@@ -115,12 +116,17 @@ async function inspectInstaller(directory, version, updateTarget) {
     let root, resources;
     if (target === 'win-x64') {
       const seven = await getPath7za();
-      const extract = (file, to) => execFileSync(seven, ['x', '-bd', '-y', '-o' + to, file], { stdio: ['ignore', 'ignore', 'pipe'] });
-      const outer = join(work, 'installer');
-      extract(artifact, outer);
-      await walk(outer, rejectRemoved);
-      assert.equal(await fileSha256(join(outer, '$PLUGINSDIR', 'nsis7z.dll')), nsis7z.binary.sha256,
+      const extract = (file, to, ...filters) => execFileSync(seven, ['x', '-bd', '-y', '-o' + to, ...filters, file],
+        { stdio: ['ignore', 'ignore', 'pipe'] });
+      const plugin = join('$PLUGINSDIR', 'nsis7z.dll');
+      // Verify the embedded plug-in directly so inspection does not depend on a temporary DLL.
+      const pluginBytes = execFileSync(seven, ['x', '-so', '-i!' + plugin, artifact]);
+      assert.ok(pluginBytes.length, 'NSIS installer is missing the embedded ' + plugin);
+      assert.equal(createHash('sha256').update(pluginBytes).digest('hex'), nsis7z.binary.sha256,
         'NSIS installer plug-in must match the reviewed nsis7z.dll from ' + nsis7z.binary.path);
+      const outer = join(work, 'installer');
+      extract(artifact, outer, '-x!' + plugin);
+      await walk(outer, rejectRemoved);
       const uninstaller = join(work, 'uninstaller');
       extract(join(outer, '$R0', 'Uninstall PopAct.exe'), uninstaller);
       await walk(uninstaller, rejectRemoved);
