@@ -65,6 +65,27 @@ test('every copied connection prompt verifies Studio before starting a reference
   }
 });
 
+test('quick-start drafts use the saved language for both the connection instructions and example', async t => {
+  const studio = openStudio(t, 'en', null);
+  const responseLanguages = { 'zh-CN': '中文', en: 'English', ja: '日本語', ko: '한국어', es: 'español' };
+  for (const [language, responseLanguage] of Object.entries(responseLanguages)) {
+    studio.stored.set('studio.language', language);
+    await studio.initializeLanguage();
+    const { t: translate } = studio.getLanguageSnapshot();
+    const example = translate('home.cityExample');
+    for (const key of ['home.codexExamplePrompt', 'home.claudeExamplePrompt', 'home.workBuddyExamplePrompt']) {
+      const prompt = translate(key, { example });
+      assert.ok(prompt.endsWith(example), language + ' ' + key);
+      assert.ok(prompt.includes(responseLanguage), language + ' ' + key);
+      assert.match(prompt, /list_projects/, language + ' ' + key);
+    }
+    assert.match(translate('home.codexExamplePrompt', { example }), /launchId=\{launchId\}/, language);
+    assert.match(translate('home.claudeExamplePrompt', { example }), /open_popact.*list_projects/, language);
+    assert.match(translate('home.workBuddyExamplePrompt', { example }), /workbuddy_request_mcp_connection.*\{"servers":\["popact"\]\}/, language);
+    assert.match(translate('home.codexExampleSetup'), /stdio/, language);
+  }
+});
+
 test('frame failures show the known stage and offer recovery only for an existing operation', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();

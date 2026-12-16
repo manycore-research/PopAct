@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { DesktopAgent } from '../shared/project';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
-import { CopyIcon, PlugIcon } from 'lucide-react';
+import type { QuickStartDraft } from '../shared/quick-start-draft';
+import { PlugIcon, SquareCheckIcon } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { WorkBuddyLaunchDialog } from './workbuddy-launch-dialog';
 import { AgentConnectionDialog } from './agent-connection-dialog';
@@ -20,14 +20,39 @@ const examples = [
 ] as const;
 
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
+type LocalAgent = typeof localAgents[number];
+type Example = typeof examples[number];
+type OpenedAgent = { agent: LocalAgent; expiresAt: number };
 
-function LocalAgentLaunchers() {
+function HomeAgentSections({ copy, onConnectionPromptCopied }: {
+  copy(text: string): Promise<void>;
+  onConnectionPromptCopied(): void;
+}) {
   const { t } = useLanguage();
   const [confirmWorkBuddy, setConfirmWorkBuddy] = useState(false);
+  const [opened, setOpened] = useState<Partial<Record<Example, OpenedAgent>>>({});
+  const [codexExample, setCodexExample] = useState<Example>();
   const [launch, setLaunch] = useState<CodexLaunch>({ phase: 'idle' });
-  const [opening, setOpening] = useState<DesktopAgent | null>(null);
-  const [failed, setFailed] = useState<{ agent: DesktopAgent; key: 'home.agentOpenFailed' | 'home.agentConfigFailed' } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState<{
+    agent: LocalAgent;
+    example?: Example;
+    key: 'home.agentOpenFailed' | 'home.agentConfigFailed';
+  } | null>(null);
   const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const timers: number[] = [];
+    for (const example of examples) {
+      const status = opened[example];
+      if (!status) continue;
+      const timer = window.setTimeout(() => {
+        setOpened(current => current[example] === status ? { ...current, [example]: undefined } : current);
+      }, Math.max(0, status.expiresAt - Date.now()));
+      timers.push(timer);
+    }
+    return () => { timers.forEach(timer => window.clearTimeout(timer)); };
+  }, [opened]);
+
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
@@ -45,56 +70,126 @@ function LocalAgentLaunchers() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [revision]);
 
-  async function openAgent(agent: typeof localAgents[number]) {
+  async function openAgent(agent: LocalAgent, example?: Example, replace = false) {
+    if (opening) return;
+    setOpening(true);
     setFailed(null);
-    if (agent === 'Codex') return startCodex();
-    setOpening(agent);
+    const scenePrompt = example ? t(example) : undefined;
+    if (example) setOpened(current => ({ ...current, [example]: undefined }));
     try {
-      if (await window.studio.openDesktopAgent(agent, 'home') === 'configFailed') {
-        setFailed({ agent, key: 'home.agentConfigFailed' });
+      let draft: QuickStartDraft | undefined;
+      if (scenePrompt) {
+        const promptKey = agent === 'Codex' ? 'home.codexExamplePrompt'
+          : agent === 'WorkBuddy' ? 'home.workBuddyExamplePrompt' : 'home.claudeExamplePrompt';
+        draft = { prompt: t(promptKey, { example: scenePrompt }) };
+        if (agent === 'Codex') draft.setupPrompt = t('home.codexExampleSetup');
+        await copy(scenePrompt);
+      }
+      if (agent === 'Codex') {
+        setCodexExample(example);
+        const result = await startCodex(draft, replace);
+        if (result.phase !== 'waiting' && result.phase !== 'connected') return;
+      } else if (await window.studio.openDesktopAgent(agent, 'home', draft) === 'configFailed') {
+        setFailed({ agent, example, key: 'home.agentConfigFailed' });
+        return;
+      }
+      if (example) {
+        const status = { agent, expiresAt: Date.now() + 2000 };
+        setOpened(current => ({ ...current, [example]: status }));
       }
     } catch {
-      setFailed({ agent, key: 'home.agentOpenFailed' });
+      setFailed({ agent, example, key: 'home.agentOpenFailed' });
     } finally {
-      setOpening(null);
+      setOpening(false);
     }
   }
 
-  async function startCodex() {
+  async function startCodex(draft?: QuickStartDraft, replace = false) {
     setLaunch({ phase: 'opening' });
     try {
-      setLaunch(await window.studio.startCodexChat(launch.phase === 'conflict'));
+      const result = await window.studio.startCodexChat(replace, draft);
+      setLaunch(result);
       refresh(value => value + 1);
+      return result;
     } catch (error) {
-      setLaunch(codexLaunchError('studio', error));
+      const result = codexLaunchError('studio', error);
+      setLaunch(result);
+      return result;
     }
   }
 
+  const codexBusy = launch.phase === 'opening' || launch.phase === 'waiting';
+  const switching = launch.phase === 'conflict';
   const status = codexLaunchMessage(launch, t);
-  return <div className="w-full">
-    <ul className="flex flex-wrap gap-3">
-      {localAgents.map(agent => {
-        const switching = agent === 'Codex' && launch.phase === 'conflict';
-        const busy = agent === 'Codex' && (launch.phase === 'opening' || launch.phase === 'waiting');
-        return <li key={agent} className="flex items-center gap-2.5 rounded-full bg-muted py-1.5 pr-1.5 pl-3">
-          <span className="text-sm font-semibold">{agent}</span>
-          <Button variant="secondary" size="sm" className="ml-1 bg-background hover:bg-input"
-            disabled={opening !== null || busy}
-            aria-label={switching ? t('home.codexSwitch') : t('home.openNamedAgent', { agent })}
-            onClick={() => {
-              if (agent === 'WorkBuddy') setConfirmWorkBuddy(true);
-              else void openAgent(agent);
-            }}>
-            {t(switching ? 'home.codexSwitch' : 'home.openAgent')}
-          </Button>
-        </li>;
-      })}
-    </ul>
+  const codexStatus = status && <p role="status" className="mt-2 text-sm whitespace-pre-line wrap-anywhere text-muted-foreground">{status}</p>;
+  const failure = failed && <p role="alert" className="mt-2 text-sm text-destructive">{t(failed.key, {
+    agent: failed.agent, file: failed.agent === 'WorkBuddy' ? 'mcp.json' : '.claude.json'
+  })}</p>;
+
+  function openConnection(agent: LocalAgent) {
+    if (agent === 'WorkBuddy') setConfirmWorkBuddy(true);
+    else void openAgent(agent, undefined, agent === 'Codex' && switching);
+  }
+
+  return <>
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
+      <div>
+        <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
+      </div>
+      <AgentConnectionDialog onCopied={onConnectionPromptCopied} trigger={
+        <Button variant="default">
+          <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
+        </Button>
+      } />
+      <div className="w-full">
+        <ul className="flex flex-wrap gap-3">
+          {localAgents.map(agent => {
+            const switchConnection = agent === 'Codex' && switching;
+            return <li key={agent} className="flex items-center gap-2.5 rounded-full bg-muted py-1.5 pr-1.5 pl-3">
+              <span className="text-sm font-semibold">{agent}</span>
+              <Button variant="secondary" size="sm" className="ml-1 bg-background hover:bg-input"
+                disabled={opening || (agent === 'Codex' && codexBusy)}
+                aria-label={switchConnection ? t('home.codexSwitch') : t('home.openNamedAgent', { agent })}
+                onClick={() => openConnection(agent)}>
+                {t(switchConnection ? 'home.codexSwitch' : 'home.openAgent')}
+              </Button>
+            </li>;
+          })}
+        </ul>
+        {!codexExample && codexStatus}
+        {!failed?.example && failure}
+      </div>
+    </section>
+
+    <section className="rounded-2xl border p-5">
+      <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
+      <ul className="mt-4 grid gap-2 lg:grid-cols-2">
+        {examples.map(example => <li key={example} className="flex flex-col justify-between gap-3 rounded-xl border p-3">
+          <span className="select-text leading-relaxed">{t(example)}</span>
+          <div role="group" aria-label={t('home.copyAndOpen')}
+            className="flex w-fit max-w-full flex-wrap items-center gap-x-1 rounded-2xl bg-secondary px-2 py-1 text-secondary-foreground">
+            <span className="px-1 text-sm">{t('home.copyAndOpen')}</span>
+            {localAgents.map(agent => {
+              const isOpened = opened[example]?.agent === agent;
+              return <Button key={agent} variant="ghost" size="sm" className="px-2 font-semibold hover:bg-background"
+                disabled={opening || (agent === 'Codex' && launch.phase === 'opening')}
+                aria-label={isOpened ? t('home.exampleAgentOpenedLabel', { agent }) : t('home.copyAndOpenAgent', { agent })}
+                onClick={() => void openAgent(agent, example)}>
+                {isOpened && <SquareCheckIcon aria-hidden="true" />}
+                {isOpened ? t('home.exampleAgentOpened') : agent}
+              </Button>;
+            })}
+          </div>
+          {codexExample === example && launch.phase === 'error' && codexStatus}
+          {failed?.example === example && failure}
+        </li>)}
+      </ul>
+    </section>
     <WorkBuddyLaunchDialog open={confirmWorkBuddy} onOpenChange={setConfirmWorkBuddy}
       onConfirm={() => void openAgent('WorkBuddy')} />
-    {status && !failed && !opening && <p role="status" className="mt-2 text-sm whitespace-pre-line wrap-anywhere text-muted-foreground">{status}</p>}
-    {failed && <p role="alert" className="mt-2 text-sm text-destructive">{t(failed.key, { agent: failed.agent, file: failed.agent === 'WorkBuddy' ? 'mcp.json' : '.claude.json' })}</p>}
-  </div>;
+  </>;
 }
 
 export function HomePage() {
@@ -127,30 +222,7 @@ export function HomePage() {
         <p className="mt-2 px-4 text-sm text-muted-foreground">{t('home.heroDescription')}</p>
       </header>
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
-        <div>
-          <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
-        </div>
-        <AgentConnectionDialog onCopied={() => setNotice({ message: 'home.promptCopied' })} trigger={
-          <Button variant="default">
-            <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
-          </Button>
-        } />
-        <LocalAgentLaunchers />
-      </section>
-
-      <section className="rounded-2xl border p-5">
-        <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
-        <ul className="mt-4 grid gap-2 lg:grid-cols-2">
-          {examples.map(example => <li key={example} className="flex items-center justify-between gap-3 rounded-xl border p-3">
-            <span className="select-text leading-relaxed">{t(example)}</span>
-            <Button variant="secondary" size="icon-sm" aria-label={t('home.copyExample', { example: t(example) })}
-              title={t('home.copyInstruction')} onClick={() => void copy(t(example))}><CopyIcon aria-hidden="true" /></Button>
-          </li>)}
-        </ul>
-      </section>
+      <HomeAgentSections copy={copy} onConnectionPromptCopied={() => setNotice({ message: 'home.promptCopied' })} />
     </div>
     {notice && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">
       <Toast onClose={() => setNotice(null)}>{t(notice.message)}</Toast>

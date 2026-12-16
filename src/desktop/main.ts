@@ -28,6 +28,7 @@ import { SessionStore } from './session-store';
 import { readWindowState, rememberWindowState } from './window-state';
 import { createLuxRealLogin } from './luxreal-login';
 import { isLanguage } from '../shared/language';
+import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-start-draft';
 import { luxRealSite, openSitePreferences, resolveLoginRegion, suggestedRegion } from './luxreal-site';
 import type { LuxRealRegion, LuxRealSession, SessionState } from '../shared/session';
 import { createOfficialMedia, officialResult } from './official-media-desktop';
@@ -156,11 +157,11 @@ async function launch() {
   };
   const agents = new AgentConnections();
   handle('agent-connections', () => agents.list());
-  async function openDesktopAgent(agent: unknown, entry?: unknown, retestPrompt?: string) {
+  async function openDesktopAgent(agent: unknown, entry?: unknown, workflowPrompt?: string | QuickStartDraft) {
     if (agent !== 'Claude Code' && agent !== 'WorkBuddy') throw new Error('Unknown desktop agent');
     agents.connecting(agent);
     try {
-      const url = desktopAgentLaunchUrl(agent, entry === 'home' ? configuration.connection : undefined, retestPrompt);
+      const url = desktopAgentLaunchUrl(agent, entry === 'home' ? configuration.connection : undefined, workflowPrompt);
       const configDir = desktopAgentConfigDir(agent, app.getPath('home'));
       try {
         if (agent === 'WorkBuddy') await configureWorkBuddyMcp(configDir, configuration.connection);
@@ -190,7 +191,8 @@ async function launch() {
     }
     await launchDesktopAgent('WorkBuddy', 'workbuddy://connectors?keyword=popact', link => shell.openExternal(link));
   });
-  handle('open-desktop-agent', (agent: unknown, entry?: unknown) => openDesktopAgent(agent, entry));
+  handle('open-desktop-agent', (agent: unknown, entry?: unknown, draft?: unknown) =>
+    openDesktopAgent(agent, entry, entry === 'home' ? quickStartDraftSchema.optional().parse(draft) : undefined));
   async function dispatchRetest(request: RetestRequest) {
     const task = await prepareRetest(join(app.getPath('userData'), 'retests'), request);
     if (request.agent === 'Codex') {
@@ -205,9 +207,10 @@ async function launch() {
     }
     return { agent: request.agent, briefSha256: task.briefSha256, decision: task.decision };
   }
-  handle('start-codex-chat', async (replace?: boolean) => {
+  handle('start-codex-chat', async (replace?: boolean, draft?: unknown) => {
+    const example = quickStartDraftSchema.optional().parse(draft);
     agents.connecting('Codex');
-    const launch = await codex.start(replace === true);
+    const launch = await codex.start(replace === true, example);
     if (launch.phase === 'error' && launch.reason === 'notInstalled') agents.cancel('Codex');
     else if (launch.phase === 'error' || launch.phase === 'conflict' || launch.phase === 'expired') agents.failed('Codex');
     return launch;

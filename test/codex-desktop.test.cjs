@@ -120,6 +120,61 @@ test('a prepared Studio chat verifies its launch before starting a reference-ima
   assert.match(prompt, /list_projects.*参考图.*create_project.*generating: true.*update_scene/s);
 });
 
+test('quick start replaces an old MCP endpoint before opening the prefilled draft on the first click', async () => {
+  const scene = '为一款无线耳机制作 3D 产品展示，设计旋转镜头、材质与灯光。';
+  const threadId = 'a6caea13-15d1-4471-b631-255813c31aad';
+  const configuration = new CodexConfiguration('/current/mcp.js', 'Studio');
+  const tools = { update_scene: { approval_mode: 'prompt' } };
+  const config = { mcp_servers: { popact: { command: 'node', args: ['/old/mcp.js'], tools } } };
+  const writes = [];
+  async function call(_id, method, params) {
+    if (method === 'config/read') {
+      return { config, layers: [{ config, name: { type: 'user', file: '/config.toml' }, version: 'v1' }] };
+    }
+    assert.equal(method, 'config/batchWrite');
+    assert.equal(params.expectedVersion, 'v1');
+    writes.push(params.edits);
+  }
+  const links = [];
+  const launcher = new CodexLauncher(async mode => {
+    const prepared = await configuration.prepare(call, mode);
+    return prepared.ready ? { ready: true, threadId } : prepared;
+  }, async url => {
+    assert.equal(writes.length, 1, 'The MCP endpoint must be written before the new chat opens.');
+    links.push(new URL(url));
+  });
+
+  const draft = { prompt: 'Vérifiez list_projects avec launchId={launchId}.\n\n' + scene };
+  assert.equal((await launcher.start(false, draft)).phase, 'waiting');
+  assert.equal(links.length, 1);
+  const [registration] = writes[0];
+  assert.equal(registration.keyPath, 'mcp_servers.popact');
+  assert.deepEqual(registration.value.args, configuration.connection.args);
+  assert.deepEqual(registration.value.tools, tools);
+  const prompt = links[0].searchParams.get('prompt');
+  assert.equal(prompt, draft.prompt.replace('{launchId}', threadId));
+  assert.doesNotMatch(prompt, /发送参考图即可开始/);
+  assert.equal(launcher.confirm(threadId), true);
+});
+
+test('a second quick-start opens a new draft while the first still awaits its MCP check', async () => {
+  const links = [];
+  const threadIds = ['first-example', 'second-example'];
+  const launcher = new CodexLauncher(
+    async () => ({ ready: true, threadId: threadIds[links.length] }),
+    async url => links.push(new URL(url))
+  );
+
+  assert.equal((await launcher.start(false, { prompt: 'First example' })).phase, 'waiting');
+  assert.equal((await launcher.start(false, { prompt: 'Second example' })).phase, 'waiting');
+  assert.deepEqual(links.map(link => link.pathname), ['/first-example', '/second-example']);
+  assert.ok(links[1].searchParams.get('prompt').endsWith('Second example'));
+  assert.equal(launcher.confirm('first-example'), true);
+  assert.equal(launcher.status().phase, 'waiting');
+  assert.equal(launcher.confirm('second-example'), true);
+  assert.equal(launcher.status().phase, 'connected');
+});
+
 test('Windows opens a Store Codex app without executing its WindowsApps binary', async () => {
   const url = 'codex://threads/new?prompt=connect';
   const exe = 'C:\\Program Files\\WindowsApps\\OpenAI.Codex_1.0_x64__publisher\\app\\ChatGPT.exe';

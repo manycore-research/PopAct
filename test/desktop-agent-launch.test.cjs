@@ -22,6 +22,13 @@ for (const [agent, route, key] of [
     assert.match(prompt, /without asking/);
     assert.match(prompt, /list_projects.*reference image.*create_project.*generating: true.*update_scene/s);
   });
+
+  test(agent + ' home example uses the selected instruction after MCP verification', () => {
+    const scene = '搭建一个未来城市的街道场景，并按镜头整理可编辑资产。';
+    const draft = { prompt: '先调用 list_projects 验证连接，再执行以下指令。\n\n' + scene };
+    const url = new URL(desktopAgentLaunchUrl(agent, connection, draft));
+    assert.equal(url.searchParams.get(key), draft.prompt);
+  });
 }
 
 test('project reconnect checks the configured MCP server without starting the new project workflow', () => {

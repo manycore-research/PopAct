@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createCodexThread, withCodexServer, type CodexCall } from './codex-thread';
 import { studioToolNames } from './scene-tool-approvals';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
+import type { QuickStartDraft } from '../shared/quick-start-draft';
 
 const serverConfig = z.looseObject({
   enabled: z.boolean().optional(),
@@ -24,6 +25,7 @@ const configRead = z.object({
 });
 type ServerConfig = z.infer<typeof serverConfig>;
 type Preparation = { ready: true } | { ready: false; state: CodexLaunch };
+type ConnectionMode = boolean | 'quickStart';
 
 export async function resolveCodexDraftUrl(linkedUrl: string, isArchived: (threadId: string) => Promise<boolean>) {
   const url = new URL(linkedUrl);
@@ -71,7 +73,7 @@ export class CodexConfiguration {
     return (command === basename(command) || isAbsolute(command)) && /^node(?:\.exe)?$/i.test(basename(command));
   }
 
-  async prepare(call: CodexCall, replace: boolean): Promise<Preparation> {
+  async prepare(call: CodexCall, mode: ConnectionMode): Promise<Preparation> {
     const { config, layers } = configRead.parse(await call(2, 'config/read', { includeLayers: true }));
     const user = layers.find(layer => layer.name.type === 'user' && !layer.name.profile);
     if (!user?.name.file) throw new Error('Codex user configuration is unavailable.');
@@ -80,7 +82,8 @@ export class CodexConfiguration {
     const local = user.config.mcp_servers?.popact;
     const register = !current || !this.matches(current);
     const snapshot = JSON.stringify(current);
-    if (register && current && !(replace && this.previous === snapshot)) {
+    const replace = mode === 'quickStart' || (mode === true && this.previous === snapshot);
+    if (register && current && !replace) {
       this.previous = snapshot;
       const script = current.args?.find(arg => isAbsolute(arg) && arg.endsWith('.js'));
       return { ready: false, state: { phase: 'conflict', location: script ?? (current.command ? 'stdio' : 'streamable_http') } };
@@ -122,7 +125,7 @@ type PreparedChat = { ready: true; threadId: string } | { ready: true; connectio
 
 export function prepareCodexChat(configuration: CodexConfiguration, directory: string,
   findCli: () => Promise<string | undefined>, platform = process.platform) {
-  return async (replace: boolean): Promise<PreparedChat> => {
+  return async (mode: ConnectionMode): Promise<PreparedChat> => {
     let cli;
     try {
       cli = await findCli();
@@ -132,7 +135,7 @@ export function prepareCodexChat(configuration: CodexConfiguration, directory: s
     if (!cli) return { ready: false, state: codexLaunchError('notInstalled') };
     let configured: Preparation;
     try {
-      configured = await withCodexServer(cli, call => configuration.prepare(call, replace));
+      configured = await withCodexServer(cli, call => configuration.prepare(call, mode));
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       // A Store desktop can handle deep links even when its standalone CLI is unavailable.
@@ -153,57 +156,71 @@ export function prepareCodexChat(configuration: CodexConfiguration, directory: s
 
 export class CodexLauncher {
   private state: CodexLaunch = { phase: 'idle' };
-  private pending?: { id: string; until: number };
+  private readonly pending = new Map<string, number>();
+  private latestLaunchId?: string;
 
-  constructor(private readonly prepare: (replace: boolean) => Promise<PreparedChat>,
+  constructor(private readonly prepare: (mode: ConnectionMode) => Promise<PreparedChat>,
     private readonly open: (url: string) => Promise<void>, private readonly now = Date.now) {}
 
   status(): CodexLaunch {
-    if (this.pending && this.now() >= this.pending.until) {
-      this.pending = undefined;
+    if (this.state.phase === 'waiting' && this.latestLaunchId
+      && this.now() >= (this.pending.get(this.latestLaunchId) ?? 0)) {
       this.state = { phase: 'expired' };
     }
     return this.state;
   }
 
-  async start(replace = false, retestPrompt?: string): Promise<CodexLaunch> {
+  async start(replace = false, workflowPrompt?: string | QuickStartDraft): Promise<CodexLaunch> {
+    const quickStart = typeof workflowPrompt === 'object' ? workflowPrompt : undefined;
     const { phase } = this.status();
-    if (phase === 'waiting' || phase === 'opening') {
-      if (retestPrompt) throw new Error('Another Codex launch is pending.');
+    if (phase === 'opening' || (phase === 'waiting' && !quickStart)) {
+      if (workflowPrompt) throw new Error('Another Codex launch is pending.');
       return this.state;
+    }
+    const now = this.now();
+    for (const [id, until] of this.pending) {
+      if (now >= until) this.pending.delete(id);
     }
     this.state = { phase: 'opening' };
     let reason: 'config' | 'desktop' = 'config';
+    let launchId: string | undefined;
     try {
-      const prepared = await this.prepare(replace && phase === 'conflict');
+      const mode = quickStart ? 'quickStart' : replace && phase === 'conflict';
+      const prepared = await this.prepare(mode);
       if (!prepared.ready) return this.state = prepared.state;
       const threadId = 'threadId' in prepared ? prepared.threadId : undefined;
-      const launchId = threadId ?? randomUUID();
+      launchId = threadId ?? randomUUID();
       const url = new URL('codex://threads/' + (threadId ?? 'new'));
-      const setup = 'connection' in prepared
-        ? '请检查 PopAct MCP。若同一安装已有连接，请将注册名改为 popact 并保留权限。请使用以下 stdio 参数连接目标安装；服务缺失或指向其他安装时，请更新该服务的连接参数，保留其他设置，重新加载并验证。\n'
-          + JSON.stringify({ popact: prepared.connection }) + '\n'
-        : '';
-      url.searchParams.set('prompt', setup + `请调用已配置的 PopAct MCP 服务的 list_projects，传入 launchId=${launchId}，成功后再继续。\n\n`
-        + (retestPrompt ?? ('连接成功且还没有参考图时，告诉我“发送参考图即可开始”。本条消息附带的参考图，或随后在此对话单独发送的第一张参考图，就是按图建模的请求。'
+      const setupPrompt = quickStart?.setupPrompt
+        ?? '请检查 PopAct MCP。若同一安装已有连接，请将注册名改为 popact 并保留权限。请使用以下 stdio 参数连接目标安装；服务缺失或指向其他安装时，请更新该服务的连接参数，保留其他设置，重新加载并验证。';
+      const setup = 'connection' in prepared ? setupPrompt + '\n' + JSON.stringify({ popact: prepared.connection }) + '\n\n' : '';
+      const prompt = quickStart
+        ? quickStart.prompt.replace('{launchId}', launchId)
+        : `请调用已配置的 PopAct MCP 服务的 list_projects，传入 launchId=${launchId}，成功后再继续。\n\n`
+        + (typeof workflowPrompt === 'string' && workflowPrompt ? '连接成功后执行以下指令。连接失败时说明原因并停止。\n\n' + workflowPrompt
+        : '连接成功且还没有参考图时，告诉我“发送参考图即可开始”。本条消息附带的参考图，或随后在此对话单独发送的第一张参考图，就是按图建模的请求。'
         + '直接按 PopAct 工作流调用 create_project（generating: true），用返回的 projectId 打开项目，并在同一轮用 update_scene 添加首批模型，无需再问是否建模。'
-        + '后续补图继续用于这个项目。随图有明确要求或我要求仅验证连接时，以我的要求为准。')));
-      this.pending = { id: launchId, until: this.now() + 5 * 60_000 };
+        + '后续补图继续用于这个项目。随图有明确要求或我要求仅验证连接时，以我的要求为准。');
+      url.searchParams.set('prompt', setup + prompt);
+      this.latestLaunchId = launchId;
+      this.pending.set(launchId, this.now() + 5 * 60_000);
       reason = 'desktop';
       await this.open(url.href);
-      if (this.state.phase === 'opening') this.state = { phase: 'waiting' };
+      this.state = { phase: this.pending.has(launchId) ? 'waiting' : 'connected' };
     } catch (error) {
-      this.pending = undefined;
+      if (launchId) this.pending.delete(launchId);
       this.state = codexLaunchError(reason, error);
     }
     return this.status();
   }
 
   confirm(id: string): boolean {
+    const until = this.pending.get(id);
+    if (until === undefined) return false;
     this.status();
-    if (this.pending?.id !== id) return false;
-    this.pending = undefined;
-    this.state = { phase: 'connected' };
+    this.pending.delete(id);
+    if (this.now() >= until) return false;
+    if (this.latestLaunchId === id && this.state.phase === 'waiting') this.state = { phase: 'connected' };
     return true;
   }
 }

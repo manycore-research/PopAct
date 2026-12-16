@@ -10,6 +10,7 @@ import type { PageRequest } from './navigation';
 import type { InstalledSkill, SkillCopy, SkillDocument, SkillImport } from './skills';
 import type { SessionState } from './session';
 import type { Language } from './language';
+import type { QuickStartDraft } from './quick-start-draft';
 
 import type { ObjectTrack } from './object-animation';
 import type { Cinematography } from './cinematography';
@@ -209,8 +210,8 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   onEditorStateRequest(read: () => EditorSnapshot): () => void;
   listAgentConnections(): Promise<AgentConnection[]>;
   openWorkBuddyAuthorization(): Promise<void | 'configFailed'>;
-  openDesktopAgent(agent: DesktopAgent, entry?: 'home'): Promise<void | 'configFailed'>;
-  startCodexChat(replace?: boolean): Promise<CodexLaunch>;
+  openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft): Promise<void | 'configFailed'>;
+  startCodexChat(replace?: boolean, draft?: QuickStartDraft): Promise<CodexLaunch>;
   getMcpConnection(): Promise<{ command: string; args: string[]; env: Record<string, string> }>;
   getCodexLaunch(): Promise<CodexLaunch>;
   convertAsset(extension: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>;
