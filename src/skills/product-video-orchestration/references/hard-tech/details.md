@@ -1,60 +1,60 @@
-# 按镜头问题展开明细
+# Let's start with the question of lens.
 
-沿用[当前主卡](index.md)的事件、机位和切点。找到影响这一镜的具体问题后读相应条目，做出的选择写回同一行分镜。
+Continue [ Current master card](index.md) The event, the flight space and the cut. Read the corresponding entry after finding the specific problems affecting the mirror, and the choice is written back to the same line.
 
-## 产品动效、灯光动画与视效
+## Product animation, light animation and visualization
 
-- [想让整机亮相更有冲击力，又能读出外形](cards/product-reveal-motion.md)
-- [拆装有动作，但看不出层序和到位的力度](cards/mechanical-timing.md)
-- [想让真实部件动起来，把功能拍明白](cards/functional-action.md)
-- [固定产品也想拍出一道有方向的高光](cards/light-transition.md)
-- [部件到位或显露时，希望灯光跟动作配合](cards/light-cue.md)
-- [用颜色变化区分阶段或空间层次](cards/color-light-change.md)
-- [用短脉冲、灯组点亮或闪烁做节奏重音](cards/light-pulse.md)
-- [布景像静态背景，想用舞台变化带出产品](cards/stage-motion.md)
-- [需要局部光效、路径或粒子来强调关键一拍](cards/visual-accent.md)
-- [产品的屏幕、灯或机构变化就是反馈](cards/feedback.md)
+- [To make a full view more powerful and able to read out.](cards/product-reveal-motion.md)
+- [ Disassembly has action, but there's no way to see the layering and the strength to be in place.](cards/mechanical-timing.md)
+- [To get the real parts moving and get a good look at them.](cards/functional-action.md)
+- [The fixed product wants to get a light in the right direction.](cards/light-transition.md)
+- [ When the widget is in place or visible, hope to match the light with the action](cards/light-cue.md)
+- [ Distinguishing phases or spatial layers with colour changes](cards/color-light-change.md)
+- [It's a rhythm accent with a short pulse, a light group or a flash.](cards/light-pulse.md)
+- [The view is static, trying to bring out the product with the stage changes.](cards/stage-motion.md)
+- [We need local light, path or particle to highlight the key shot.](cards/visual-accent.md)
+- [A product's screen, a light or an institutional change is a feedback.](cards/feedback.md)
 
-## 开场、转场与节奏
+## Opening, turning and rhythm.
 
-- [开场太像模板](cards/opening.md)
-- [想从屏幕内容开场，再让观众看见产品](cards/display-to-device.md)
-- [从原料或工艺过渡到成品](cards/material-formation.md)
-- [换场景时主体失去辨识](cards/stage-shift.md)
-- [想用一镜讲明白，避免频繁切换](cards/one-take.md)
-- [镜头都很舒缓，想用快慢和停留创造节奏](cards/rhythm.md)
-- [用声音和形状带出操作或反馈](cards/sound-as-action.md)
-- [镜头各自好看，但片尾没有记忆点](cards/visual-rhyme.md)
+- [It's too much like a template.](cards/opening.md)
+- [I want to start from the screen and show the product to the audience.](cards/display-to-device.md)
+- [ Transition from feedstock or process to finished product](cards/material-formation.md)
+- [The subject loses recognition when changing the scene.](cards/stage-shift.md)
+- [I'd like to make it clear in one shot, and avoid frequent switching.](cards/one-take.md)
+- [It's very relaxing, trying to create rhythms with slowness and presence.](cards/rhythm.md)
+- [ Bringing operation or feedback with sound and shape](cards/sound-as-action.md)
+- [It's good for each other, but there's no memory at the end.](cards/visual-rhyme.md)
 
-## 动作、装配与功能
+## Actions, assembly and functions
 
-- [拆开后层序不好读](cards/exploded.md)
-- [扣合有穿插或弹跳](cards/contact.md)
-- [切特写后产品状态跳变](cards/continuity.md)
-- [固定机位下拍装填、陈列或换件](cards/step-motion.md)
-- [作用发生在产品里面或肉眼看不见](cards/hidden-path.md)
-- [动作完成后只是普通整机停留](cards/finish-state.md)
+- [It's hard to read when you open the back layer.](cards/exploded.md)
+- [It's plugged in or bounced.](cards/contact.md)
+- [ After Chet, the product jumps.](cards/continuity.md)
+- [ Filling, displaying, or replicating below stationary position](cards/step-motion.md)
+- [The effect is inside the product or invisible.](cards/hidden-path.md)
+- [ When the action is completed, it is only normal to stay full process](cards/finish-state.md)
 
-## 布景、灯光与材料
+## View, light and materials
 
-- [怎样为产品搭配背景、台面、反射和强调色](cards/product-palette.md)
+- [How to match the product with background, surface, reflection and color emphasis](cards/product-palette.md)
 
-- [风格只停留在形容词](cards/style.md)
-- [棚景没有产品自己的设计特征](cards/form-led-stage.md)
-- [看不出尺度或用途](cards/context.md)
-- [悬空产品像贴在背景板上](cards/space.md)
-- [轮廓光像穿过零件](cards/spill.md)
-- [深色外壳轮廓看不清](cards/dark-shape.md)
-- [透明壳像不透明金属](cards/transparent.md)
-- [出光本身就是产品功能](cards/light-as-function.md)
+- [The style stays on adjectives.](cards/style.md)
+- [The shed doesn't have its own design features.](cards/form-led-stage.md)
+- [ Can not see scale or purpose](cards/context.md)
+- [Spank products are on the background panel.](cards/space.md)
+- [The contours are like through the parts.](cards/spill.md)
+- [I can't see the contours of the dark shell.](cards/dark-shape.md)
+- [ Transparent shells are like non-transparent metals](cards/transparent.md)
+- [The light itself is a product function.](cards/light-as-function.md)
 
-## 机位与画面可读性
+## Portability and image readability
 
-- [复杂画面里观众不知道先看哪](cards/focus-shift.md)
-- [屏幕或标识被反光洗掉](cards/label.md)
-- [微距很漂亮但认不出部位](cards/macro.md)
-- [机身厚度或层间距被压平](cards/perspective.md)
-- [款式或功能对照失焦](cards/comparison.md)
-- [参数或功能标注和画面脱节](cards/graphic-labels.md)
+- [ People don't know where to look first.](cards/focus-shift.md)
+- [The screen or sign is washed off.](cards/label.md)
+- [It's beautiful, but it doesn't recognize anything.](cards/macro.md)
+- [Thickness or latency level flattened](cards/perspective.md)
+- [ Section or functional control loss focus](cards/comparison.md)
+- [ Parameters or functional labels and images disjointed](cards/graphic-labels.md)
 
-[详细参考资料](reference-guide.md)
+[ Detailed references](reference-guide.md)

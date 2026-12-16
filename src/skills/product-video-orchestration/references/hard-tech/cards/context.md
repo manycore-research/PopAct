@@ -1,17 +1,15 @@
-# 参照物与单件辨形
+# Add context that explains the product
 
-**适用条件**
+**When to use it**
 
-单品需要解释如何安装、收纳、连接或使用。
+Use when the viewer needs to understand installation, storage, connection, or use.
 
-**怎么拍**
+**How to shoot it**
 
-先近看一个小件的真实边缘，再让它转出识别面，或让可动盒盖打开，露出内衬。用商品辅色的低彩版本作承托，让小件与承托在明度上分开。镜头沿盒角或支撑边后移，近边产生视差，原来只见一线的接触阴影扩展成完整位置关系。显露参照前移动稍快，两个对象同框时放慢，保持比例可读；下一镜从这条支撑边接入局部。固定陈列可让相机独自完成显露。
+Start near a real edge, then turn the part to its recognizable face or open its case to reveal the liner. Use a muted product accent on the support and separate it from the part by value. Pull back along a box corner or supporting edge so parallax turns the narrow contact shadow into a readable placement. Move faster before the reference appears, then slow while both objects share the frame. Cut from that edge into the detail. A fixed display can use camera motion alone.
 
-参照物本身需要参与动作时，下一镜继续保住实际接触位置；存在遮挡时查[景别与透视](perspective.md)。
+When the reference object participates, carry the contact point through the next shot. Establish scale in the use environment, cut to a clean set for detail, and return along the same direction with matching support and recognizable color. [Perspective](perspective.md)
 
-用实际使用环境定尺度，再切干净棚景解释细节，沿同一方向回场；保住承托面和贯穿两处的产品识别色。
+**How to check it quickly**
 
-**怎么快速验证**
-
-看局部与全景两帧，能指出产品在哪、跟什么相连、是实际比例还是创意变化。
+Compare the close and wide frames. Identify the product's location, what it connects to, and which scale is real or stylized.

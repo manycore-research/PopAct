@@ -1,13 +1,13 @@
-# 拆开后层序不好读
+# Keep the assembly order readable in an exploded view
 
-**适用条件**
+**When to use it**
 
-已有可独立移动的组和可追溯的装配轴。
+Use when independent assemblies and their assembly axes are known.
 
-**怎么拍**
+**How to shoot it**
 
-固定基准层，其余按装配轴错时展开并留出层间空隙。在最大展开态切细节或停留，回装沿对应路径。
+Hold a reference layer fixed. Stagger the others along the assembly axes with readable spacing. Hold or cut to detail at full extension. Retrace the paths for reassembly.
 
-**怎么快速验证**
+**How to check it quickly**
 
-抽查完整态与最大展开态；每层各自可见，方向和归属能对上。
+Check the assembled and fully exploded poses. Confirm that each layer reads separately and its orientation and ownership are clear.

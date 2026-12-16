@@ -1,13 +1,13 @@
-# 想用一镜讲明白，避免频繁切换
+# Carry a sequence through one take
 
-**适用条件**
+**When to use it**
 
-机构依次运动或局部与全貌能沿同一路径建立关系。
+Use when mechanisms act in sequence or one path can connect a detail to the whole.
 
-**怎么拍**
+**How to shoot it**
 
-先排出路径上的信息，例如全貌、入口、关键机构和结果。用最少的机位控制点连接它们。经过关键部位时减速，并尽量留一个固定的边缘或接触面作参照。平移、推进或回撤能讲清时，就用单一主运动。
+Order the information along a path from the whole through the entrance and mechanism to the result. Connect it with few control points. Slow at key parts and carry a fixed edge or mating face as reference. Use one main direction of travel when it covers the sequence.
 
-**怎么快速验证**
+**How to check it quickly**
 
-看起幅、显露帧、容易挡住的中段和落幅。连续视角应能让观众认回部位、读到变化。较长的遮挡或重复运动可用清楚的切点替代。
+Check opening, reveal, likely occlusion, and close. The continuous view should let viewers identify features and changes. Replace long occlusion or repeated travel with a clear cut if needed.

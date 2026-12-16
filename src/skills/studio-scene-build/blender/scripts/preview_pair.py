@@ -27,7 +27,7 @@ def make_pair(reference, preview, regions, output):
     except OSError:
         font = ImageFont.truetype("DejaVuSans.ttf", 17)
     width = 560
-    rows = [("原图 / 同机位渲染", (0, 0, 1, 1), 470)]
+    rows = [("Reference / matching camera view", (0, 0, 1, 1), 470)]
     rows.extend((name, box, 210) for name, box in regions.items())
     parts = []
     for label, (x0, y0, x1, y1), limit in rows:

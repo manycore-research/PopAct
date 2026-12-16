@@ -1,13 +1,13 @@
-# 透明壳像不透明金属
+# Make transparent surfaces and contents readable
 
-**适用条件**
+**When to use it**
 
-玻璃或烟色塑料是卖点，画面读不出厚度或内外层。
+Use for glass or tinted transparent shells whose thickness or internal layers look opaque.
 
-**怎么拍**
+**How to shoot it**
 
-实读绑定材质的透射、金属度、粗糙度及壳体厚度，检查内件遮挡。用侧后亮边和暗部给壳沿层次，必要时换角度。
+Inspect transmission, metallic, roughness, wall thickness, and actual internal occlusion. Use a back-side highlight and dark areas to separate edges. Adjust the viewpoint as needed.
 
-**怎么快速验证**
+**How to check it quickly**
 
-固定灯与机位比较一帧；壳沿有内外边界，可见内件保有层次。
+Compare a fixed-light, fixed-camera frame. Check inner and outer shell edges and readable internal depth.

@@ -1,3 +1,3 @@
 interface:
-  display_name: "产品视频编排"
-  short_description: "编排产品广告，支持原生渲染、全场灰阶白模预演和 AI 视频转绘提示词"
+  display_name: "Product Video Orchestration"
+  short_description: "Plan product videos for native rendering, grayscale clay previews, and AI video restyling."

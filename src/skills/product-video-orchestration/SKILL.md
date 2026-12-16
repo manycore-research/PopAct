@@ -1,95 +1,95 @@
 ---
 name: product-video-orchestration
-description: 编排可编辑的纯产品展示视频，支持 3D 原生渲染，或全场灰阶白模预演与 AI 视频转绘提示词交付。转绘可用用户原图、模型渲染产品图或纯文字外观描述。根据卖点设计分镜、运镜和动效。
+description: Plan editable product-only videos for native 3D rendering or for grayscale clay previsualization and AI video restyling. Use the customer's images, renders from their model, or a text description to guide restyling. Design the storyboard, camera movement, and animation around the product's selling points.
 ---
 
-# 产品视频编排
+# Product Video Orchestration
 
-PopAct 工程的静帧用 `export_viewport` 导出，视频用 `export_timeline` 导出。交付 .blend 分镜文件时，链接标为“可编辑分镜工程（.blend）”。用户询问具体软件、需要安装或选择程序路径、排查兼容性问题时，明确说明 Blender。
+Export PopAct stills with `export_viewport` and videos with `export_timeline`. Label a delivered .blend storyboard link “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
-在 PopAct 中用 `list_skills` 和 `get_skill` 读取 `studio-scene-build`，从建场转入运镜时读取 `studio-camera-motion`。按交付比例确定项目画幅，再安排机位。用 `get_active_scene` 读取实际对象和时间线，用 `update_scene.cinematography` 合并并保存镜头与动作。用 `preview_timeline`、`export_viewport` 和 `export_timeline` 检查画面。交付 PopAct 工程时，用 `export_project_file` 保存可编辑工程。
+In PopAct, use `list_skills` and `get_skill` to read `studio-scene-build`. Read `studio-camera-motion` when moving from layout to camera authoring. Set the project's delivery aspect before framing. Read the actual object IDs and timeline with `get_active_scene`, then merge and save cameras, shots, and animation through `update_scene.cinematography`. Check the output with `preview_timeline`, `export_viewport`, and `export_timeline`. Use `export_project_file` to deliver the editable PopAct project.
 
-## 在建场前选择制作路线
+## Choose a production route before building
 
-先看用户要交付什么，再看现有素材。简单需求沿用卖点选创意、默认 15 秒，直接安排机位与场景。只在关键素材缺失或要求冲突且影响交付时询问。制作环境与制作路线分别判断。
+Start with the requested deliverables and available assets. For a simple brief, choose an idea around the selling point and proceed with scene and camera planning. Default to 15 seconds. Ask only when a missing asset or conflicting requirement affects delivery. Choose the production environment independently from the production route.
 
-- **路线 A · 3D 原生渲染**。要求原生输出、完整工程复现，或普通产品广告未指定转绘时，沿用下方完整流程，由 3D 完成材质、灯光与成片。
-- **路线 B · 3D 预演 + AI 转绘**。用户要白模、转绘用预演、视频重绘控制视频或转绘提示词时，按下节处理。交付范围以用户要求为准，止于预演、参考素材和提示词。
-- 两条路线共用卖点、节奏、机位和分镜方法。路线 B 中，分镜、选卡和配套建场流程涉及的产品本色、场景配色、真实材质和美术灯光用于参考图与转绘目标。控制视频只执行灰阶预演要求。最终质感的制作与验收用于路线 A 或实际转绘后的成片。
+- **Route A · Native 3D rendering.** Follow the full workflow below when the user requests native output, a reproducible project, or a standard product ad with no specified restyling. Produce the materials, lighting, and final video in 3D.
+- **Route B · 3D previs and AI restyling.** Use the next section for a clay previs, restyling input video, or restyling prompt. Deliver the requested combination of previs, reference material, and prompts.
+- Both routes share the same approach to selling points, pacing, camera placement, and storyboarding. In Route B, product and set colors, real materials, and art-directed lighting inform the appearance references and restyling target. The control video follows the grayscale previs requirements. Apply final material and lighting checks to Route A and to a finished restyled video.
 
-## 路线 B 的预演与转绘
+## Route B previs and restyling
 
-**所有场景统一用不同明度的中性灰区分物件和部件。** 控制视频提供结构与运动，参考图或文字提供最终外观。即使用户提供带完整材质的模型，也不在控制视频中保留原色或用彩色分区。
+**Use neutral grays at distinct lightness levels throughout the scene.** The control video provides structure and motion. Images or text establish final appearance. Apply the grayscale treatment to models that already have complete materials as well.
 
-### 先确定各物件的外观依据
+### Choose an appearance reference for each object
 
-按用户实际提供的输入逐件判断。同一镜头可以同时使用原图、模型渲染图和文字描述。
+Use the inputs the user actually supplied. A shot may combine originals, model renders, and text descriptions.
 
-| 用户输入 | 转绘参考与处理方式 |
+| User input | Appearance reference and preparation |
 |---|---|
-| 产品图片或图纸 | 直接用用户原图作参考，保留原图中的配色、标识和细节，不把原图灰度化。图纸、线稿只约束能看出的形体和标注。不要仅因有图片就自动发起付费建模。 |
-| 三维模型或已有工程 | 先检查原材质、贴图和字标，**在灰模覆盖前用原模型渲染并保存产品图**。选择能看清整体造型和关键识别面的角度，按镜头需要补拍局部、拆解或内部结构。打开成图核对后作为转绘参考。模型无材质时，渲染图用于说明结构，配色与质感由用户描述或提示词补充。 |
-| 只有文字或只说物体名称 | 直接按文字编排分镜，按镜头需要搭建灰模。最终外观可只写在转绘提示词里，描述轮廓、比例、部件、配色和材质。默认不调用 ImageGen，不要求补图。仅要提示词时直接写词。 |
-| 已有预演视频 | 保留原时长、切点和运动，合格的灰阶片可直接复用。需将彩色预演改为灰模时，优先在源工程副本中重新渲染。仅有视频时另导出灰阶版，检查相邻部件是否可辨，并说明仍保留的原片明暗或纹理。仅写提示词时可直接分析原片。 |
+| Product images or drawings | Use the original image and preserve its colors, markings, and details. Drawings constrain the visible shape and annotations. A supplied image alone does not authorize paid modeling. |
+| 3D model or existing project | Check materials, textures, and markings. **Render and save product reference images with the original materials before applying the clay override.** Capture the full shape and recognizable surfaces, then any details, disassembly, or internals needed for a shot. Open the renders to verify them. For a model without materials, use the renders for structure and describe colors and finishes in text. |
+| Text or object name only | Storyboard from the text and build clay geometry as needed. The restyling prompt can describe the entire appearance, including silhouette, proportions, parts, colors, and finishes. ImageGen and supplementary images are optional. For a prompt-only request, write the prompt directly. |
+| Existing previs video | Keep its duration, cuts, and motion. Reuse a suitable grayscale video. If a color previs needs the clay treatment, prefer a new render from a copy of the source project. If only the video is available, export a grayscale copy, check that adjacent parts remain distinct, and identify any residual shading or texture. For a prompt-only request, analyze the existing video. |
 
-同一产品同时有图片和模型时，原图约束可见外观，模型渲染图补充其他视角与结构。用户明确指定的外观优先。根据图片或文字搭建的预演灰模无需再渲染外观参考图。指定文件无法读取或渲染失败时说明缺失项，能继续的部分照常处理，只引用实际可用的素材。
+When both an image and model exist, use the image for visible appearance and render the model for additional angles and structure. The user's stated appearance preference takes precedence. Clay previs modeled from an image or text needs no separate appearance render. Report unreadable files or failed renders and continue with available material.
 
-### 制作与验收灰阶控制视频
+### Produce and check the grayscale control video
 
-1. **保护原件。** 对已有工程新建项目或复制副本，保留原模型、材质、贴图和动画。复用几何、绑定、支点、相机与切点，仅在预演副本中覆盖材质。交接建场和运镜时明确全场灰阶要求。
-2. **按镜头搭场。** 保留参与表达、承托、接触、遮挡、运动路径或空间定位的几何。台面上的产品保留承托面，悬浮展示可把无关陈设留给转绘。沿用用户指定的布局与实物关系。
-3. **全场灰阶分色。** 主体、内部零件、配件、道具、场景、背景和特效引导物全部使用中性灰阶。新建、导入、图生 3D 和工程复用的资产同样处理。用哑光材质和中性照明，去掉彩色贴图、彩光、环境偏色和装饰性反光。相邻部件用不同灰度拉开明暗，同一物件跨镜保持一致。标识和屏显用灰阶保留位置与必要字形，功能变化用明暗、形态或运动表现，保留实际触发时间。
-4. **检查实际导出。** 按目标比例和帧率导出，核对可解码、总时长和切点。检查各镜起中落幅、切点两侧和关键动作，确认全画面无残留彩色或色偏，轮廓、零件边界、接触、遮挡和动作顺序可读。相邻物件混在一起时先调灰度、光照或机位。按需提供片段，说明缺失动作和未通过的检查。
+1. **Protect the source.** Create a separate project or copy. Reuse geometry, rigging, pivots, cameras, and cuts. Apply the material override only in the previs copy. Include the full-scene grayscale requirement in the layout and camera handoffs.
+2. **Build to the shot.** Retain geometry needed for the presentation, support, contact, occlusion, movement paths, or spatial cues. Keep the supporting surface for a tabletop product. A floating product can leave unrelated props to the restyling stage. Preserve the requested layout and physical relationships.
+3. **Separate objects with gray values.** Use matte neutral gray and neutral lighting for the product, internal parts, accessories, props, set, background, and effects guides. Apply the same treatment to new, imported, generated, and reused assets. Remove colored textures, lights, color casts, and decorative reflections. Separate neighboring parts by lightness and keep each object's gray consistent across shots. Retain the position and necessary letterforms of labels and screens. Show functional changes through lightness, shape, or motion at their actual trigger time.
+4. **Check the export.** Export at the delivery aspect and frame rate. Check that it decodes and that the duration and cuts match. Inspect each shot's start, middle, end, both sides of cuts, and key actions. Verify neutral grayscale throughout, legible silhouettes and part boundaries, contact, occlusion, and action order. If objects merge, adjust gray values, lighting, or framing. Supply excerpts as requested and report missing actions or failed checks.
 
-### 编写并交付转绘提示词
+### Write and deliver the restyling prompt
 
-1. 按交付素材的排列顺序写明视频与每张参考图各自控制什么。视频约束几何、运镜、动作、时序和遮挡，图片约束对应物件的外观，避免把静态参考图当成新镜头。无图的物件直接写外观描述。明确灰度只用于区分结构，**从第一帧起完整重绘所有可见表面、环境与灯光**，不沿用预演灰度作为最终配色。
-2. 按实际时间逐镜写出起落画面、动作、光影和稳定段，注明需保持的结构与标识，防止新增零件、文字漂移和跨切点融合。光流等自由形态效果只用灰阶引导物标记起止、经过位置、时刻与遮挡，允许转绘时重塑形态、细节和光效。分段输入时换算为片段内时间，用户指定引用格式或片段时长时按其要求组织。
-3. 按请求交付可播放的灰阶预演、实际用到的参考图及用途说明、可直接使用的提示词。纯文字无图时省去参考图。交付时注明提示词的验证状态。
+1. In delivery order, specify what the video and each reference image control. Use the video for geometry, camera movement, action, timing, and occlusion. Use each image for the matching object's appearance. Describe objects with no image in text. State that grayscale distinguishes structure and **every visible surface, the environment, and the lighting should be fully restyled from the first frame**.
+2. Write each shot against the actual timing, including opening and closing frames, action, lighting, and holds. Specify structures and markings that need to persist, and guard against added parts, drifting text, and blends across cuts. For free-form effects such as light trails, use gray guides for endpoints, path, timing, and occlusion. Leave their final shape, detail, and lighting to restyling. For segmented inputs, convert timing to each segment's local time and follow the requested reference format and duration.
+3. Deliver the requested playable grayscale previs, appearance references with their intended uses, and ready-to-use prompts. Skip image references for text-only appearance descriptions. State which prompts have been tested.
 
-## 路线 A 的视觉输入与备图
+## Route A visual inputs and reference preparation
 
-进入编排和建场前，必须有至少一项与主体相关、能实际读取或导入的素材，例如可用的产品预演视频、产品参考图、含有效视图的图纸、GLB 模型，或用户指定的可用 Blender 工程。优先沿用用户提供的可用素材。文字可指定素材路径、创作要求和交付规格。
+Before storyboarding or building, verify at least one relevant, readable or importable visual asset. Examples include product previs, a reference image, a drawing with usable views, a GLB, or a Blender project identified by the user. Prioritize usable user-supplied material. Keep the creative constraints and delivery specifications from the written brief.
 
-- **纯文本备图。** 用户只提供文字且没有指定已有素材时，先用内置 ImageGen 生成一张产品参考图，把文字中的主体、轮廓、材质、指定标识和场景要求转成图像描述。将图保存到本轮项目目录，确认能打开，再把实际图片和用户原文一起交给编排和建场。正式测评单列备图耗时。
-- **需要补充素材。** 用户明确指定的素材均无法读取，或纯文本备图未取得可用图片时，停在备图阶段并说明需要补充什么。满足输入条件后，在分镜记录使用的素材路径和用途。尺寸、功能、标识等原文约束继续适用。
+- **Text-only reference preparation.** If the user provides only text and identifies no existing asset, use ImageGen to create a product reference image from the specified subject, silhouette, materials, markings, and setting. Save it in the project directory, confirm it opens, and use it alongside the user's original brief. Track reference preparation time separately in formal evaluations.
+- **Missing inputs.** If all specified assets are unreadable or image preparation produces no usable reference, stop at reference preparation and identify what is needed. Once available, record each asset path and purpose in the storyboard. The original constraints for dimensions, function, and markings still apply.
 
-## 从商品直接形成首份分镜
+## Draft a storyboard from the product
 
-用户给出创意、时长或交付规格时优先采用。只给素材和简单意图时，默认做 15 秒纯产品片。结合当前商品素材（路线 B 可仅有文字描述）和[选卡索引](references/hard-tech/index.md)，用一份分镜直接交给建场和运镜。历史参考片仅作知识库编写来源。
+Follow the user's concept, duration, and delivery requirements. A simple brief with assets defaults to a 15-second product-only video. Use the available material and the [card index](references/hard-tech/index.md) to prepare one storyboard for layout and camera authoring. Route B can start with text only. Historical spots are sources for the knowledge base.
 
-1. **确定创意方向。** 从商品素材中把可见特点与能放大它的风格配成一组，用一句话说明「用什么风格，让观众通过哪一幕记住商品的什么特点」。素材能否拍出这幕、它是否属于这件商品，共同决定取舍。用户已指定风格，就在该风格里找最有表现力的特点；已指定卖点，就选最能把它拍清楚的风格。默认给一个方向；需要备选时，给记忆画面明显不同的组合。
-2. **编排成可拍的分镜。** 从记忆画面着手，结合风格路线和主卡的「怎么拍」，一起确定何时揭示、用什么动作揭示，以及上一镜如何引入、下一镜如何接住。若某个动作在当前素材或机位下拍不清，就换拍法、换显露顺序或合镜。选路线和主卡时同时满足六项标准：光影变化、运镜连贯、模型动效、视频节奏、配色层次和分镜间的衔接关系。全片写一次产品本色、底色、强调色和基础光。每镜在同一行写清部件的起止状态、镜内机位怎样起落并引导视线、光色如何突出目标，以及加速或停留的时机。有切点时再写明为什么此刻切、后镜从哪个视觉线索接入、观众因此多看懂什么。连续长镜用景别或关注点的转换承接下一段。静止或沿用写明它托住哪个变化。相邻镜头连起来应有主次和快慢，明确揭晓前后观众多看懂什么。实际帧号随工程动作补齐。同卡只读一次，具体问题才展开明细，各方向可共用工程。
+1. **Pick a creative direction.** Pair a visible product feature with a style that makes it stand out. In one sentence, describe the style, the shot the viewer should remember, and the feature it conveys. Make sure the source material supports the shot and the feature belongs to this product. If the user specifies a style, find the strongest feature within it. If they specify a selling point, choose a style that shows it clearly. Default to one direction and make the memorable image distinct if alternatives are needed.
+2. **Make the storyboard shootable.** Begin with the memorable image and use the chosen style and the main card's shooting guidance to decide when and how to reveal it. Plan how the previous shot leads in and the next shot picks up. Change the framing or reveal order, or combine shots, when an action cannot read with the available geometry or angle. Check lighting changes, camera continuity, model animation, pacing, color hierarchy, and shot-to-shot relationships. State product color, base color, accent, and basic lighting once. Give each shot one row covering opening and closing states, camera motion and the viewer's attention, lighting and color, and where to accelerate or hold. At a cut, record why it happens there, the visual cue the next shot carries over, and what the viewer learns. A long take can transition by changing framing or attention. State which change each hold supports. Read adjacent shots together for emphasis and pace. Add actual frame numbers once animation is in place. Read each card once and open detailed notes for specific issues. Alternative directions can share the project.
 
-## 完整产品片的编排基准
+## Pacing and motion in a finished product video
 
-完整产品片默认满足以下三项，用户明确指定的节奏和机位要求优先。
+Apply these defaults alongside the user's pacing and camera requirements.
 
-1. **逐镜设计动静，让产品变化说明卖点。** 先写观众要看懂的位置、差异或状态，再决定部件、整机或机位怎样动。有依据的活动件优先用真实行程或功能反馈；一体产品可轻转、倾斜或与配件相对移动，露出特定面。动作可以跨切点延续。读字、辨材质或片尾定格可承接动作结果，此时标明要读清什么。用光或机位揭示工艺时可稳定产品；有真实部件动作可讲时，优先让部件承担显露。
-2. **有一次明确的节奏落差。** 标出画面信息变化最快的位置，再安排一个较慢或稳定的段落。可通过部件运动速度、机位行程、景别切换或有时机的光变化形成对比。快速经过无须读清的行程，关键触发和到位时给观众辨认的时间。
-3. **有一段能读清结果的画面。** 接触、显露或光效结束后，保留能看清关键部位和完成状态的构图，停留按卖点复杂度分配。
+1. **Show the selling point through change.** Identify the position, difference, or state the viewer must understand, then decide how a part, the full product, or the camera moves. Use actual travel or functional feedback for known moving parts. A rigid product can turn, tilt, or move relative to an accessory to reveal a specific face. An action may carry across cuts. Hold on the result for text, material, or a closing product image and specify what must read. When light or camera movement reveals a finish, the product can stay still. Where a real part moves, let its movement carry the reveal.
+2. **Create a clear change in pace.** Mark where visual information changes fastest and give it a slower or stable counterpart. Vary part speed, camera travel, framing, or lighting timing. Move quickly through unimportant travel and allow time to recognize the trigger and final position.
+3. **Give the result time to read.** Following contact, reveal, or a lighting effect, hold a view that shows the key feature and completed state. Set the hold to suit the complexity of the selling point.
 
-在现有分镜标出主要事件、速度或景别变化的位置和结果留观区间。节奏相近、轻重难分时查[节奏明细](references/hard-tech/cards/rhythm.md)。
+Mark the main event, changes of speed or framing, and the hold in the existing storyboard. See the [rhythm card](references/hard-tech/cards/rhythm.md) if the beats feel too similar.
 
-## 从分镜到可执行工程
+## Turn the storyboard into an editable project
 
-把主镜交给建场时，指明输入中哪处形体或表面特征需要在最近景别读清，标出可复用的原始素材。建场按场景搭建初稿的「几何与表面通则」选择实现方式。动作交到根节点、支点或局部轴，机位与亮暗反射面按显露帧放置。遇到同色融合、搭色或反射染色时查[产品与场景配色](references/hard-tech/cards/product-palette.md)。已确认测评的状态与规格由主持端交接。
+Tell the scene builder which shape or surface feature must read at the closest framing and what source assets can be reused. Follow the Scene Build Draft's geometry and surface guidance. Assign motion to a root, pivot, or local axis. Place camera, bright reflection, and dark reflection for the reveal frame. Consult [product and set color palettes](references/hard-tech/cards/product-palette.md) for similar colors, palette choices, or tinted reflections. For a confirmed evaluation, use the status and specifications supplied by the host.
 
-主动作决定相机何时就位、灯光何时加强和色彩何时变化。路线 B 将彩光和材质效果的时机写入转绘提示词，预演仅保留必要的灰阶状态变化。若反射随产品转动已能交代材质，可保持灯位；若用光来揭示，则可保持主体和相机稳定。需要调扫光、彩光、局部脉冲或转场时，查[相应明细](references/hard-tech/details.md)。
+Use the main action to time the camera arrival, lighting emphasis, and color changes. In Route B, place the timing of colored lights and material effects in the restyling prompt. Keep the necessary grayscale state changes in the previs. Keep lighting fixed if the moving product already reveals its material through reflections. Hold product and camera steady if light drives the reveal. See [detailed guidance](references/hard-tech/details.md) for moving highlights, colored light, pulses, and transitions.
 
-同一份分镜记录触发条件、实际帧号、相机到位、亮带或辅助效果的峰值与收束。先按选定镜头确认卖点在实际事件帧可见，再把动效、运镜与用光写进同一工程时间轴。事件帧变化时，同步重算依赖该事件的关键帧，复核固定切点和相邻镜头。如需多个 Skill 配合或确定制作顺序，读[建场、运镜与效果联动](references/hard-tech/production-handoff.md)。
+In the same storyboard, record the trigger, actual frame, camera arrival, and when the highlight or supporting effect peaks and settles. Verify the selling point is visible at the actual event frame, then author animation, camera movement, and lighting on the same project timeline. If the event moves, recompute dependent keyframes and check fixed cuts and adjacent shots. Read [production handoff](references/hard-tech/production-handoff.md) to coordinate skills and production order.
 
-需要建场时调用场景搭建初稿（`studio-scene-build`）。路线 A 各版共用工程，已有可用工程时直接复用场景、对象绑定、几何与材质，围绕镜头目标打出可读轮廓和材质。路线 B 在独立的灰阶预演工程中完成建场与运镜。需要活动件时设置真实支点、局部轴、止点和有依据的状态反馈。按需借用同一工程的灯组、相机和动作，版本切换恢复自己的起始状态。
+Use `studio-scene-build` when a scene is needed. Route A variants share a project. Reuse available geometry, materials, and object bindings, then light for the selected shot and material. Use a separate grayscale previs project for Route B. Give moving parts real pivots, local axes, travel limits, and supported feedback. Reuse lights, cameras, and animation where appropriate, restoring the starting state for each version.
 
-建场完成后，把实际主体、焦点、局部轴、关键显露、最近景别和可拍范围交给相机动效初稿（`studio-camera-motion`）。PopAct 工程以场景对象 ID 对应分镜，Blender 工程用 `motion_handoff.store` 记录交接。拆装件另留闭合变换、配合对象与关键接触。用同一份分镜、工程和动画帧段落实机位，并读回时间线核对。
+After layout, hand off the actual subject, focus point, local axis, key reveal, closest framing, and available shooting angles to `studio-camera-motion`. Bind storyboard entries to PopAct scene object IDs or record the Blender handoff with `motion_handoff.store`. Save closed transforms, mating objects, and key contacts for parts that separate. Author cameras against the same storyboard, project, and animation ranges, then read back the timeline.
 
-## 一次集中验收
+## Review the deliverables together
 
-验收素材一次提交，按要判断的问题选取。关键材质、文字和静态落点先用静帧；主动作、灯光时机和跨镜衔接用原速短段，从变化前看到结果可读，判断切点时保留两侧。多个相隔的事件可分段，重叠帧共用。沿同一时间轴一次验收，记录实际看过的部位与帧段，修正后复核受影响部分。
+Collect review material in one pass. Use stills to judge important materials, text, and final positions. For action, light timing, and shot continuity, use short clips at playback speed from just before the change until the result is readable. Include both sides of cuts. Split separate events into clips and reuse overlapping frames. Record the areas and intervals actually checked on the timeline. Recheck affected parts after changes.
 
-- **关键材质**。路线 A 核对相关网格绑定和实际通道，再确认按成片机位能读到目标质感。需要材质小样时保持机位和照明一致。路线 B 分开核对控制视频的灰度可读性和参考图或文字的外观信息。
-- **装配接触**核对首次接触、闭合和风险姿态的间隙、对位与穿插。工程判断限定在已查的配合件和帧段。
-- **分镜间的衔接关系**在同一批预览原速连看切点两侧，检查前镜落幅与后镜起幅能否传达预定关系，例如整体到局部、触发到反馈或两款对照。核对跨镜延续的开合、部件位置与灯态，辨认后一镜新增的信息。风格化跳切用清楚的视觉接点交代时间变化。
-- **关键动效与节奏**在同一批预览原速连播主要事件前后，检查是否达到三项编排基准。最亮或最快处仍应读得清结构和标识。用本批已有的起幅、显露帧、落幅按成片比例对看，再原速连看。若主要变化只剩物体变大、背景同样亮、不同表面的高光相似，优先修表现最弱的一处：机位的遮挡关系、反射形状、底色明度或主件的局部材质。节奏过于平均、变化难以辨认或落幅读不清时，在集中验收内优先调整该段的动作时机、机位或停留，再原速复核。
+- **Key materials.** In Route A, verify mesh bindings and the actual channels, then check that the intended finish reads from the delivery camera. Use the same camera and lighting for comparison swatches. In Route B, check the grayscale control video for readability and the appearance references or descriptions for color and finish.
+- **Assembly contact.** Verify clearance, alignment, and intersections at first touch, closure, and risky poses. Limit the engineering judgment to the parts and frame ranges checked.
+- **Shot continuity.** Watch both sides of cuts at playback speed in the same set of previews. Confirm that the outgoing and incoming framing express the intended relationship, such as whole to detail, trigger to feedback, or a comparison of variants. Verify opening angles, part positions, and light states that carry across the cut. Identify what the next shot adds. Give intentional jump cuts a clear visual cue for the change in time.
+- **Key effects and pacing.** Play through the main event and check the three pacing and motion defaults above. Structures and markings should still read at the brightest or fastest point. Compare the opening, reveal, and closing frames at delivery aspect, then watch the sequence at speed. If the only apparent change is scale while the background and highlights remain similar, adjust the weakest element first, such as occlusion, reflection shape, base lightness, or the finish of the featured part. If pacing is too even, changes hard to see, or the end state unclear, adjust timing, framing, or the hold and replay the section.
 
-依据卖点可读性和集中检查选主版，交付沿用验收记录。对预览和主片的交付范围，以用户要求为准。
+Choose the main version based on the clarity of the selling point and the review results. Keep the review record for delivery and provide the requested preview and final video.

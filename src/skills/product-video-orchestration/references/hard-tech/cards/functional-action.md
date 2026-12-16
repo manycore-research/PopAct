@@ -1,17 +1,15 @@
-# 触发与可见反馈
+# Show the actual functional movement
 
-**适用条件**
+**When to use it**
 
-有可从参考图、模型或资料核实的活动部件、操作关系或功能结果，且它能说明产品卖点。
+Use when source material verifies a moving part, operating relationship, or functional result that explains the selling point.
 
-**怎么拍**
+**How to shoot it**
 
-先交代活动件与固定参照，背景压低彩度，把产品真实的显示色或反馈色留给结果。镜头在触发前到达能读出行程的角度；侧光擦过键缘或滑轨，活动件启动时边缘反光随位置移动。触发要干脆，到位后视线沿作用方向接到反馈部位，结果出现时留一拍；两者同框可一镜完成，分处两端则在动作方向一致处切镜。棚灯的局部强调随反馈收下，保住状态标识本色。
+Establish a fixed reference and the moving part. Mute the backdrop and reserve the real display or feedback color for the result. Reach a view that shows travel before triggering it. Use a grazing highlight on the button edge or rail. Trigger cleanly and guide attention along the action to the result. Hold briefly. Keep both in one view when possible or match direction at the cut. Fade the studio accent while retaining the product indicator color.
 
-按真实支点、局部轴与止点驱动活动组。资料确认作用路径但无法直接看见时，可查[局部示意](hidden-path.md)；需要强调某一拍时查[局部脉冲](light-pulse.md)。
+Use actual pivots, local axes, and stops. Follow a hinged group briefly and settle before the newly exposed controls enter. [Hidden path](hidden-path.md) · [Pulse accent](light-pulse.md) · [Working poses](working-pose.md)
 
-若翻开后露出操作面，机位先追一段行程再停住，让新键面或接口自己入画；以姿态为卖点时用[使用姿态切换](working-pose.md)。
+**How to check it quickly**
 
-**怎么快速验证**
-
-原速看动作前、触发和落点，确认只看片就能说出什么动了、为何动、结果在哪。取侧视或工程数据复核转轴、行程、到位及相邻部件净空。核对棚内强调光和产品指示光在画面里能分清。
+Play the setup, trigger, and arrival at speed. Identify what moved, why, and where the result appeared. Verify axes, range, stop, and clearance in side view or engineering data. Distinguish studio accents from product indicators.

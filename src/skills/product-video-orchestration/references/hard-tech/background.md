@@ -1,9 +1,9 @@
-# 背景底色
+# Background background
 
-用[产品与场景配色](cards/product-palette.md)选产品、台面和布景的关系，再按下方实例调明暗。
+Use it.[ Product and scene matching](cards/product-palette.md) Select the relationship between the product, the stage and the frame, and make it clear to the bottom example.
 
-拍黑色壳体时，可把炭灰背景较亮的区域放在暗边后面。密集黑色接口可配浅灰背景，周围留连续空面，以便分辨开口与外壳。
+In black hulls, the brighter areas of the charcoal ash background can be placed behind the dark side. A dense black interface can be equipped with a light ash background, with continuous blanks around it to distinguish between the opening and the shell.
 
-结构片可以从浅灰底上的金色核心转到橙色空间里的深色层板。沿用同一强调色，用底色明度分开层板。透明件试拍时同时看内外两道边，再定深底、浅底或局部灰阶。
+The schematics can move from the gold core on the shallow ash floor to the dark-coloured plate in the orange space. Follow the same emphasis and separate the panels with a background light. Transparent items are tested at both the internal and external sides, and the bottom, shallow or local ash steps are determined.
 
-透明外壳配浅底时，内部可辨的暗部有助于读出透明端部；全黑产品可先试白底侧影，再决定是否改用暗底亮边。
+When a transparent shell has a shallow bottom, an internally identifiable dark side helps to read the transparency end; The whole black product can be tested on the white side before deciding whether to switch to the dark side.

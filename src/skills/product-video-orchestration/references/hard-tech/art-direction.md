@@ -1,57 +1,57 @@
-# 产品视频的美术指导
+# Fine arts guide for product video
 
-在确定主卖点和风格后，先写一句可执行的画面意图。为全片选两三个可复用的视觉特征，例如暖灰底、沿边条形反射、稳速入镜后减速落座。然后指定最强的一镜和最后的产品状态。具体做法按当前镜头读取。
+After determining the main point of sale and style, write an enforceable picture of intent. Select two or three reusable visual features for the whole piece, such as a warm ash base, a reflection along the border, and a slow-down seat at a steady speed. Then you specify the strongest single shot and final product state. This will be read on the current lens.
 
-## 九个可以直接控制的画面要素
+## Nine video elements that can be directly controlled.
 
-| 创作维度 | 想产生的效果 | 具体拍法 | 试拍中的调整依据 |
+| Generating dimensions | The effect you're trying to achieve. | Specific method. | Basis of adjustment in the test |
 | --- | --- | --- | --- |
-| 构图与视觉重量 | 让画面稳定、轻盈或有明确运动方向。 | 整机落幅可用较对称的构图。展开时可用不对称均衡或斜线，让重部件、亮面和留白互相平衡，在动作前方留空间。局部特写保留一个可认出的边角、孔位或按钮。 | 先看全片的轮廓与重心。画面显拥挤时先移走与卖点无关的道具，或调整主体占幅。 |
-| 层次与空间 | 交代厚度、尺度、层序，或营造近远关系。 | 用遮挡、尺寸递变、亮暗和视差组织前中后景。斜侧机位让装配轴在画面形成可读的间距。贴近镜头会改变近远比例，想保留产品比例时先增加机位距离，再重新取景。 | 只有关键部件粘在一起时，先小幅改机位或调整间隙，再考虑加轮廓光。 |
-| 色彩关系 | 让产品色准确可辨，或表达冷静、温润、动感等特征。 | 设定主体色、环境色与少量强调色。先用明度让主体和背景分开，再调暖冷与饱和度。黑色产品可用偏亮灰底读形，暗棚则从亮边读形。同一漆面在不同底色和反射环境下会显得不同。 | 比较同一材质在关键机位的颜色。商品颜色比较时沿用同一照明与构图。 |
-| 光影与反射 | 用亮暗形状说明曲率、精度与产品表面。 | 宽面光描述连续曲面；窄条反射勾倒角；暗卡在高反面留出分界。镜面和屏幕先从相机检查反射位置，再移动或改变光源形状。掠光只经过希望观众留意的区域。 | 轮廓已经读得清时，保留能交代材质的少量亮面。屏幕和文字被冲淡时，先调反射角度或亮带范围。 |
-| 材质与细节尺度 | 让金属、橡胶、拉丝、漆面和透明件各自有辨识度。 | 按成片景别分配细节。远景先处理轮廓与主要明暗，近景再处理倒角、加工纹、接缝和厚度。透明件从壳沿、背景透过的轮廓与实际内件三处读材质。 | 高光太相似时分别检查粗糙度、透射与相机所见反光；实体遮挡时换机位或把卖点改为壳沿。 |
-| 镜头尺度与焦点 | 决定观众先定位整机还是先发现局部。 | 用全貌建立位置、用中景看结构变化、用微距看表面或机构。焦平面覆盖需要同时比较的接口或薄层。浅景深只在其他信息可以退居次要位置时使用。 | 切近后看得出局部属于哪里。关键接触面分处不同深度时扩大清晰范围或换视角。 |
-| 动效重量与节奏 | 让刚性机构显得精密、沉稳，或让配件显得轻快。 | 先决定动作准备、主要位移、贴合和停顿。刚性装配按真实路径移动，临近接触收速，停在确定的闭合变换。较轻的组件可较快抵达，停留时间取决于能否读清状态。 | 只要动画变化在讲述卖点就给它时长。检查止点附近的过冲、漂移和穿插。 |
-| 剪辑、重复与变化 | 让一条片既统一又有重点。 | 在相邻镜之间延续一条轮廓、一个按键、一个光向或运动方向。最大景别、速度或反差变化可放在卖点显露时。音轨存在时可用节拍衬托关键动作，同时保持静音时动作逻辑完整。 | 确认连续镜头有没有增加新信息。特写插在展开中时，保持展开状态并给出清楚的回接。 |
-| 背景、道具与图形 | 通过情境、比例参照或定位标记帮助理解产品。 | 场景先给接触面和功能所需参照，背景纹理和道具的对比低于核心卖点。刻度、箭头和状态图标靠近对应部位并与变化同拍出现。概念段用形状或材质联想衔接回真实产品。 | 确认道具和特效承担明确作用，数值及功能示意有资料支持。 |
+| Graphics and Visual Weight | It's a way to stabilize, light or clear movement. | Full project end frame can be used as a more symmetric diagram. When expanded, asymmetrical balance or slash can be used to balance heavy parts, bright surfaces and white, leaving space in front of the action. Keeps a recognized corner, hole or button in a local feature. | First, look at the contours and the focus of the entire film. When the picture is crowded, it removes props that are not relevant to the selling point, or adjusts the size of the mass. |
+| Level and Space | The thickness, scale, sequence, or the creation of a close relationship. | Use a mask, size-replacement, brightness and visualization of the background. The slanted position allows the assembly axis to form a readable space in the image. Closeness will change the ratio and increase the space distance before retrieving the picture when trying to retain the ratio. | Only if the key components are glued together, a small repositioning or re-aligning gap is followed by a contours light. |
+| Colour Relationships | Make the color of the product visible or express the characteristics of calm, warm, moving, etc. | Sets the main colour, the environment colour and a small emphasis. First, you separate the subject from the background with light, then warm and saturated. The black product can be read on a grey base, while the dark shed can be read from the bright side. The same paint will appear different in different background and reflection environments. | Compares the colour of the same material at the key slot. The same lighting and structure are used for the comparison of the commercial colours. |
+| Shadow and Reflection | Curvatures, accuracy and product surfaces are described in bright dark shapes. | (a) A wide-faced description of the contours; (a) A narrow line of reflection penetrating angle; The dark card leaves a line on the high side. The mirror and screen first check the reflection position from the camera, then move or change the light source shape. It's only going through the area of interest to the audience. | When the contours have been read out, a small number of bright surfaces are retained that can be attributed to the material. When the screen and text are diluted, the reflection angle or the flash band range is set first. |
+| Material and detail scales | Metals, rubber, radish, paint and transparency are identified. | The details are divided by the scenery. The vision deals with the contours and main dims, and the peripheries with the contours, processing threads, seams and thickness. Transparent pieces read from the shell line, the contours of the background passing through, and the actual contents of the material. | (a) Check the reflections of roughness, perceiving and camera when the high light is too similar; Change of space or change of point of sale to a shell belt when the entity is shielded. |
+| Camera Scale & Focus | It's decided whether the audience will first locate the full project or will first discover the locals. | Sets the location in the overall picture, looks at structural changes in the medium view, looks at the surface at microspaces or institutions. Focused plane cover requires simultaneous comparison of interfaces or thin layers. The shallow view is used only when other information can be withdrawn to a secondary position. | When you get close, you can see where the locals belong. Expand clarity or change perspective at different depths at the critical interface. |
+| Dynamic weight and rhythm | Make the hard-line institutions look sophisticated, sunk, or make the fittings light. | It is up to you to decide on action preparation, major shift, patching and pause. Rigid assembly moves on a real path, closes to contact speed and stops at defined closed transformations. Lighter components can arrive relatively quickly, and the duration of stay depends on the state of reading. | Animated changes give it a long time to talk about selling points. Passes, drifts and piercings near the stop points. |
+| Cuts, repeats and changes | One piece is both unified and focused. | A contours, a key, a light or movement direction continue between the adjacent mirrors. The largest variations, speeds or contrasts can be found at the point of sale. When a track exists, you can use the rhythm liner key action, while keeping the logic of the action intact when the sound is silent. | Confirms if the continuous footage adds any new information. The close-up inserts are in the process of being expanded and gives a clear reconnection. |
+| Background, props and graphics | Help to understand the product through situational, proportional reference or locational markers. | The scene begins with reference to exposure and functionality, and the comparison of background texture and props is lower than the core selling point. Scales, arrows and status icons are close to the corresponding location and are visible with the change. The concept segment is reconnected to the real product in shape or material. | It is recognized that props and special effects have a clear role to play and that numerical and functional indications are supported by information. |
 
-## 棚景间隔与亮带控制
+## Set clearance and highlight control
 
-需要表现悬空、分层和精密边缘时，**先决定画面里哪一处应该有空间间隔，哪一条边值得亮**。把关键展开或近景帧纳入原有的画面核对。实际净距足够但仍显贴合时，调最终机位看到的间隔或投影。窄亮带把背景和产品连成一块时，先做逐灯对照，再改变光源位置或形状。选择能同时保住层次和卖点的设置。
+When it is necessary to show that there is a gap, a layer and a fine edge,** it is decided which part of the picture should be space-spacing and which side should be bright**. The key roll-out or frame is incorporated into the original video check. The actual net distance is sufficient, but is still relevant, to adjust the spacing or projection observed at the final position. When the narrow-light belt is linked to the background and product, a light-by-light comparison is made before the light source position or shape is changed. Select the settings that will preserve both the level and the selling point.
 
-详见[布景净距](scene.md#悬空产品与背景板的间隔)和[轮廓光控制](light.md#轮廓光的溢光与反射)。
+For more details.[ View clean distance](scene.md#clearance-between-a-floating-product-and-the-backdrop)and [ Cursor Light Control](light.md#rim-light-spill-and-reflections).
 
-## 风格怎样落实到镜头
+## How does the style fit into the camera?
 
-| 主风格 | 优先建立的视觉特征 | 节奏与镜头选择 |
+| Main Style | Pre-established visual features | rhythm and lens selection |
 | --- | --- | --- |
-| 清洁电商 | 中性色连续背景、宽反射、稳定轴线 | 用同机位同光线比较商品本色和可见尺寸，整机停留后再换局部。 |
-| 暗棚发布 | 深底、间歇窄亮带、前后反差 | 让一条光带有顺序地揭露外形，产品门面出现时留足停顿。 |
-| 工程解析 | 层间明暗、斜侧机位、错时的刚性动作 | 剪辑将层序讲清，关键接触时让相机稳定到足以看出对位。 |
-| 微距工艺 | 掠射高光、清晰的焦平面、极短的移动 | 分开读纹理、倒角和厚度，插入整机或中景给局部定位。 |
-| 图形色块 | 可识别的色板、重复构图、匹配剪辑 | 同一结构上比较已知配色，让主体色与图形色形成清楚层级。 |
-| 无人使用场景 | 少量尺度参照、有依据的配套与环境光方向 | 从应用位置切近产品，反馈完成后回到产品与环境的关系。 |
-| 实验实证 | 相同机位和灯光、可见参照、同步标注 | 按需要只改变要比较的变量，结果画面能让用户直接看到差异。 |
-| 超现实概念 | 匹配轮廓、材质意象或尺度反转 | 联想段与真实产品保持可追踪的形状关系，以可认出的产品落幅收束。 |
+| Cleaning electrician | neutral color continuous background, wide reflection, stabilization axis | Compares the normal and visible dimensions of the goods with the same space and light, full product stays and changes the locals. |
+| It's coming out of the dark shed. | Bottom, intermittent narrow bands, back and forth. | Let a light reveal in sequence the shape of the product, leaving the door open for a pause. |
+| Project Parsing | Dark in the layer, slant in the plane, bad hard moves. | The clip explains the sequence and stabilizes the camera to the point where the key contact is critical. |
+| Micro-range process | Seize high light, clear focal plane, very short movement. | Separates texture, reverse angles and thickness, and inserts full project or a medium view for local positioning. |
+| Graphical Blocks | Visible palettes, duplicates, matching clips | Compares known colours with the same structure, so that the main color and the graphic colour form a clear hierarchy. |
+| No one uses the scene. | Minor scale reference, evidence-based support and environmental light orientation | Close to the product from its application location and return to the product-environment relationship after the feedback has been completed. |
+| Experimental evidence | Same space and lights, visible references, synchronized labels | Change only the variable to be compared, as required, and the result image allows the user to see the difference directly. |
+| The Paranormal Concept | Match contour, material image or scale invert | Convergence maintains a traceable shape relationship with the real product, with the identifiable product ending frame binding. |
 
-## 可组合的制作示例
+## Groupable Production Example
 
-| 效果目标 | 构图、背景与光 | 动作设计 | 镜头衔接 |
+| Impact target | Graphics, Background and Light | Action Design | Camera Connection |
 | --- | --- | --- | --- |
-| 精密硬件 | 石墨底、银亮边，保留窄暗侧 | 配合区稳定，模块错时运动，归位时减速 | 斜侧看结构，最终回到稳定整机角度。 |
-| 柔和家居 | 浅中性底，宽反射，接触影柔和 | 以镜头短移或缓慢转台体现曲率 | 环境参照弱化，最终看清产品如何落在台面。 |
-| 高动感装备 | 深底，有限的强调色与斜向线条 | 短促揭示和明确停顿交替，固定件可做背景参照 | 相似轮廓匹配剪辑，记录一次最有辨识度的形体变化。 |
-| 透明件与玻璃 | 让光沿壳沿形成明暗交替，内层独立分离 | 优先单一短移来揭示厚度，内部运动有依据时加入 | 由局部回到能辨认外壳与内部关系的角度。 |
+| Precision hardware | graphite bottom, silver edge. Keep a narrow, dark side. | Zone stabilization. Modular motion when wrong. Slow down when you return. | Slash the structure and eventually return to a full perspective of stabilization. |
+| Soft home. | Light neutral bottom, wide reflection, soft touch. | Reflects the curvature by short motion or slow turn of the camera | The environmental reference is weakened, and eventually the product falls on the surface. |
+| High-motion equipment | Deep bottom, limited emphasis on colour and tilt lines | Short-notice and definitive standstill alternation, with stationary reference for background | Similar contours match the clip and record one of the most visible shape changes. |
+| Transparent pieces and glass | Let the light flow along the hull in a clear and dark alternation and separate the inner layer. | Preference a single short move to reveal the thickness and join when there's a basis for internal motion | From the point of view where the shell can be identified with its internal relationship. |
 
-把选择写回同一份分镜。样式组合优先预览一帧整机、一帧关键细节和最需要判断的动作。比较两种拍法时固定产品与画幅，尽量只改变一个待选条件。涉及颜色和材质时用同一份工程判断，涉及节奏时对照关键显露和结果停留。
+Write the selection back to the same storyboard. Style group gives preference to previewing a frame full project, a frame of key details and actions that most need to be judged. When comparing the two methods, the fixed product with the painting, as far as possible, changes only one of the conditions to be selected. The same project judgement is used when colour and material are involved, and when the rhythm is involved, the key exhibits and results are stopped.
 
-## 参考依据
+## Basis of reference
 
-- 视觉重量、层次、重复与统一。[Getty 的视觉形式分析](https://www.getty.edu/education/teachers/classroom_resources/formal_analysis.html)
-- 构图、反差和视觉语言。[Dondis《视觉素养入门》](https://mitpress.mit.edu/9780262540292/a-primer-of-visual-literacy/)
-- 同一颜色受邻近颜色与背景影响。[Albers《色彩互动》](https://yalebooks.yale.edu/book/9780300179354/interaction-of-color/)
-- 同镜头内组织透明件与相邻材料的反射。[Tektura 的 Nothing 耳机制作案例](https://www.tektura.studio/work/t26026-nothing-headphone-1)
-- 时间、动作预备、停顿和运动风格。[Lasseter 的三维动画原则](https://users.cs.northwestern.edu/~animation/Lasseter_1987.pdf)
+- Visual weight, hierarchy, repetition and uniformity.[A visual form analysis for Getty](https://www.getty.edu/education/teachers/classroom_resources/formal_analysis.html)
+- Images, contrasts and visual languages.[Dondis, "The Introduction to Visualization."](https://mitpress.mit.edu/9780262540292/a-primer-of-visual-literacy/)
+- The same colour is influenced by the adjacent colour and background.[Albers, Color Interaction.](https://yalebooks.yale.edu/book/9780300179354/interaction-of-color/)
+- Organize the reflection of transparent pieces and adjacent materials in the same lens.[ Nothing Ears by Tektura](https://www.tektura.studio/work/t26026-nothing-headphone-1)
+- Time, action preparation, pause and exercise style.[ Lasseter's Three-D Animation Principles](https://users.cs.northwestern.edu/~animation/Lasseter_1987.pdf)
 
-按[镜头索引](index.md)选用相应拍法。
+Press [ Camera Index](index.md) Select the appropriate shoot method.

@@ -1,13 +1,13 @@
-# 产品怎样切换使用姿态
+# Show the product in its working position
 
-**适用条件**
+**When to use it**
 
-产品有转轴、滑轨或伸缩机构，至少两个可信姿态，改变姿态会露出另一个观看面或工作面。
+Use when a hinge, slide, or telescoping mechanism has at least two supported positions and exposes a new viewing or working face.
 
-**怎么拍**
+**How to shoot it**
 
-用背景明度衬出活动端的运动弧线，机身与支点保留产品本色。起镜略偏转轴，让近端和远端在画面中分开；镜头随活动端走一小段，在新工作面进入视野前停住。随展开，原来的轮廓光滑到外缘，稳定侧光进入原先遮住的缝隙；靠近止点减速，让厚度和支撑关系可读。沿新出现的屏边、键面或接口切近，下一镜保持同一姿态。若只有单一姿态依据，用机位绕开遮挡显出该面。
+Choose background value to show the moving end's arc and keep body and pivot colors faithful. Start off-axis so near and far ends separate. Follow briefly and stop before the new surface enters. Let the rim move to the outside edge and a stable side light reach the exposed gap. Ease near the stop so thickness and support read. Cut along the new edge or interface and keep the pose across the cut. If only one pose is supported, move the camera around the obstruction.
 
-**怎么快速验证**
+**How to check it quickly**
 
-在起点、中点和止点指出固定件、活动轴和新露出的表面；关键处原速连播核对穿插与越位。
+Identify the fixed piece, moving axis, and new face at start, middle, and stop. Replay the action to check intersections and overshoot.

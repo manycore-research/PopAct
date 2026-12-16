@@ -1,3 +1,3 @@
-# 几何与表面
+# Geometric and Surface
 
-使用[建场入口第 2 节的几何与表面通则](../SKILL.md)。
+Use [ Geometric and surface general principles of section 2 of the building entrance](../SKILL.md).

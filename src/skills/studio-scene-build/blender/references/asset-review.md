@@ -1,30 +1,30 @@
-# 外部图生资产选型
+# Select assets for image-to-3D generation
 
-先按正式镜头里必须保住的特征确定子类。只有已决定交外部图生的资产进入下表。规则体、承重支点、活动接口等仍可在 Blender 制作。每个生成单元只提交到一份客户端配置，留存类别、关键特征、输入图 SHA-256、指定配置与模型、任务 ID 和回件检查。独立图片就绪即发，等待期间继续搭建。已有在途任务按 ID 查询，提交结果不明时先对账。
+Choose the category by the feature that must survive in the delivery shot. Use this table for assets already routed to image-to-3D. Regular geometry, load-bearing supports, and moving interfaces can be modeled in Blender. Submit each asset to one configured target and record its category, key features, input SHA-256, configuration and model, task ID, and output checks. Submit independent images as they become ready and continue building while they run. Query accepted jobs by ID and reconcile uncertain submissions before retrying.
 
-| 大类 | 子类 | 回件重点 |
+| Group | Category | What to check |
 |---|---|---|
-| 商品包装与消费品 | 包装与品牌标识 | 主形、主色、封口、正面主标。原图同步留存标签，贴回可修字错。 |
-| 商品包装与消费品 | 消费电子与硬质外壳 | 机身厚度、分区、侧背补全 |
-| 家具与家居 | 软包与简洁家具 | 靠垫比例、座面和支架连接 |
-| 家具与家居 | 组合与装饰家具 | 部件关系、编织、纹饰 |
-| 服装、鞋履与护具 | 服装与衣裙 | 袖筒、裤筒、侧背体积 |
-| 服装、鞋履与护具 | 鞋履、手套与护具 | 指缝、鞋底与鞋帮分界 |
-| 机械设备与硬表面 | 规则零件与硬壳设备 | 叶片、孔口、硬壳分区 |
-| 机械设备与硬表面 | 管路、关节与操作设备 | 格架和细管连通、操作面板布局 |
-| 装饰道具与自然物 | 自然物与旧化道具 | 轮廓、破损和磨损表面 |
-| 装饰道具与自然物 | 雕饰与图案道具 | 镂空形体、雕饰轮廓、主体图案 |
-| 透明与半透明器物 | 透明杯瓶与家具 | 杯口、杯壁、底部、支架。透射和折射回 Blender 调材质。 |
-| 透明与半透明器物 | 彩色玻璃与液体组合 | 彩片布局、液面与容器层次 |
-| 人物与角色 | 人物与角色 | 姿态、五官、服饰与配件、侧背完整性 |
-| 植物与花艺 | 粗枝宽叶 | 主干、树冠体量、宽叶分布 |
-| 植物与花艺 | 细枝叶、花瓣 | 叶瓣与枝条的连接、剪影空隙，重点查融合和缺失 |
+| Packaging and consumer goods | Packaging and branding | Overall shape and color, closure, and front branding. Keep source artwork for decal repairs. |
+| Packaging and consumer goods | Consumer electronics and rigid housings | Body thickness, surface divisions, and complete sides and back. |
+| Furniture and interiors | Upholstered objects and simple furniture | Cushion proportions and the joint between seat and frame. |
+| Furniture and interiors | Modular and decorative furniture | Component relationships, weaving, and decorative patterns. |
+| Clothing and protective gear | Clothing and dresses | Volume of sleeves, trouser legs, sides, and back. |
+| Clothing and protective gear | Footwear, gloves, and protective gear | Gaps between fingers and the division between sole and upper. |
+| Machinery and hard surfaces | Regular parts and hard-shell equipment | Blades, openings, and housing divisions. |
+| Machinery and hard surfaces | Pipes, joints, and controls | Continuity of frames and thin pipes, and the control panel layout. |
+| Props and natural objects | Natural objects and weathered props | Silhouette, damage, and surface wear. |
+| Props and natural objects | Carved and patterned props | Openwork, carved silhouettes, and primary patterns. |
+| Transparent and translucent objects | Transparent drinkware, bottles, and furniture | Rim, wall, base, and support. Adjust transmission and refraction in Blender. |
+| Transparent and translucent objects | Colored glass and liquids | Placement of colored elements and separation of liquid, vessel, and liquid surface. |
+| People and characters | People and characters | Pose, facial features, clothing, accessories, and complete sides and back. |
+| Plants and flowers | Thick branches and broad leaves | Trunk, canopy volume, and broadleaf distribution. |
+| Plants and flowers | Fine twigs, leaves, and petals | Leaf and petal connections, silhouette gaps, and merged or missing geometry. |
 
-同时符合多行时，以核心验收特征选一行。例如普通透明包装瓶强调品牌正面就走包装，彩色玻璃组合强调内部布局就走彩玻。成组构件保持固定关系时整组提交，可动或需要独立装配的部件沿接口拆开。同形异色共用模型。
+If more than one category applies, use the feature that governs acceptance. For a clear bottle, use Packaging and branding when the front label matters. Use Colored glass and liquids when the internal arrangement matters. Submit fixed groups together and split parts at their real interfaces when they need independent movement or assembly. Share geometry across color variants.
 
-## 提交与重试
+## Submit and retry
 
-- 输入用原图或干净裁图，尽量偏正面并保留能说明厚度的侧面。可见且清晰就直送，仅在关键结构缺失时补图。图生使用客户端已配置的接口。
-- 一个资产只提交到一份客户端配置。明确失败或回件丢失关键形体时，先判断 Blender 局部修复能否保住核心特征；确需再次生成时，在本轮已授权范围内改用另一份已启用配置，或回到本地建模。记录原回件、原因及新增费用。正式一次交付评测依已确认口径执行。账号鉴权、网络超时和排队不代表模型画质失败。
+- Use the original or a clean crop, preferably near front-on with enough side visible to show thickness. Send a clear source directly. Repair the reference when key structure is missing. Use a client-configured generation API.
+- Submit each asset to one target. After a confirmed failure or missing essential geometry, first see whether local Blender repair can recover the feature. If another generation is needed, use another enabled configuration within the current authorization or return to local modeling. Record the original result, reason, and additional cost. Follow the confirmed criteria for formal delivery evaluations. Authentication failures, network timeouts, and queue delays do not establish output quality.
 
-提交和取回任务使用[客户端图生 API](../../references/configured-generation.md)。
+Submit and retrieve jobs through the configured workflow. [Image-to-3D API](../../references/configured-generation.md)

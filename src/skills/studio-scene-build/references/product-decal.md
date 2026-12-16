@@ -1,9 +1,9 @@
-# PopAct 产品贴标
+# PopAct Product Paste
 
-首期支持在原生 CAD 面板和盒体的局部 +Z 正面贴一张透明 PNG。用这条流程做铭牌、标志或正面刻度。
+The first issue supports a transparent PNG on the front side of the original CAD panel and box. This process is used to mark, mark or mark.
 
-1. 从原图裁出清晰的标志或铭牌。按目标平面校正透视，再按实物边界清理透明区域。保留字形和朝向，只保留印刷区域的不透明像素。清除周围的金属底色、镜面高光、孔洞和投影，使底层材质在这些位置可见。PNG 上限为 1 MiB 和 4,194,304 像素。
-2. 用 get_active_scene 取得工程、修订、对象 ID 和目标部件键。中心 `center` 和宽高 `size` 都按部件局部 XY 的米填写，`rotation` 为从正面看逆时针旋转的角度值。CAD 面板的正面在本地 Z = 0，盒体正面在本地 Z = 厚度的一半。
-3. 调用 set_part_decal，传入 `projectId`、`expectedRevision`、`requestId`、`objectId`、`partKey` 以及 `decal: { imagePath, center, size, rotation }`。imagePath 使用本地 PNG 的绝对路径。调整摆放时省略 imagePath，换图时传新路径，移除时传 `decal: null`。遇到修订冲突，读回当前工程再决定是否重试。
-4. 在正面中性光下核对拼写、字样方向、位置和比例。用斜侧机位检查贴标边界、通孔和倒角。恢复交付灯光，检查标贴和金属反光能否同时辨认。字样被高光遮住时用同一机位调整灯位或粗糙度，再对照复拍。
-5. 从同一已验证修订保存 .o3studio 并导出 MP4。复核正面和斜侧成片，确认贴标在起幅、中段、落幅的方向和透明区域一致。
+1. Draws a clear sign or sign from the original. Correct the visualization by target plane and then clear the transparency area by physical borders. Retain fonts and directionals, only non-transparent pixels in the printed area. Clearing the surrounding metallic base colours, mirrors, holes and projectors so that the bottom materials are visible at these locations. PNG caps are 1 M iB and 4,194,304 pixels.
+2. Use get_active_scene to get projects, revisions, object IDs and target widgets. The centre `center` and the wide height `size` are filled in by the parts' local XY rice, and `rotation` is the angle value of the reverse clockwise from the front. The face of the CAD panel is in local Z = 0, and the face of the box is in local Z = half the thickness.
+3. Call set_part_decal for `projectId`, `expectedRevision`, `requestId`, `objectId`, `partKey` and `decal: { imagePath, center, size, rotation }`. imagePath uses the absolute path of the local PNG. imagePath was omitted while adjusting the setup, and new path was passed while recharting and `decal: null` was removed. In the event of a revision conflict, read back to the current project and decide whether to try again.
+4. Check spelling, writing direction, location and proportion in front of neutral light. A slant spot check is used to mark the boundary, the hole and the rear corner. Resume the delivery of the lights and check if the stickers and the metal reflectors can be identified at the same time. When the words are covered by high light, the light position or roughness is adjusted at the same point and re-referenced.
+5. Saves.o3studio from the same validated revisions and exports MP4. Review the frontal and slant sides and confirm that the stickers are consistent in the direction of the start-up, the middle, the end frame and the transparency area.

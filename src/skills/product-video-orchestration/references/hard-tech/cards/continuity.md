@@ -1,17 +1,15 @@
-# 切镜后失去位置、观看重点或动作连续性
+# Preserve spatial and action continuity across cuts
 
-**适用条件**
+**When to use it**
 
-从整机切到局部、从主机切到配件、比较两个对象，或跨镜延续同一动作时使用。
+Use when cutting from full product to detail, main unit to accessory, one product to another, or across a continuing action.
 
-**怎么拍**
+**How to shoot it**
 
-切点前后沿用同一可读状态或运动方向，特写保留一个共同的产品参照；需要跳时就明确交代。
+Carry a readable state or direction through the cut and keep one product landmark in the close-up. Signal an intentional time jump.
 
-同机换部位时，沿可辨轮廓移过去，或在前镜带到目标后再切近。比较两件物体时，先把需要比较的位置放在相近的画面位置与尺度，让视线留在同一处看差异。切到新对象时，也可先用同框交代归属，再让其中一件承担主动作。按要说明的关系选一种即可。
+For a new detail on the same product, follow a recognizable outline or bring attention to the detail before cutting closer. For a comparison, put corresponding features at similar screen positions and scales. To introduce an object, first show its relationship in a two-object frame, then let one object carry the action. For a move across framings, show most of the travel wide and cut close near the stop. Match opening angle, fixed end, and contact object across the cut.
 
-动作跨景别时，主要行程留在全景，贴近止点切局部。切前后对齐真实开合角、固定端和接触对象。
+**How to check it quickly**
 
-**怎么快速验证**
-
-用已有预览静音原速连看切前到切后。遮住分镜文字，能指出刚才在看哪一处、现在多看懂了什么。若需要口头解释，先调整前镜落幅、切入位置或删去重复特写。
+Watch through the cut at speed with sound off. Identify the preceding point of attention and the new information without the storyboard. If unclear, change the outgoing framing, entry angle, or remove a redundant close-up.

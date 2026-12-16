@@ -1,5 +1,5 @@
-# 会话入口
+# Session entrance
 
-本技能在当前客户端会话中执行。交互会话已打开时直接继续，不再另起模型会话，也不指定模型供应商。图生只使用客户端已配置的接口。
+This skill is performed in the current client session. Interactive sessions continue directly when they are open, no more model sessions and no model suppliers are specified. Only the configured interface of the client is used.
 
-正式测评按当前会话的实际模型和实测墙钟记账。
+The official measurement is recorded on the basis of the actual model of the current session and the measurement of the wall clock.

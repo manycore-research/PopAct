@@ -1,13 +1,13 @@
-# 成片检查
+# Scene check.
 
-- **建筑与街道**：对照层间高差、檐下深度、洞口负形、柱列节奏、檐口厚度和街尾收缩。桥、梯、平台两端均看落点；根据侧视或剖面核对桥洞、门洞和通道确实贯通。实例瓦片和栏杆前，先验证屋顶剖面和栏板疏密在主视中的投影。
-- **山地与植被**：从原图区分近岸林缘、中坡冠层、远山轮廓、裸地或水面。按坡面高度、冠幅、树高和局部簇密度散布，近树做分枝和冠间漏光，远树形成连续但有起伏的林冠。以同机位裁切检查该露出的河岸、天空、道路以及原图中的遮挡；树根抽样用实际地表求交。
-- **室内与开口**：从地面标高、墙厚和楼板建立围合，按原图核对楼梯首末步、梯段方向、转折和顶面开口。在剖面检查净高和平台承接。参考中的窗光与阴影边界同时用于核对开口位置及光源方向。
-- **产品与陈列**：校准瓶体肩线、泵头或盖体、标签绕轴角度、横放物的有向轴和支撑面。对叠放纸张、台面边缘及间隙保留可见厚度；检查曲面的文字拉伸、接缝、镜面反射和遮挡顺序。
-- **光与表面**：固定参考相机后先匹配主光方向、反差、受光与遮光分区；再对照粗糙度、纹理尺度、反射形状和渐变，避免用涂黑材质遮盖错误洞口。保留可编辑光源和材质节点。
+- ** Architecture and Streets**: High inter-clan differentials, depth of sub-crowding, negative shape of the hole, column rhythm, height of the cork and contraction of the end of the street. Bridges, ladders, platforms at both ends of the line; Check the bridge hole, the door hole and the passageway on the basis of a side view or profile. An example of a tile and a fence is preceded by a verification of a projection of the roof profile and plate in the main view.
+- ** Mountain and vegetation**: Distinguishing from original maps of near-shore forest boundaries, central slope coronals, long-mountain contours, nudity or water surface. Dispersed by the height of the slope, the crown, the tree height and the density of the local clusters, the near trees provide the branches and the mid-caps, and the far trees form successive, but up and down, crowns. A co-location to check the banks of the open river, the sky, the road and the cover of the original image; Root samples are given on the physical surface.
+- ** Indoors and openings**: perimeters from the top of the ground, wall thickness and floors to check the first steps of the stairs, the direction of the steps, the turns and the openings on the top, as shown in the original image. Check for clean heights and platform receivers in the profiles. The reference window and the shadow boundary are used to check the opening position and light source direction.
+- ** Product and display**: calibration of bottle shoulder lines, pump head or cap, labeled axis angles, crossed axis and support surfaces. Keep visible thickness for stacked paper, surface edges and gaps; Checks the text stretching, stitching, mirror reflection and shielding order of the curve.
+- **Light and surface**: fixed reference camera followed by main light orientation, reverse, light-receiving and shaded partitions; By contrasting roughness, texture scale, reflecting shapes and gradients, black-coloured material is avoided to cover the wrong hole. Keeps the editable light source and material nodes.
 
-整图和局部用同一渲染版本生成。局部区域 JSON 采用左上原点的归一化边界，例如 {"岸坡与林缘":[0.45,0.4,0.95,0.8]}。
+The whole figure is generated in the same rendering version. Locally, JSON uses the normalized boundary of the top left point, e.g. {"Stands and edges of the forest": [0.45, 0.4, 0.95, 0.8]}.
 
-    python scripts/preview_pair.py 参考图.png 主视预览.png 并排图.png --regions 区域.json
+    python scripts/preview_pair.py reference.png main-view.png side-by-side.png --regions regions.json
 
-有明确锚点时可运行 check_landmarks.py；支撑、洞口、间距等用 check_geometry.py，传入与当前工程一致的具名对象和检查定义。脚本的局部通过记录只覆盖实际抽查项。
+Run check_landmarks.py when there is a clear anchor; check_geometry.py for support, hole, spacing, etc., to enter a name object and check definition consistent with the current project. The part of the script only covers the actual sample items through the record.

@@ -1,17 +1,13 @@
-# 微距很漂亮但认不出部位
+# Use a macro shot to reveal detail
 
-**适用条件**
+**When to use it**
 
-材质、接缝、孔阵或按键需要近看。
+Use for material, seams, hole patterns, or controls that need a close view.
 
-**怎么拍**
+**How to shoot it**
 
-让局部保留一个已出现的轮廓、孔位或按钮作参照。焦平面覆盖要同时比较的边缘；必要时用短移显露纹理。
+Keep a previously visible edge, opening, or button as a landmark. Focus across edges that need to be compared and use a short move to reveal texture. When pushing in after an opening, keep the exposed frame or mating face near its original screen position. Clear the occluding layer before changing angle and stop where both layers can read. Pull back along the same seam, grain, or hinge and retain a recognizable turn.
 
-拆开后推进时，可把刚显露的孔、边框或配合面留在同一视线附近，让它从整机中的小形状逐渐占满画幅。先拉开遮挡层，再改变观察角度；需要看层序时停在仍可读出两层的距离。
+**How to check it quickly**
 
-从接缝、层纹或铰链退回整机时，沿同一条边保住转折点，确认观众能在全景重新定位刚才的纹理。
-
-**怎么快速验证**
-
-把特写和相邻全貌放在一起，看能否指出局部位置并读出新增细节。
+Put the macro beside the adjoining full view. Identify its location and what additional detail it shows.

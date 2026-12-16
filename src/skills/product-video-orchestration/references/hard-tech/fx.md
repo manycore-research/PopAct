@@ -1,7 +1,7 @@
-# 视觉效果
+# Visual Effects
 
-说明有依据的内部过程时，可在同一壳体视角局部显露内部并叠加流线。流线要指向明确，过程结束后恢复整机。资料不足时改展示可见层次。
+When describing a well-founded internal process, the interior can be shown in part from the same shell's perspective and the flow line is superimposed. The flow line should be clear and full process restored after the process. If information is not available, the visible level is shown.
 
-屏幕亮起、指示变化可作为动作完成的信号。先交代初始状态，再展示变化并留出辨读时间。数字、图标、端口配色取自目标产品；短行程的辅助标线应相对于外壳稳定。
+The screen is lit up and the changes indicated can be used as a signal for action. First the initial state, then the change is displayed and reading time is allowed. Numbers, icons, port colours taken from the target product; The support line for a short journey shall be stable relative to the shell.
 
-表现工具作用时，让工具尖端、接触材料与局部碎屑同时可读；在缺乏材料或功能依据时，仅展示有依据的机构运动。
+(b) Showing the tool ' s impact by allowing it to be readable at the same time as the tool ' s tipping point, the contact material and the local shredding; Where there is a lack of material or functional basis, only evidence-based institutional campaigns are displayed.

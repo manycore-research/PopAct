@@ -1,17 +1,15 @@
-# 镜头都很舒缓，想用快慢和停留创造节奏
+# Create contrast in pacing
 
-**适用条件**
+**When to use it**
 
-主体、灯光或机位持续慢移，每一镜强度相近。片中有产品显露、动作到位、功能反馈或可做强调的画面变化。
+Use when product, camera, or light moves at similar intensity through every shot.
 
-**怎么拍**
+**How to shoot it**
 
-先在分镜圈定两个时刻。一个是画面信息最快变化的位置，另一个是要让观众停下来读清结果的位置。让最有力的一拍承担结构或功能揭示，其余镜头可用较小的动作接续。例如外壳展开后切到按键短行程，镜头先对准键缘，侧光让下压和回弹可读；只有闭合外观依据的单品可轻转至标签正面再停住。动作幅度按成片景别判断，特写里一次清楚的位移就够。
+Mark the fastest information change and a distinct hold where the result can read. Use the strongest beat to reveal structure or function and smaller motions between beats. Show a short key travel after a shell opens, including depression and return in grazing light. A rigid product can turn just enough to present its label and hold.
 
-- 操作或装配适合短促触发。接近时保留可观察的预备动作，空行程可以快，贴合或到位时收速。结果稳定后留出可读时间。
-- 外观工艺可以由安静的整机切到短而准的细节揭晓。用变速推拉、一次状态切换或窄光短促扫过实现重音，回落后保持表面可读。也可用一次缓慢积累配合短揭示。
-- 调实际位移曲线、帧间距和切点。让速度峰值放在主体仍易辨认的位置，切点延续共同部位或运动。重复用相同速度、相近景别或相同灯光变化时，合并信息重复的镜头。
+For assembly, retain visible preparation, move quickly through empty travel, ease into contact, and hold the result. For finish, cut from a quiet full view to a short detail reveal, use a variable-speed move, state change, or narrow sweep, and keep the surface readable afterward. Adjust position curves, frame spacing, and cuts. Keep the peak readable and carry a shared part or action across the cut. Combine repetitive beats.
 
-**怎么快速验证**
+**How to check it quickly**
 
-原速静音播一遍，能指出最有力的一拍、动作完成的时刻和最后看清的结果。逐帧查看最快处和止点，确认速度变化没有让关键动作难以辨认。只需调整时序时先移动关键帧和停留，复播受影响片段。
+Play silently at speed. Identify the strongest beat, completion time, and final result. Step through the fastest frame and stop. When changing timing alone, move keys or holds and replay the affected section.

@@ -1,15 +1,13 @@
-# 屏幕或标识被反光洗掉
+# Keep labels and screens readable through reflections
 
-**适用条件**
+**When to use it**
 
-界面、品牌字或按钮字样要在成片画幅辨认。
+Use when an interface, brand mark, or control label must read at delivery size.
 
-**怎么拍**
+**How to shoot it**
 
-让主反射移出文字和屏幕中心，沿外壳边缘保留小面积亮带；有依据的显示状态从同一画面体系呈现。
+Move the dominant reflection away from the text and display center. Keep a small highlight along the housing edge. Preserve supported display states. For a bottle, sweep from cap mark to shoulder and clear the front label before it appears. Slow until the viewer can read it.
 
-让扫光从盖标带到瓶肩，正面文字出现前将高光移出字区；产品减速，按展示尺寸读过文字再切。
+**How to check it quickly**
 
-**怎么快速验证**
-
-按成片大小看灭屏、亮屏或反光最强的一帧，核对字和边界是否可读。
+Inspect the unlit, lit, or strongest-reflection frame at delivery size. Check lettering and boundaries.

@@ -1,17 +1,15 @@
-# 拆装与到位
+# Time the stages of a mechanical action
 
-**适用条件**
+**When to use it**
 
-需要展示内部构成、模块更换或实际装配关系，并有可分开的部件、可辨认的配合面和止点。
+Use for internal construction, module replacement, or assembly with separable parts, mating faces, and stops.
 
-**怎么拍**
+**How to shoot it**
 
-起幅让配合双方同框，以固定件的边作尺度。背景明度放在外壳与内件之间，外壳留宽反射，把窄边光留给将显露的内层。镜头先移到能看见层距的斜侧位并停稳，领头件沿真实轴让开，后续层依次跟进；让空行程快过、最后一层显露时收速。此时内缘接光，层厚、倒角和间距同时可见。讲内部就沿开口切近；讲回装就在最后接触后留住合缝，下一镜从同一闭合姿态接起。
+Frame both sides of the fit and use the fixed edge for scale. Put backdrop lightness between shell and inner part. Give the shell a broad highlight and reserve a narrow one for the inner layer. Settle at an oblique view that shows spacing. Move the lead part on its actual axis and stagger the following layers. Cross empty space quickly and ease into the last reveal. Cut close through the opening for internal detail, or hold the seam after contact for reassembly and continue from the closed state.
 
-只给需要独立运动的组设局部轴。遇到贴合或穿插查[接触明细](contact.md)；确需强调到位时查[事件用光](light-cue.md)。能核实产品自身反馈时才改变指示状态。
+Give local axes to independent groups. A static repeat can anchor neighboring staggered movements. Concentrate the hold and accent on contact, the upper limit, or reset. Show product feedback only when supported. [Contact](contact.md) · [Event lighting](light-cue.md)
 
-阵列可保留一组静止件，邻组依次动作；压缩过渡行程，把停顿与强调光集中在一次接触、最高位或复位。
+**How to check it quickly**
 
-**怎么快速验证**
-
-只播展开起点、最清楚时刻和最后一次接触附近；各层先后可读，止点无过冲和穿插。
+Replay the start, clearest reveal, and final contact. Check layer order, clear stops, and freedom from overshoot and intersection.

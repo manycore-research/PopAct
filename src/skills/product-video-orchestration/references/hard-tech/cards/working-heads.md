@@ -1,13 +1,13 @@
-# 同一主机换件后能做什么
+# Show what interchangeable heads do
 
-**适用条件**
+**When to use it**
 
-主机和两种以上工作件可辨，参考图或资料能说明它们共用的接口。展示实际作用时还应有对应依据。
+Use when the main unit and two or more verified heads share an identifiable interface.
 
-**怎么拍**
+**How to shoot it**
 
-把主机接口固定在同一画面位置，斜侧位先看清原工作面。背景沿用机身的次色，压住无关配件；一条侧光在原件的齿尖或刃缘留下窄反射。原件沿接口退出时相机守住固定端，新件从相同方向进入，空行程可快，靠近止点时减速。到位后沿新工作面短移，让反射交代它不同的宽度、开孔或纹理。停在差别最清楚的角度，再接经资料核实的作用结果；接口证据不足时，改用同位置的外形对照。
+Lock the interface position in frame and show the original working face from an oblique view. Use a secondary body color for the background and a narrow side reflection on teeth or a cutting edge. Hold the fixed end as the first head exits on the real axis. Bring in the new one from the same direction and slow near the stop. Move along its working face to show width, openings, or texture. Hold the difference, then show the supported outcome. If the connection is unclear from the source, use a matched shape comparison.
 
-**怎么快速验证**
+**How to check it quickly**
 
-遮住文字，能指出共用部位、换入件和两种工作面的差别；若只能核实适配，只展示配置差别。
+Hide captions and identify the shared interface, arriving part, and differences. If only fit is supported, show configuration differences.

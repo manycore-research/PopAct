@@ -1,73 +1,73 @@
-# 按品类、卖点和模型比例选拍法
+# Selectivity by type, selling point and model
 
-## 品类给默认方向
+## Class to Default Direction
 
-| 本段拍什么 | 没有指定卖点时，先找什么 |
+| What's this part about? | When there's no point in selling, what do you want first? |
 |---|---|
-| 包装与容器 | 正面识别、标签与罐口。图中只有闭合外形时，先讲外观。 |
-| 硬件与操作设备 | 可指认的控制区、接口或工作端。可见反馈有依据时可讲功能。 |
-| 穿戴、眼镜与饰品 | 佩戴轮廓、表面工艺或佩戴连接处。 |
-| 独立部件与配件 | 先认出这件东西。有参照物可讲位置，有配合面和路径可讲装配。 |
-| 同系或套装 | 共同设计、可见差异、各件位置。切到其中一件时按该件重新判断。 |
-| 其他单品 | 从最容易辨认的面找一项可见变化。 |
+| Packaging and packaging | Positive identification, tags and cans. Only in closed appearances are shown in the figure, starting with appearances. |
+| Hardware and operating equipment | A designated control area, interface or working end. Visible feedback is useful when it is justified. |
+| Wearing, glasses and accessories. | Approximation, surface process or wear a connection. |
+| Independent parts and accessories | Recognize this thing first. Reference can be made to location, interface and routing. |
+| Symptoms or packages | Co-design, visible differences, location of items. When one of these items is cut, it is rejudged accordingly. |
+| Other Monuments | Looking for a visible change from the most visible face. |
 
-## 从本次商品输入推荐风格
+## Enter recommended style from this commodity
 
-将表中商品线索与风格配对，判断哪一组最能形成属于这件商品的记忆画面。有指定卖点或风格时固定该项，选择另一项。首份分镜只需一句创意方向。下方主卡与[风格编排库](style.md)的路线可同时取用，按实物能拍出的动作和显露关系决定顺序。
+Matching the table ' s commodity trails with styles to determine which group is best able to create a picture of what belongs to the commodity. Sets the item when you have a given point of sale or style, and selects another one. The first storyboard requires just one creative direction. Next Master Card and [ Style Gallery](style.md) The route can be accessed at the same time, in order of action and visibility that can be captured physically.
 
-| 输入里最强的线索 | 优先方向 | 哪种情况值得换方向 |
+| Enter the strongest clue in the file | Priority orientation | What kind of situation is worth changing? |
 |---|---|---|
-| 有清晰印面的瓶罐、包装、整机或多色 SKU，重点是准确选购 | 清洁电商，先认清产品与辨色面 | 系列差异集中于色块或轮廓时选图形与色块；有可信的玻璃壁、压印或涂层细节且它是主卖点时选微距工艺。 |
-| 腕表、首饰、音响或小家电有独特边缘、金属加工面或表面反射 | 微距工艺，让具体表面占据主镜 | 整体剪影比局部更有识别度时选暗棚发布。表面细节源图太小则用清洁电商展示可确认的外形。 |
-| 机械件、折叠设备、模块产品，具有独立部件、真实轴线和两种可核实状态 | 工程解析，以展开、啮合或变姿为高潮 | 只有外观图且接口未知时，选暗棚发布或清洁电商讲外形；配件独立可辨而装配关系未知时可用桌面定格讲套装。 |
-| 灯具、家电、工具或互联设备，有安装位置或可见作用对象 | 无人使用场景，让观众看到产品怎样改变环境 | 有同条件的输入输出、可复现的现象且比较是卖点时选实验实证。只有外壳时回到可见造型。 |
-| 桌面套装、收纳件或系列配件，位置、数量、匹配关系构成卖点 | 桌面定格，让单件依次组成整体 | 重点在款式差异和品牌色时选图形与色块；重点在真实工作部件如何换入时选工程解析。 |
-| 织物、木作、玻璃或复合材料，输入给出了原料与成品的真实关系 | 材料叙事，把微观特征接回成品 | 只有成品表面可见时选微距工艺；形状本身能产生尺度误认且适合发布调性时，可选超现实概念。 |
-| 耳机、扬声器或有辨识度的操作机构，给出了可用声轨或可信动作声 | 声画节奏，按动作、声音和停顿组织镜头 | 无声音依据时，依据外壳工艺或机构改选微距工艺、工程解析。 |
+| Cans, packaging, full print or multicolor SKU with clear face, with emphasis on exact purchase | Cleaning electrician, identify the product and the colored side. | Select the graphics and the colour blocks when the series differences are concentrated on the colour blocks or contours; A micro-spacing process where there are credible details of the glass wall, stamp or coating and it is the main point of sale. |
+| Wristwatch, jewellery, sound or small household electricity with unique edges, metal processing surfaces or surface reflections | Micro-range process, with specific surfaces taking over the main mirror | When the whole clipping is more visible than the local one, it is published in the dark shed. The surface detail source map is too small to use a cleaner to display an identifiable shape. |
+| Mechanical parts, folding equipment, modular products with stand-alone components, real axes and two verifiable states | Project resolution, culminating in expansion, condensation or morphation | Only when the visual chart and interfaces are unknown, choose the dark shed to be published or the cleaning electrician to speak for the outside; A desktop set-up will be available when the parts are independently identifiable and the assembly relationship is unknown. |
+| Lights, power, tools or interconnectivity, with location or visible object | No one uses the scene to show the audience how the product changes the environment. | An input/output with the same condition, a replicable phenomenon, and a comparison with the test evidence at the point of sale. Only the shell returns to the visible shape. |
+| Desktop suite, receipt or series of accessories, location, quantity, matching relationship forming the point of sale | Desktop set-up so that a single piece is in order of the whole | The focus is on the selection of graphics and colour blocks in the event of differences in style and brand colours; The focus is on how to select project resolution when real work components are exchanged. |
+| fabrics, wood, glass or composites, input giving a true relationship between the raw material and the finished product | The material, the micro-characterization, the product. | (b) The micro-species process when the surface of the finished product is visible; Shapes themselves can select super-realistic concepts when they create a measure misperception and are suitable for the release of modems. |
+| Headphones, loudspeakers or recognized operators, giving available audio tracks or credible action | Sound drawing rhythm, action, sound and pause tissue. | When there is no sound basis, the micro-range process is re-selected and the project is deconstructed on the basis of a shell process or an institution. |
 
-## 卖点和画面依据选一张主卡
+## Sold points and images based on a master card.
 
-| 这一段要看懂什么 | 主卡 | 需要看见或核实什么 | 可直接采用的拍法 |
+| It depends on what you understand. | Main card | What do you need to see or verify? | Directly available |
 |---|---|---|---|
-| 整体怎样辨认 | [轮廓与姿态](cards/product-reveal-motion.md) | 明确的外形、主面或有辨识度的开口 | 让最有辨识度的一面从侧影转入柔侧光；在识别面停住，沿它切近。 |
-| 标识或控制区在哪里 | [识别面与局部](cards/detail-sequence.md) | 标签、按钮、孔阵或其相对位置 | 先把目标放回整机定位，再沿同一边或轴靠近。亮带退到文字或键缘旁，在局部读清时停。 |
-| 表面为什么值得近看 | [材质与反射](cards/light-transition.md) | 真实纹路、倒角、曲率或透明层边缘 | 固定机位让亮带横过纹路，或让曲面转过固定反射卡。亮带收窄处停，给本色留一块干净区域。 |
-| 各部件如何配合 | [拆装与到位](cards/mechanical-timing.md) | 独立部件、配合双方、可信路径和止点 | 固定配合件，斜侧位看层距；活动组沿装配轴错时让开，侧光擦到刚显露的内缘，接触时收速。 |
-| 操作后哪里发生变化 | [触发与反馈](cards/functional-action.md) | 可核实的动作及可见结果；资料不足时拍已有状态 | 固定端和活动件先同框，机位先到；顺动作切到有依据的反馈，强调光在结果可见时回落。 |
-| 小件多大、属于哪里 | [参照物与单件](cards/context.md) | 盒体、整机、接口或实际承托物能和单件同框 | 先让小件和承托同框，以明暗分出边缘，再靠近细节；保留同一个盒角或接口作参照。 |
-| 多款或整套怎样比较 | [代表款与系列](cards/variant-sequence.md) | 真实款式差异或可确认的套装成员 | 让可比部位占据相近位置与尺度，逐件接替；固定基础光和背景，差异读清后再拉开看整套。 |
-| 共用主机换件后工作面怎样改变 | [换件与用途](cards/working-heads.md) | 共用接口、不同工作件，演示用途时核实作用 | 固定主机与机位，工作件沿真实接口退出、换入；用侧光读清两个工作面的差异，再交代作用结果。 |
-| 机身怎样变成另一种使用姿态 | [使用姿态切换](cards/working-pose.md) | 支点或滑轨、起止状态、显露的工作面 | 斜侧位保住支点，让活动端经过止点前收速；光照到新露出的工作面后切近。 |
-| 功能在内部从哪里发生、作用到哪里 | [内部作用路径](cards/hidden-path.md) | 入口、作用点或输出端及其作用关系 | 从整机入口接近，沿一条有依据的路径跟到作用点；用一种可区分的强调色指路，落回实体结果。 |
-| 外形与内部占位或配合面有什么关系 | [外形与配合](cards/form-fit.md) | 内外结构可对位，或可见承托、贴合与层厚 | 从共用边略偏轴取景，让两轮廓在画面中先分开后对齐；侧光读出边厚，沿这条边回整机。 |
+| How do you identify the whole thing? | [ Outline & Posture](cards/product-reveal-motion.md) | Clear shape, main face or recognized openings | Let the most visible side move from the side shadow to the soft sidelight; Hold on to the identification, close to it. |
+| Where are the markings or control areas? | [Identified Faces and Locals](cards/detail-sequence.md) | Labels, buttons, cleavages or their relative position | Put the target back in full position, then approach the same side or axis. The flashbelt goes back to the edge of the text or the key and stops when the local reading is clear. |
+| Why is the surface worth looking at? | [ Materials and Reflections](cards/light-transition.md) | Real trajectories, inverts, curvatures or the edges of the transparency layer | The fixed position allows the light band to cross the texture, or the curve to pass through the fixed reflection card. Stop in a narrow band and leave a clean area for the proper color. |
+| How are the parts working together? | [ Disassembly and put in place](cards/mechanical-timing.md) | Independent parts, co-operating parties, credible paths and stop points | (c) Fixed coupons, slant viewing margins; The activity group moves away when the assembly axis is wrong, and the side-lights reach the newly exposed inner edge, velocity upon contact. |
+| What changed after the operation? | [ Trigger and feedback](cards/functional-action.md) | Verifiable actions and visible results; Take a picture of the state when it's not enough. | The fixed end and the liveware are the same and the space is the first to arrive; To move to evidence-based feedback, emphasis is placed on the light coming back when the results are visible. |
+| What's the size of the small piece? Where does it belong? | [ Reference and Individual](cards/context.md) | Box, full project, interface or actual carrying power in the same box as one piece | First, small pieces and a frame of support to separate the edges in a clear and dark manner, and then to approach the details; Keeps the same corner or interface for reference. |
+| How do you compare multiples or packages? | [ Representations and series](cards/variant-sequence.md) | Real-style differences or identifiable package members | (a) To place comparable areas in close proximity and scale and to replace them on a case-by-case basis; The base light and background are fixed, the differences are read and then the whole set is pulled. |
+| How do you change the workspace after sharing the mainframe change? | [ Exchange and Use](cards/working-heads.md) | Shared interfaces, different work sheets, verification of effects during demonstration | (a) Fixed mainframe and space, with work packages exited and converted from the real interface; Read the difference between the two work surfaces with a side-ray and then explain the effect. |
+| How does the fuselage turn into another form of use? | [ Use attitude switch](cards/working-pose.md) | Pivot or slide, stop state, visible work surface | (b) The slant is maintained to keep the end of the activity at a cut-off point; The light is close to the new job. |
+| Where does the function take place inside? Where does it work? | [ Internal action path](cards/hidden-path.md) | Entry, action or output end and their relationship | Approaching the full process entrance, following a valid path to the action point; Using a distinguishable focus of colored direction, the result is returned to the entity. |
+| What does it have to do with internal presence or co-operation? | [ Appearance and co-operation](cards/form-fit.md) | Internal and external structures can be placed, or visible support, fit and thick | (a) Slightly axle from the common edge, so that the two contours are separated and aligned in the image; The sidelight reads the edge thick and follows this side back full produd. |
 
-选卡时先试着说出动作前后多看清了什么。结构或功能可核实时用真实部件行程；只能看见外形时用整件转姿或配件比较。主动作承担关键显露，其余物体可静止、错时进入或承接落幅。两张卡都适用时，以观众最终要辨认的事实决定。例如盒盖打开以展示转轴配合，选拆装；要说明小件在盒内的位置，选参照物。同一包装只拍标签时选识别面。若给定资料看不到内部，保持可证实的开口姿态或改拍外形。
+Try to tell me what you see before and after the action. (a) A true part process when the structure or function can be verified; Only the whole of the body or accessories can be compared when the shape is seen. Active undertaking of critical disclosure, with the remaining objects able to enter or take over in a static, faulty manner. When both cards are applicable, they are determined by the fact that the audience is ultimately to be identified. For example, the box covers are opened to show a co-axis and to choose to dismantle; To indicate the position of the small item in the box, select the reference. The same packaging will be marked only on the label. If the given information is not visible, maintain a verifiable opening gesture or re-formulate.
 
-## 给主卡选一种视觉方向
+## Select a visual direction for the main card.
 
-主卡决定观众要看懂什么，下表把它变成能拍的画面。选与当前商品的形体、表面和气质最相称的一行，写进已有分镜。底色从商品取依据，基础光保本色，变化集中在需要观众看见的位置。
+The main card determines what the audience wants to know, and the next table turns it into a picture that can be taken. Select the row most appropriate to the shape, surface and gas of the current commodity and write in the storyboard. Underground colours are based on commodities, basic light protection, and changes are concentrated in positions that need to be seen by the audience.
 
-| 商品线索与方向 | 可直接采用的造型、动效与剪辑 |
+| Commodity trails and directions | Directly available models, action and clippings |
 |---|---|
-| 浅色雾面、柔和曲面，清透明亮 | 从壳体阴影取低彩度底色，让背景在亮边后压暗。宽柔光沿弧面逐渐消失，暗侧反射板描出开口厚度。机位贴外缘横移，产品小幅反向转出开口；在内外壁同时可见时稳住。 |
-| 金属、精密拼缝、规则孔阵，强调工艺 | 用中性深浅面给金属提供可反射的形状，强调色取自原有镀层。近景沿加工方向短移，让窄反射跨过倒角，孔内保留暗部。以接缝或孔列作画面接点，从压缩的细节切回可定位的中景。 |
-| 活动机构、多层装配，强调力量与精度 | 固定一组作参照，斜侧构图让两层投影错开。移动件先让位，再沿真实行程加速，到位收住；相机提前进入缝隙可见的角度，内件露出时让局部亮边接力。把最大速度差留给开合或接触。 |
-| 标识、鲜明配色或系列差异，强调图形节奏 | 以包装或机身的一种辅色降彩作大底，鲜色集中在识别面。同尺度、同光线下让各款逐一接替，沿同一标识或轮廓匹配切换；由近到远揭出整组，最后留出阅读标签的稳定画面。 |
+| Light-coloured fog, soft-touched, transparent. | Draws a low colour base colour from the shell shadow so that the background is darkened after the light edge. The broad light gradually disappears along the arc, and the dark-side reflector draws the opening thickness. The space is transposed with a small reverse turn-off of the product; Steady when visible both inside and outside walls. |
+| Metals, precision sutures, rules cleavages, emphasis on process | Provide a reflective shape of the metal with a neutral, deep and shallow surface, with emphasis on colour extraction from the original plating. The peri-view moves in a short manner along the processing direction, allowing narrow reflection across the back angle and keeping the dark side inside the hole. Images are taken from the condensed details back to a positionable mid-view with a stitch or a hole. |
+| Activity structure, multi-layered assembly, with emphasis on strength and precision | A fixed group is referenced, with a slant map that staggers two layers of projection. Movers move first, then speed up along the real process and take them in; The camera enters the visible angle of the gap ahead of time, and the inner part becomes visible with a local bright edge relay. Maximum speed differentials are left for convergence or exposure. |
+| Identification, visible colour or series differences, with emphasis on graphic rhythms | Colours are based on a colour complementary to the packaging or fuselage, and the colour is concentrated on the identification surface. Subsections are replaced on a case-by-case basis on the same scale, in the same light, to be replaced with the same marking or contours; The whole group is exposed from near to far away, leaving a stable image of the read label. |
 
-混合材质按本镜最需要辨认的界面选，例如金属按钮嵌在雾面壳上，可让金属出现窄亮带，同时保留壳体的宽缓明暗。多种方向都适用时，选在实际画幅下更能显出该商品独有细节的一种。遇到具体难点再读[美术指导](art-direction.md)或[配色拍法](cards/product-palette.md)。
+Mixed materials are selected by the interface most in need of identification in the mirror, such as metal buttons embedded on the mist crust, which allows the metal to have a narrow light belt while keeping the shell wide and dark. When the various directions are applicable, the choice is made by the actual painting that shows the unique details of the commodity. Read it again when it's difficult.[ Art director.](art-direction.md) or [ Colour matching](cards/product-palette.md).
 
-## 模型比例定机位
+## Model ratio reservation
 
-按当前拍摄对象的姿态和局部轴看长宽厚。只有单张图时根据可见面和遮挡定角度，隐藏的厚度留作未知。以下是起始机位，优先保住主卡所需的对位、文字、内孔或作用点。
+The size of the current target and the local axle are wide. Only a single chart is left unknown on the basis of the thickness of the hidden in terms of which it can be seen and hidden in an angle. The following is the starting slot, with priority given to the level, text, inner hole or function point required for the master card.
 
-| 形态线索 | 起始机位与调整 |
+| Form Thread | Start position and adjustment |
 |---|---|
-| 薄片、大正面 | 正面读标识，略偏轴线才能读侧厚。把高光移至侧缘。 |
-| 细长、主轴明显 | 斜侧沿长轴展开，两端关系重要时同时入画。特写沿轴接到工作端。 |
-| 浅厚、短罐或盘体 | 斜上方同时看顶沿和侧壁；开盖时让投影分离，读字时回到识别面。 |
-| 紧凑立体 | 从两个相邻面认出体积，以边角或键位衔接微距。 |
-| 环形、展开或有贯通开口 | 从能分开内外缘或两臂的角度起镜，转到负空间最清楚时收速。 |
+| Smash, big head. | The front reading mark is slightly off-axis to read the side thickness. Move the high light to the side. |
+| It's long, it's clear. | The slope spreads along long axes, and when the relationship is important, both ends are shown simultaneously. The close-up leads to the working end along the axis. |
+| Light, short cans or discs | (a) The top of the slope, with both the top and the side wall; The projection is separated when the cover is opened, and the word is read back to the identifier. |
+| Tight 3D | Recognition of volume from two adjacent sides, with a side corner or a key-level connection to the microspecies. |
+| Rings, roll-up, open-up. | From the point of view of being able to separate the outer and outer edges or arms, it moves to negative space at the most clear speed. |
 
-细长薄件拍纹路可沿轴，拍铭牌可转正面。套装先保各件相对位置，再按代表单件选角。画面占幅取决于要同时看清的对象。
+Threads can be printed along the axis, and signs can be drawn to the front. The package first keeps the relative position of each package and then selects the corner by a single item of representation. The image is based on the person to be seen at the same time.
 
-主卡统一保留「适用条件、怎么拍、怎么快速验证」。表格用来选卡。选定后读主卡的「怎么拍」，用它编排光影变化、运镜连贯、模型动效、视频节奏、配色层次和分镜间的衔接关系。镜内看相机怎样跟住主体，跨镜看前一镜留下什么线索、后一镜如何接续或形成对照。需要选择切点时查[分镜衔接](cards/continuity.md)。同卡在本片复用时沿用已读内容，专题明细按需展开。另见[专题明细](details.md)。
+The main card is kept in "the applicable conditions, how to film, How to check it quickly". Tables are used to select cards. Select the "how to film" of the primary reader card, which is used to organize photo-changes, camera movement consistency, model dynamics, video rhythms, colour levels and lens interfaces. The mirror looks at how the camera follows the subject, crosses the mirror looks at what leads are left in the front mirror, how the back mirror continues or contrasts. Check when you have to choose the cut.[ Mirror Connection](cards/continuity.md). The same card is used for the re-use of the film, and the subject details are developed on an as-needed basis. See also [ Topical breakdown](details.md).

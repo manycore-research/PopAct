@@ -1,13 +1,13 @@
-# 悬空产品像贴在背景板上
+# Preserve depth and spatial relationships
 
-**适用条件**
+**When to use it**
 
-悬空、旋转或拆解镜头，后壳与背景轮廓或投影挤在一起。
+Use for a floating, rotating, or exploded product whose rear shell merges with the backdrop or shadow.
 
-**怎么拍**
+**How to shoot it**
 
-挑运动中离背板最近或画面留白最小的姿态，用侧视核对真实净距。固定关键帧和相机，只后移背板做一次对照，再决定是否调整分离、背景明暗或机位。需要贴合的支撑位置保留接触影。
+Find the pose nearest the backdrop or with the least visible margin. Check real clearance in side view. Keep the key pose and camera fixed and move the backdrop alone for comparison. Decide whether to adjust separation, backdrop value, or camera. Keep contact shadows where support is intentional.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排看成片机位和侧视，分别检查轮廓留白、投影归属和实际相交。运镜或展开发生遮挡变化时，只短播风险区间。
+Compare delivery and side views for silhouette margin, shadow source, and intersection. Replay only the interval when the move changes occlusion.

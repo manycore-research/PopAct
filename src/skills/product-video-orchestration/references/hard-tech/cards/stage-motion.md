@@ -1,13 +1,13 @@
-# 用舞台变化带出产品
+# Coordinate movement in the set
 
-**适用条件**
+**When to use it**
 
-想要更强的空间层次、阵列节奏或揭晓感，卖点可以借助布景里的一个形状或固定参照。
+Use when a set shape or fixed reference can add depth, repetition, or reveal timing.
 
-**怎么拍**
+**How to shoot it**
 
-选与产品有联系的一种舞台形状，例如由外壳轮廓得到的开口、由端口阵列得到的重复轮廓。用少量独立背景物或可移动的遮光片完成一次变化，例如打开一条光缝、让结构错时退开、背景阵列依次立起。产品在遮挡最少、前后景分离最清楚的一刻显露。灯光以背景或台面局部变化来接动作，舞台停下后给主体留一个安静的成品画面。
+Choose a product-derived shape, such as an opening from the shell or repeated ports. Use a few independent set pieces or moving flags to create one change, such as a slit of light, a staggered retreat, or a rising row. Reveal the product when occlusion is minimal and depth is clearest. Use a small background or platform light change to follow the action, then leave a quiet finished frame.
 
-**怎么快速验证**
+**How to check it quickly**
 
-用同机位的变化前、中、后三帧检查主体是否被遮住、舞台是否抢过卖点、支撑与投影是否可信。短播确认第一眼能认出产品，变化结束后还有时间读主角。
+Compare fixed views before, during, and after. Check occlusion, hierarchy, support, and shadows. Play briefly and confirm the product reads first and gets a clear hold.

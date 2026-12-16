@@ -1,9 +1,9 @@
-# PopAct 工程 API
+# PopAct scene project API
 
-建场步骤、条件和产物使用[建场入口](../SKILL.md)。脚本命令从包内 blender/ 目录解析。
+Use the scene-build entry point for steps, conditions, and deliverables. Resolve script commands from the package's `blender/` directory. [Scene build](../SKILL.md)
 
-- 用 create_project(generating=true) 和 open_project 开始；已有项目用 set_scene_generation。get_active_scene 返回工程修订和对象 ID。按本次输入指定的原型范围查询和放置已有资产。
-- 从产品参考图建场时，先按主体轮廓、孔槽和装配关系选择原生体块或 scene_run_python。首期的盒体、CAD 面板正面贴标使用 [set_part_decal](../references/product-decal.md)。已有资产和图生结果通过 addAssetInstances 放置。
-- 用户提供 Blender 建模调用参数时，通过 get_blender_modeling_workflow 和 map_blender_model 将原建模调用映射到 PopAct；旋转体和拱墙的参数映射见[截面 API](../references/profile-modeling.md)。原截面、网格或材质需要 Blender 时，执行相应的 Blender 步骤，通过 import_local_model 和 update_scene.addAssetInstances 放置产物。保留工作工程和根节点。
-- PopAct 原生对象用 update_scene.addModels 和 changes[].appendParts 组织零件。按实例分配对象 ID，外围布景使用 surroundings。
-- 以 set_view、export_viewport 取得指定修订的视图。通过 get_active_scene 合并现有时间线后用 update_scene.cinematography 保存镜头与角色轨道，以 preview_timeline 核对实际帧。工程在后台建场时，用 export_timeline 检查实际视频帧，并在建场结束前用 export_project_file 保存已验证修订。交付、失败或取消时用 set_scene_generation 结束建场。
+- Start a new project with `create_project(generating=true)`. For an existing project, start generation with `set_scene_generation`. Read its revision and object IDs with `get_active_scene`. Find and place assets within the requested reuse scope.
+- For product references, choose native primitives or `scene_run_python` based on silhouette, openings, and assembly. Use `set_part_decal` for supported flat box and CAD panel decals. Place local and generated assets through `addAssetInstances`. [Product decals](../references/product-decal.md)
+- For user-supplied Blender modeling calls, read `get_blender_modeling_workflow` and map the original calls with `map_blender_model`. When the original profile, mesh, or material requires Blender, complete its modeling step, then place the result with `import_local_model` and `update_scene.addAssetInstances`. Keep the work project and root. [Profile API](../references/profile-modeling.md)
+- Organize native models with `update_scene.addModels` and `changes[].appendParts`. Give each selectable instance its own object ID. Use role `surroundings` for peripheral scenery.
+- Use `set_view` and `export_viewport` to verify views from the intended revision. Read and merge the existing timeline with `get_active_scene` and `update_scene.cinematography`. Verify actual frames with `preview_timeline`. For a project building in the background, inspect exported video frames with `export_timeline`. Save the verified revision with `export_project_file` before ending generation. Close generation with `set_scene_generation` on completion, failure, or cancellation.

@@ -1,13 +1,13 @@
-# 棚景没有产品自己的设计特征
+# Build the set around the product form
 
-**适用条件**
+**When to use it**
 
-产品有辨识度高的开孔、肌理或轮廓，且这个特征值得在全片重复出现。
+Use when the product has a distinctive opening, texture, or silhouette worth repeating.
 
-**怎么拍**
+**How to shoot it**
 
-取一个真实结构做布景母题。从原有几何复制、放大或阵列，用它做前景遮幅、投影或简洁背景，再切回同形的产品本体。让布景退到次要明度，保留空间间隔和可辨轮廓。先用单个轮廓试拍，辨识成立后再扩展。
+Use a real feature as the set motif. Copy, enlarge, or repeat its geometry as foreground framing, shadow, or a simple backdrop. Cut back to the same shape on the product. Keep the set quieter in value and preserve spatial separation. Test one contour before expanding.
 
-**怎么快速验证**
+**How to check it quickly**
 
-并排看布景帧和产品帧。能从同一条轮廓认出两者的关系，整机出现后仍是第一眼所见，产品状态和实际结构没有被混淆。
+Compare set and product frames. Recognize the shared contour and check that the full product still reads first and its actual construction is clear.

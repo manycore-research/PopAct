@@ -1,15 +1,13 @@
-# 开场太像模板
+# Open with a readable product reveal
 
-**适用条件**
+**When to use it**
 
-只有一个明确主卖点，整机、局部或结果都可作为第一镜。
+Use when one clear selling point can open on the whole, a detail, or the result.
 
-**怎么拍**
+**How to shoot it**
 
-选观众最容易辨认、又能给下一镜留出变化的画面。外观可由侧影首次入画，结构可从展开态或正在归位的零件入片，功能可先看触发或先亮结果。情境有辨识价值时，可以让产品进入使用空间。最终片中应能确认产品及部位的位置。
+Pick an opening the viewer can recognize that leaves something for the next shot. Start on a silhouette, an exploded or returning part, a trigger, or the result. If context identifies the product, show it entering its use environment. For a macro opening, connect texture, a locating seam, and the full form with a shared corner or reflection. Add an intermediate framing if viewers cannot locate the detail.
 
-微距开场可依次展示纹理、可定位的连接处、整机。用同一转角或亮边连起来；若观众回看时找不到局部，就补中间尺度。
+**How to check it quickly**
 
-**怎么快速验证**
-
-只看首镜和落幅，分别说出认出了什么、记住了什么；若两镜信息相同，调整其中一镜。
+Compare opening and closing frames. Identify what each establishes and what remains memorable. Change one if both convey the same information.

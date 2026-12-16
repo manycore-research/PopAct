@@ -5,7 +5,7 @@
     {
       "id": 1,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "前后移动",
+      "name": "Dolly in or out",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -42,7 +42,7 @@
     {
       "id": 2,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "圆周环绕",
+      "name": "Orbit",
       "definition_json": {
         "curve": {
           "tp": "ARC",
@@ -92,7 +92,7 @@
     {
       "id": 3,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "固定机位",
+      "name": "Locked-off camera",
       "definition_json": {
         "curve": {
           "tp": "BEZ",
@@ -145,7 +145,7 @@
     {
       "id": 4,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "横向移动",
+      "name": "Lateral tracking",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -182,7 +182,7 @@
     {
       "id": 5,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "垂直升降",
+      "name": "Vertical lift",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -219,7 +219,7 @@
     {
       "id": 6,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "低位仰拍",
+      "name": "Low angle",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -256,7 +256,7 @@
     {
       "id": 7,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "高位俯拍",
+      "name": "High angle",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -293,7 +293,7 @@
     {
       "id": 8,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "鸟瞰环绕",
+      "name": "Overhead orbit",
       "definition_json": {
         "curve": {
           "tp": "ARC",
@@ -343,7 +343,7 @@
     {
       "id": 9,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "俯拍升降",
+      "name": "Overhead lift",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -380,7 +380,7 @@
     {
       "id": 10,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "前后移动",
+      "name": "Dolly in or out",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -417,7 +417,7 @@
     {
       "id": 11,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "圆周环绕",
+      "name": "Orbit",
       "definition_json": {
         "curve": {
           "tp": "ARC",
@@ -467,7 +467,7 @@
     {
       "id": 12,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "横向移动",
+      "name": "Lateral tracking",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -504,7 +504,7 @@
     {
       "id": 13,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "垂直升降",
+      "name": "Vertical lift",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -541,7 +541,7 @@
     {
       "id": 14,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "低位仰拍",
+      "name": "Low angle",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -578,7 +578,7 @@
     {
       "id": 15,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "高位俯拍",
+      "name": "High angle",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -615,7 +615,7 @@
     {
       "id": 16,
       "rule_type": "MOTION_TRAJECTORY",
-      "name": "俯拍升降",
+      "name": "Overhead lift",
       "definition_json": {
         "curve": {
           "tp": "LS",
@@ -652,7 +652,7 @@
     {
       "id": 17,
       "rule_type": "COMPOSITION",
-      "name": "居中构图",
+      "name": "Centered",
       "definition_json": {
         "subjectCenterXRatio": 0.5
       }
@@ -660,7 +660,7 @@
     {
       "id": 18,
       "rule_type": "COMPOSITION",
-      "name": "左三分构图",
+      "name": "Left third",
       "definition_json": {
         "subjectCenterXRatio": 0.3333
       }
@@ -668,7 +668,7 @@
     {
       "id": 19,
       "rule_type": "COMPOSITION",
-      "name": "右三分构图",
+      "name": "Right third",
       "definition_json": {
         "subjectCenterXRatio": 0.6667
       }
@@ -676,7 +676,7 @@
     {
       "id": 20,
       "rule_type": "COMPOSITION",
-      "name": "左侧构图",
+      "name": "Left side",
       "definition_json": {
         "subjectCenterXRatio": 0.25
       }
@@ -684,7 +684,7 @@
     {
       "id": 21,
       "rule_type": "COMPOSITION",
-      "name": "右侧构图",
+      "name": "Right side",
       "definition_json": {
         "subjectCenterXRatio": 0.75
       }
@@ -692,7 +692,7 @@
     {
       "id": 22,
       "rule_type": "SHOT_SCALE",
-      "name": "中景",
+      "name": "Medium shot",
       "definition_json": {
         "subjectAreaRatio": 0.28,
         "subjectTopOffsetRatio": 0.06,
@@ -707,7 +707,7 @@
     {
       "id": 23,
       "rule_type": "SHOT_SCALE",
-      "name": "近景",
+      "name": "Close shot",
       "definition_json": {
         "subjectAreaRatio": 0.18,
         "subjectTopOffsetRatio": 0.05,
@@ -720,7 +720,7 @@
     {
       "id": 24,
       "rule_type": "SHOT_SCALE",
-      "name": "远景",
+      "name": "Wide shot",
       "definition_json": {
         "subjectAreaRatio": 0.075,
         "subjectTopOffsetRatio": 0.25,
@@ -737,7 +737,7 @@
     {
       "id": 25,
       "rule_type": "SHOT_SCALE",
-      "name": "大远景",
+      "name": "Extreme wide shot",
       "definition_json": {
         "subjectAreaRatio": 0.03,
         "subjectTopOffsetRatio": 0.5,
@@ -754,7 +754,7 @@
     {
       "id": 26,
       "rule_type": "SHOT_SCALE",
-      "name": "中近景",
+      "name": "Medium close-up",
       "definition_json": {
         "subjectAreaRatio": 0.38,
         "subjectTopOffsetRatio": 0.05,
@@ -768,7 +768,7 @@
     {
       "id": 27,
       "rule_type": "SHOT_SCALE",
-      "name": "特写",
+      "name": "Close-up",
       "definition_json": {
         "subjectAreaRatio": 0.4,
         "subjectTopOffsetRatio": 0.04,
@@ -780,7 +780,7 @@
     {
       "id": 28,
       "rule_type": "FOCAL_LENGTH",
-      "name": "标准",
+      "name": "Standard",
       "definition_json": {
         "mode": "FIXED",
         "startHfov": 39.59775271,
@@ -790,7 +790,7 @@
     {
       "id": 29,
       "rule_type": "FOCAL_LENGTH",
-      "name": "中长焦",
+      "name": "Medium telephoto",
       "definition_json": {
         "mode": "FIXED",
         "startHfov": 33.39848847,
@@ -800,7 +800,7 @@
     {
       "id": 30,
       "rule_type": "FOCAL_LENGTH",
-      "name": "广角",
+      "name": "Wide angle",
       "definition_json": {
         "mode": "FIXED",
         "startHfov": 54.43222311,
@@ -810,7 +810,7 @@
     {
       "id": 31,
       "rule_type": "FOCAL_LENGTH",
-      "name": "超广角",
+      "name": "Ultra-wide angle",
       "definition_json": {
         "mode": "FIXED",
         "startHfov": 83.97442499,
@@ -820,7 +820,7 @@
     {
       "id": 32,
       "rule_type": "FOCAL_LENGTH",
-      "name": "长焦",
+      "name": "Telephoto",
       "definition_json": {
         "mode": "FIXED",
         "startHfov": 28.84154626,
@@ -830,7 +830,7 @@
     {
       "id": 33,
       "rule_type": "FOCAL_LENGTH",
-      "name": "变焦放大",
+      "name": "Zoom in",
       "definition_json": {
         "mode": "ZOOM_IN",
         "startHfov": 54.43222311,
@@ -840,7 +840,7 @@
     {
       "id": 34,
       "rule_type": "FOCAL_LENGTH",
-      "name": "变焦缩小",
+      "name": "Zoom out",
       "definition_json": {
         "mode": "ZOOM_OUT",
         "startHfov": 28.84154626,

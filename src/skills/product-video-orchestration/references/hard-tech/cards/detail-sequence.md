@@ -1,17 +1,15 @@
-# 识别面与局部
+# Move from recognizable surfaces to details
 
-**适用条件**
+**When to use it**
 
-有几个可辨部位值得展示，产品资料能说明它们属于哪件产品；尤其适合面板、接口、出风格栅和附件。
+Use for recognizable panels, connectors, vents, or accessories.
 
-**怎么拍**
+**How to shoot it**
 
-在整机中景把目光引到一个真实的键、铭牌或接缝。让产品轻转，使键缘或印刷边先接到窄高光；镜头贴着这条边靠近，切入时让它保持在相近画面位置。运动中略过空白表面，到文字或刻线处收速，让亮带退到旁边。背景取壳体或印面中的低彩辅色，最高的局部反差留给字与底；读完再顺相邻结构移走。需要从微距开场时，可以用同一部位拉回整机。
+In the medium view, lead attention to a real control, nameplate, or seam. Turn the product to catch a narrow highlight on the edge. Move in along the edge and match its position at the cut. Pass blank surfaces quickly. Slow at text or scales and move the highlight aside. Use a muted housing or print color for the backdrop, leaving the strongest contrast to the markings. Move away along the adjacent structure. A macro opening can pull back along the same landmark.
 
-字被反光盖住时查[标签与屏幕](label.md)；局部失去位置参照时查[微距取景](macro.md)。
+For cables or hoses, establish how both ends relate to the body before following the actual route. Hand off attention with an end color or highlight. [Labels and screens](label.md) · [Macro framing](macro.md)
 
-有线缆或软管时，先让两端与机身建立关系，再沿真实走向移到接口。用端头色块或窄亮边接住视线。
+**How to check it quickly**
 
-**怎么快速验证**
-
-在原速预览暂停在整机落幅，能指出刚才细节的位置或它属于系列中的哪件。若找不到，在前一镜带入一小段相邻轮廓，或调整切入角度。
+Pause on the full-product frame. Identify the feature's location or which variant it belongs to. If unclear, show part of an adjacent outline before the cut or adjust the entry angle.

@@ -1,29 +1,29 @@
-# 建场、运镜与效果联动
+# Coordinate scene, camera, and effects
 
-## 同一份分镜记录事件
+## Record events on one storyboard
 
-每个需要多个动作配合的镜头先选一个观众应看懂的事件，例如外壳让开后露出内部、旋转到标签正面、配件接触到底。由实际约束决定事件帧。早期分镜可以先写触发条件，首批试拍前补成实际帧号。
+For a shot that coordinates several changes, choose the event the viewer should understand. Examples include a cover revealing a part, a label turning front-on, or an accessory seating. Use actual constraints to determine the event frame. Early plans can start with a trigger condition and fill in the frame before the first scouting batch.
 
-| 记在现有分镜里 | 制作时用来做什么 |
+| Record in the storyboard | Use during production |
 |---|---|
-| 镜头帧段、观看重点和始末状态 | 决定画面节奏、同一动作能否跨切点 |
-| 事件条件、实际帧号、要看的部位 | 给相机到位、灯光重点和视效起落提供共同基准 |
-| 主动作、辅助变化和静止参照 | 确定是谁先变化、谁跟上、观众看哪里 |
-| 产品识别色、场景底色、强调色的落点 | 建场按选定机位保住轮廓及标签，动效在指定事件帧改变背景或局部灯色，共用基础材质 |
-| 实际工程对象、属性以及峰值和回落 | 在同一工程写入可编辑动画；用未发生、刚发生、读清结果三态验收 |
+| Frame range, point of attention, and opening and closing states | Set pace and decide whether action carries through a cut. |
+| Event condition, actual frame, and target feature | Coordinate camera arrival, lighting emphasis, and effect timing. |
+| Main motion, supporting change, and fixed reference | Establish which change starts, which follows, and where the viewer looks. |
+| Product colors, base set color, and accent placement | Keep silhouette and branding readable and time background or local light changes. |
+| Actual object and property, peak and falloff | Author an editable animation and review pre-event, event, and readable result. |
 
-沿用分镜已选的主卡和按当前对象比例确定的机位，把主卡中的变化落实到相应帧段。部件在动时，相机可以先到位再让动作显露；相机负责揭示时，灯可在机位进入能看到反光的角度后接力；灯光负责揭示时，可在该段稳定机位和主体。根据效果决定与事件同拍、稍早预示或稍晚反馈。显露、接触和切点的时序以工程求值及用户要求为准。
+Apply the storyboard's main card at the chosen view and actual object scale. When parts move, the camera can arrive first. When the camera reveals a feature, time the light for the view that can see its reflection. For a lighting-led reveal, hold product and camera steady. Time the accent to coincide, anticipate, or follow the event according to its purpose. Use evaluated geometry and user requirements for reveals, contacts, and cuts.
 
-## 一份工程按这个顺序接起来
+## Author in one project
 
-1. **建场准备可动和可拍的部分。** 建场根据镜头决定独立活动组、闭合变换、支点和接触面。给相机保留能看到卖点的面，给强调灯、反光卡、遮光片或效果留实际空间。基础材质和照明先使主体可读。已有工程从实际对象绑定开始。
-2. **先定动作与机位的共同帧。** 将分镜的部位与建场交接中的主体、焦点、局部轴、最近景别和可拍范围对应。物件真的到达显露或接触状态的帧由动画确定。相机按该状态选角度和景别，把重点部位留在画面内，并按分镜标记用户指定的切点。
-3. **把效果套到选定机位和事件上。** 基础布光和独立强调灯分开。用实际灯、材质输入或附着在产品局部坐标的对象制作变化。影响构图或材质辨认的效果随首批试拍检查，例如扫光的峰值或大片遮挡。确认机位后，在同一工程落实动作、相机和灯光或视效，检查实际画面并保存。Blender 工程可按 `studio-camera-motion` 的 Blender 工作流，在 `run_selected` 应用选定机位后写入效果，再检查和保存。
-4. **连播一次，按事件修局部。** 同批预览保留原速连续片段，从变化前播放到结果可读。检查观众能否跟住重点、辨认快慢落差、看清完成状态。若改了主事件时间，重新对齐属于该事件的关键帧，复看受影响片段与切点。仅是灯位、强度或反射问题时，沿同一机位和动作做局部修正。
+1. **Prepare movable groups and shootable regions.** Define independent parts, closed transforms, pivots, and mating faces. Leave room for the reveal camera, accent lights, reflectors, flags, or effects. Establish legibility under base materials and light. For an existing project, start from its actual bindings.
+2. **Align the action and camera.** Map storyboard features to the subject, focus point, local axis, closest framing, and shootable range. Use the actual reveal or contact frame from animation. Frame the target on that state and retain requested cuts.
+3. **Apply effects to the chosen view and event.** Separate base lights from accents. Animate actual lights, material inputs, or product-bound objects. Scout effects that change framing or material readability, such as peak highlights or major occlusion, with the first camera batch. Author action, camera, lights, and effects together. Check the result and save. In the Blender workflow, add effects after `run_selected` applies the selected camera, then check and save.
+4. **Review at speed and correct the affected event.** Include the continuous interval before the change until the result reads. Follow attention, pacing contrast, and completed state. If event timing moves, realign dependent keys and replay the affected clips and cuts. For light placement, intensity, or reflection alone, keep the shot and action and make a local correction.
 
-PopAct 运镜使用 `get_active_scene` 返回的对象 ID。Blender 运镜从 `motion_handoff` 读取可拍范围和主体绑定。事件时间、灯具和材质轨写在现有分镜及实际工程里，供同一次制作作业使用。
+Use IDs from `get_active_scene` in PopAct. In Blender, read subject bindings and view limits from `motion_handoff`. Record event timing, lights, and material tracks in the storyboard and actual project for the same production job.
 
-## 两种适用方式
+## Examples
 
-- **有机械结构的硬件。** 以内部部件刚露出为事件。先让外壳完成让位，同时相机已经能看进间隙。此时让窄条光落到内层边缘，给观众看清层距。到了回装，另以接触为事件，用弱一点的轮廓高光收住动作。
-- **需要读标签或触感的包装。** 以标签首次完整读清为事件。可以让罐体稳定、相机少量位移，把材质反光移出字区；也可以先让机位固定，再用移动的窄亮带交代罐身曲率。扫过和停留由标签的可读性决定。
+- **Hardware with moving parts.** Time the event to the first visibility of the internal part. Clear the shell after the camera can see into the gap and light the inner edge to show spacing. During reassembly, use contact as a second event and finish with a softer edge highlight.
+- **Packaging and finish.** Time the event to the first fully readable label. Hold the container and move the camera slightly to clear the text reflection. For a curvature reveal, hold the camera and sweep a narrow highlight. Time the sweep and hold to preserve label readability.

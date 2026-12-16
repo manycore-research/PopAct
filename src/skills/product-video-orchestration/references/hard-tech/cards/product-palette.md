@@ -1,34 +1,34 @@
-# 产品、场景与强调色怎样搭配
+# Match the set palette to the product
 
-**适用条件**
+**When to use it**
 
-确定棚景、台面和道具用色，或同一产品跨镜失去辨识时使用。先认出要保真的机身色、标签色和功能状态色；有品牌色样时以色样为准，只有照片时取光照较中性的主表面作视觉参照。
+Choose set, platform, and prop colors or restore product recognition across shots. Identify the body, label, and state colors that must remain faithful. Use brand swatches when available and a neutrally lit main surface as a visual reference when only photos exist.
 
-**怎么拍**
+**How to shoot it**
 
-先按主体上需要保真的主表面选一类，再按本镜的卖点取一组。要并排比较或临时转灰阶时打开[产品与场景配色图册](../palette-examples.html)。图册收录 16 类产品本色与材质，每类 3 组，共 48 组。遇到库外颜色时按下表的色彩关系迁移，沿用输入的产品色。需要精确取起稿色值时，在[配色数据](../palette-library.js)按本色检索对应行，即可取得三组背景、台面、强调色及用光提示。
+Select a family by the main surface and a scheme by the shot's selling point. The gallery includes 16 color and material families with three schemes each. Use its side-by-side and grayscale views or look up the exact starting swatches and lighting notes in the data. For a color outside the gallery, apply a similar relationship to the supplied product color. [Palette gallery](../palette-examples.html) · [Palette data](../palette-library.js)
 
-| 输入线索 | 从哪里开始比较 |
-| --- | --- |
-| 黑、白或亮屏设备 | [石墨黑](../palette-examples.html#graphite) · [瓷白](../palette-examples.html#white) · [黑框亮屏](../palette-examples.html#screen)。先看暗边、浅色接缝或屏幕峰值。 |
-| 外观依赖反射或透射 | [暖铜](../palette-examples.html#copper) · [银灰](../palette-examples.html#silver) · [透明无色](../palette-examples.html#clear)。背景色和反射卡分别决定空间气氛与表面读感。 |
-| 暖色、亮色外壳 | [酒红](../palette-examples.html#wine) · [亮橙](../palette-examples.html#orange) · [柠檬黄](../palette-examples.html#yellow) · [珊瑚粉](../palette-examples.html#pink)。先决定是否突出大轮廓或读标识，再定背景彩度。 |
-| 冷色外壳或雾面 | [森林绿](../palette-examples.html#forest) · [青绿](../palette-examples.html#teal) · [钴蓝](../palette-examples.html#blue) · [浅紫](../palette-examples.html#lilac)。在邻近色层次、冷暖对比和中性棚之间选。 |
-| 纹理或多种印色已占主导 | [浅木色](../palette-examples.html#wood) · [印花多色](../palette-examples.html#print)。以纹理方向或包装印面为识别依据，降低环境细节与彩度。 |
+| Product cue | Where to start |
+|---|---|
+| Black, white, or illuminated display | Check the dark edge, pale seams, or peak screen brightness. [Graphite black](../palette-examples.html#graphite) · [Porcelain white](../palette-examples.html#white) · [Bright screen](../palette-examples.html#screen) |
+| Reflective or transmissive surface | Use the backdrop for atmosphere and reflectors for material readability. [Copper](../palette-examples.html#copper) · [Silver](../palette-examples.html#silver) · [Clear](../palette-examples.html#clear) |
+| Warm or bright housing | Decide whether silhouette or lettering comes first, then set backdrop saturation. [Wine red](../palette-examples.html#wine) · [Bright orange](../palette-examples.html#orange) · [Lemon yellow](../palette-examples.html#yellow) · [Coral pink](../palette-examples.html#pink) |
+| Cool or matte housing | Compare adjacent hues, warm-cool contrast, and neutral sets. [Forest green](../palette-examples.html#forest) · [Teal](../palette-examples.html#teal) · [Cobalt blue](../palette-examples.html#blue) · [Pale lilac](../palette-examples.html#lilac) |
+| Dominant grain or multicolor print | Let the product texture or packaging identify it and simplify set detail and saturation. [Light wood](../palette-examples.html#wood) · [Multicolor print](../palette-examples.html#print) |
 
-先在现有分镜里写一句“产品是什么色，靠什么从环境里分出来，哪一拍让哪一处最醒目”。场景色用于衬托或建立气氛，强调色分给当镜的卖点。大片背景即使饱和度较低，也可能盖过占幅很小的产品；用最终景别决定面积和强弱。
+Record the product color, the source of separation, and the feature emphasized on the key beat. Use set colors to support the product or establish atmosphere. Size and intensity depend on final framing because a large muted background can still overpower a small subject.
 
-| 想让观众看到什么 | 产品、背景和光怎样配合 |
-| --- | --- |
-| 准确辨色、比较多款 | 用中性灰、米白或低彩度台面。不同款共用背景、基础光、曝光和视角；品牌色和标签至少在识别镜读清一次。白壳配亮底时让背景在轮廓后略暗，黑壳配深底时把较亮的背景区或窄反射放在暗侧。 |
-| 同色调里的造型和材质 | 产品与背景取同色相的不同明度或彩度，如酒红瓶配浅灰粉或深红棕。瓶肩对着明度不同的区域，台面比主体更灰；用轮廓光显出倒角，读标签时把亮带移开。 |
-| 邻近色的连贯气氛 | 例如青绿机身配灰蓝背景和低彩度青灰台面。让两种邻近色沿景深分布，用明暗拉开接触边和操作面；有实际状态变化时才把局部颜色推亮。 |
-| 需要迅速认出主体或工作端 | 用冷暖或近互补对比，如橙色控制件配蓝灰机身或背景。产品本身已鲜艳时，让大面积对比色偏灰；只在动作落点提高局部色彩强度，读完后回落。 |
-| 产品本身多色、印花或带屏 | 取产品中较安静的一色降彩作布景，或用近中性色。保留屏幕、标识或主图案的色彩优先级，次要道具可以只靠形状和明暗出现。 |
-| 银色、镜面、透明或镀膜 | 先摆中性亮暗反射面使材质可辨，再把环境色放到侧后方或反射边。透明件要同时看清近壁和内部；有色玻璃保留一块中性透射背景。镀膜随角度变色时先固定灯，转产品寻找有依据的色变。 |
+| Shot objective | Product, set, and light |
+|---|---|
+| Color accuracy or variant comparison | Use neutral gray, off-white, or a muted platform. Share background, base light, exposure, and angle across variants. Give branding a readable moment. Place a slightly darker field behind a white silhouette or a brighter field or narrow reflection behind the dark side of a black product. |
+| Shape and material within one hue | Vary lightness or saturation, such as a wine-red bottle against pale gray-pink or deep red-brown. Put the shoulder against a different value and use a grayer platform. Define bevels with rim light and clear the highlight from text. |
+| Adjacent-color atmosphere | Put teal housing against gray-blue with a muted teal-gray platform. Separate by depth and value at contacts and controls. Intensify color locally for an actual state change. |
+| Fast recognition of the product or working end | Use warm-cool or near-complementary contrast, such as orange controls against blue-gray. Mute broad areas around a bright product. Time a local color accent to the action landing and let it fade. |
+| Multicolor print or displays | Mute a quieter source color for the set or use near-neutrals. Prioritize the display, label, or main pattern. Let secondary props read by shape and value. |
+| Silver, polished metal, clear surfaces, or coatings | Establish neutral bright and dark reflections before adding color at the sides or in reflected edges. Show the near wall and internals of clear parts. Leave neutral background behind tinted glass. For angle-dependent coatings, fix lighting and turn the product through the supported color change. |
 
-同一件产品可拍两种气质。例如暖铜色外壳配炭灰背景、窄暖边光，适合讨论金属工艺；配浅蓝灰背景、中性柔光，适合看轮廓、接口和本色。由卖点决定取哪种。同系列跨镜可用相同的瓶肩色或按钮色承接；系列辨色镜保持中性基础光。产品自发光的颜色及其含义遵循资料，红绿状态可同时用位置、形状或明暗区分。
+The same warm copper can use charcoal and a narrow warm rim for craftsmanship, or pale blue-gray and neutral soft light for outline, connectors, and color. Choose by selling point. Carry an identifying shoulder or button color across variants and use neutral base light for direct comparisons. Preserve the documented color and meaning of emission. Supplement red and green states with position, shape, or brightness when useful.
 
-**怎么快速验证**
+**How to check it quickly**
 
-在已有预览里选全景、标签或工作端特写、彩光峰值。缩小并临时转灰阶，看主体边缘与操作区能否从背景分开；回到彩色，将主表面、标签和相邻两镜与原参考并排，检查偏色、反射染色及背景抢眼。优先调整局部背景明度、彩度或反射卡，再考虑改灯。只有照片时做相对判断，精确色差需有可比的色样及色彩管理条件。若需要让色彩随事件变化，再读[色光交接](color-light-change.md)。
+Inspect wide, label or control close-up, and peak color frames. Check silhouettes and controls at small size in grayscale, then compare color references with the main surface, markings, and neighboring shots. Look for casts, tinted reflections, and overpowering backdrops. Adjust local backdrop value, saturation, or reflectors first. Photos support relative judgments. Precise color comparisons require comparable samples and managed viewing. [Color handoff](color-light-change.md)

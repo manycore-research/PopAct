@@ -1,19 +1,15 @@
-# 代表款与系列
+# Show the lead model and its variants
 
-**适用条件**
+**When to use it**
 
-能确认至少两种款式或一套产品的不同成员，观众需要认出差异、共性或相对位置。
+Use for two verified variants or a series whose differences, similarities, or placement matter.
 
-**怎么拍**
+**How to shoot it**
 
-选两件真正不同的部位，把两者排到相近的画面位置和尺度。第一件小幅转到差异最鲜明的一面，短停；沿这一处轮廓切给第二件，由第二件承担更大的翻转或展开。侧光先描边，再随转姿照出凹面、纹路或齿深；同一中性基础光和底色让本色差异可比。读完第二件才沿它的结束姿态拉开，让整套分批入画。若差异本身是颜色，固定朝向与曝光，用同位置的短切替代转动。
+Align distinct features at similar positions and scales. Let the first item turn to its clearest difference and hold. Cut on the contour to the second item and let it carry a larger turn or opening. Use grazing light to show recesses, texture, and thickness. Keep neutral base light and background for accurate comparison. Pull back from the second item's final pose to introduce the series in groups. For a color comparison, match orientation and exposure and use a short cut.
 
-形体对照先找两件真正不同的截面，安排占幅相近的两个读形时刻。第一件露出轮廓后短停，沿轮廓位置切入第二件；让第二件的转姿或开合形成较强一拍。两件材质差异大时共用基础光，在需要读边厚或齿深的部位分别安排反射面。
+When changing variants and sets together, match a handle or shoulder in frame across the cut. Return to matching light and camera for accurate comparison. With a single variant, show different visible sides. [Matched comparison](comparison.md) · [Color handoff](color-light-change.md)
 
-要判断本色时查[同条件对照](comparison.md)；要表现款式性格时查[彩光交接](color-light-change.md)。只有单款资料时，可改拍这件产品的不同可见面。
+**How to check it quickly**
 
-同时换款与换棚时，把提把或瓶肩对在同一画面位置，再切背景色。需要准确比较时，回同一基础光和机位并列。
-
-**怎么快速验证**
-
-原速看单体转群组的一拍，指出原来的代表款或共同识别面，再指出新出现的差异。若只剩彩色杂点，先减少前景实例或拉开入场时差。
+Play the single-to-group sequence at speed. Identify the lead variant or shared feature and the new difference. If the frame turns into color clutter, reduce foreground items or stagger their entrances.

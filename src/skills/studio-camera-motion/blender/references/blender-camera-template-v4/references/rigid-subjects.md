@@ -1,14 +1,14 @@
-# 两部件主体与整体运动
+# Two widgets main and whole motion
 
-搭配blender-resource-builder-v4、blender-character-placement-v4和blender-character-translation-v2时，只处理实际人物和道具的取景，不要求四肢、面部或关节存在，不为手势补建模型。已有模板、参数和数值检查接口保持不变。
+A mix of blender-resource-builder-v4, blender-character-placement-v4 and blender-character-translation-v2 deals only with the selection of actual persons and props and does not require the presence of limbs, facials or joints and does not provide a model for hand gestures. Templates, parameters and numerical check interfaces remain unchanged.
 
-- 人物bindings使用真实ROOT对象名，包含头身网格；ROOT本身不可见，不能用Empty尺寸代替主体尺寸。纯头部近景可显式绑定head对象；不套用人体关节比例。
-- 使用实际表演后的逐帧世界包围盒，覆盖倾斜、跳跃与用户要求的缩放。修改几何、动作、道具后重建CameraScene，避免旧采样缓存。主体中立高度不代表倾斜时画面高度。
-- 朝向初始约定为局部-Y。普通水平转身可用camera_contract.forward_from_yaw(真实yaw角度)。球头圆柱体视觉对称，不能从不存在的脸推断朝向。
-- forward是非零二维世界水平向量，只是该分镜的朝向参照；不是目标点或完整朝向动画。对倾斜人物，可将实际ROOT世界矩阵的局部-Y变换到世界后取XY投影并归一化。投影接近零时使用该镜头已确定的有效水平朝向或显式场景参照，并记录选择，不传[0,0]。若镜头要求随转身动态绕拍，需在控制点中显式表达，不假定forward自动逐帧更新。
-- 交接物、载具及共同支撑平台按剧情需要独立绑定，必须同框的对象放入required；只绑定两个人物不能代表箱子已入画。critical_frames来自实际交接、支撑、转向、遮挡变化，不虚构手脚接触帧。
-- 保留原始镜头意图和关键空间事件。增强文本中的挥手、步态等留给后续增强，不触发相机模块调用分层动作Skill。镜头强调手部特写而现有人物无手时，把表达冲突交回协调者，不能凭空添加手。
+- The figure bindings uses a real ROOT object name and contains a headline grid; ROOT itself is invisible and cannot replace the main size with an Emtty size. Pure head prognosis is visible to the head object; Do not apply the human joint ratio.
+- Use the frame-by-sizing box after the actual performance to cover the scaling of tilts, jumps and user requirements. Rebuild CameraScene after changing geometry, actions and props to avoid old sample caches. The main neutral height does not represent the height of the image when it is tilted.
+- The initial agreement is partial-Y. camera_contract. forward_from_yaw (real yaw angle). The cylindrical optic symmetry of the ball head cannot be deduced from the non-existent face.
+- Forward is a non-02-dimensional world-level vector, except for the orientation of the lens; It's not a target point or a complete animate. The local-Y version of the actual ROOT World Matrix can be converted to the world after the XY projection and unification of the tilted person. The projection is close to zero using a point-in-direction or visible scenario reference at a level determined by the lens, and records the selection without [0,0] transmission. If the camera requires a dynamic retour, it needs to be visible in the control point, without assuming that forward automatically updates on a frame-by-frame basis.
+- Handovers, payloads and co-support platforms are bound independently, as required by the situation, and must be placed in required with the object in the frame; The binding of only two characters does not mean that the case has been painted. critical_frames comes from the actual hand-to-hand, support, turn, block the change, and does not create a frame of hand-to-foot contact.
+- Keep original camera intent and key space events. Enhancement of wave, step, etc. in text is left for subsequent enhancement and does not trigger a camera module to call a layered action, Skill. The camera emphasizes that, when hand-written and the present person is unarmed, the expression of the conflict is returned to the coordinator and cannot be added to the air.
 
-关键道具必须使用独立binding并加入required，不把人物与道具合成一个联合主体来替代道具可见性。联合主体包围盒入画，只能证明外框在画面内；其中箱子可能仍被人物挡住。拿起、交接、放下以及后续停留阶段都要从真实镜头查看，必要时调整对应镜头的角度或高度，保持物体实际世界轨迹。
+Key props must use independent binding and add required, and do not combine characters with props into a joint subject to replace proximate visibility. Joint Subject surrounds the box and can only prove that the outer frame is in the picture; The boxes may still be blocked by the characters. The pick-up, hand-over, drop-down and subsequent stay phases are viewed from the real lens, adjusting the angle or height of the corresponding lens, if necessary, to maintain the physical world trajectory of the object.
 
-角色改名后，通过稳定ID重新获取当前ROOT/部件对象名并刷新bindings；不继续使用改名前的字符串。显式几何或动作更新后重建CameraScene。保存再打开工程后同样重建绑定，不持有旧进程的对象引用。
+Retrieving current ROOT/part object names and updating bindings by stabilizing IDs after renaming; Do not continue with the string before the name change. Rebuild CameraScene after visible geometry or action update. Saves the reopening of the project and resets the same and does not hold the object references of the old process.
