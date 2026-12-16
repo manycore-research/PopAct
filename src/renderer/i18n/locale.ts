@@ -23,7 +23,7 @@ function languageSnapshot() {
   const dictionary = dictionaries[current];
   const fallback = current === 'zh-CN' ? undefined : dictionaries.en;
   function t(key: Message, params?: Record<string, string | number>): string {
-    const text = dictionary?.[key] ?? fallback?.[key] ?? chinese[key];
+    const text = dictionary?.[key] ?? fallback?.[key] ?? chinese[key] ?? key;
     return params ? text.replace(/\{(\w+)\}/g, (token, name: string) =>
       Object.hasOwn(params, name) ? String(params[name]) : token) : text;
   }

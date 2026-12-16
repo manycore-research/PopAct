@@ -1,5 +1,6 @@
 declare module '*.css' {}
 declare module '*.glb' { const url: string; export default url; }
+declare module '*.md' { const markdown: string; export default markdown; }
 declare module 'playcanvas/scripts/esm/water.mjs' {
   import { Script } from 'playcanvas';
   export class Water extends Script {

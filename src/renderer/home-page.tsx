@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
-import type { QuickStartDraft } from '../shared/quick-start-draft';
-import { PlugIcon, SquareCheckIcon } from 'lucide-react';
+import { PlugIcon } from 'lucide-react';
+import Markdown from 'markdown-to-jsx/react';
+import englishQuickStart from '../../docs/quick-start/README.en.md';
+import chineseQuickStart from '../../docs/quick-start/README.md';
 import { Button } from './components/ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './components/ui/dialog';
 import { WorkBuddyLaunchDialog } from './workbuddy-launch-dialog';
 import { AgentConnectionDialog } from './agent-connection-dialog';
 import { codexLaunchMessage } from './codex-launch-message';
@@ -12,47 +15,27 @@ import { Toast } from './components/ui/toast';
 import { useLanguage } from './language';
 import type { Message } from './i18n/locale';
 
-const examples = [
+const quickStartExamples = [
   'home.cosmeticsExample',
   'home.headphonesExample',
   'home.cityExample',
   'home.characterExample'
 ] as const;
-
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
 type LocalAgent = typeof localAgents[number];
-type Example = typeof examples[number];
-type OpenedAgent = { agent: LocalAgent; expiresAt: number };
 
-function HomeAgentSections({ copy, onConnectionPromptCopied }: {
-  copy(text: string): Promise<void>;
+function HomeAgentSection({ onConnectionPromptCopied }: {
   onConnectionPromptCopied(): void;
 }) {
   const { t } = useLanguage();
   const [confirmWorkBuddy, setConfirmWorkBuddy] = useState(false);
-  const [opened, setOpened] = useState<Partial<Record<Example, OpenedAgent>>>({});
-  const [codexExample, setCodexExample] = useState<Example>();
   const [launch, setLaunch] = useState<CodexLaunch>({ phase: 'idle' });
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState<{
     agent: LocalAgent;
-    example?: Example;
     key: 'home.agentOpenFailed' | 'home.agentConfigFailed';
   } | null>(null);
   const [revision, refresh] = useState(0);
-  useEffect(() => {
-    const timers: number[] = [];
-    for (const example of examples) {
-      const status = opened[example];
-      if (!status) continue;
-      const timer = window.setTimeout(() => {
-        setOpened(current => current[example] === status ? { ...current, [example]: undefined } : current);
-      }, Math.max(0, status.expiresAt - Date.now()));
-      timers.push(timer);
-    }
-    return () => { timers.forEach(timer => window.clearTimeout(timer)); };
-  }, [opened]);
-
   useEffect(() => {
     let active = true;
     let timer: number | undefined;
@@ -70,51 +53,31 @@ function HomeAgentSections({ copy, onConnectionPromptCopied }: {
     return () => { active = false; window.clearTimeout(timer); };
   }, [revision]);
 
-  async function openAgent(agent: LocalAgent, example?: Example, replace = false) {
+  async function openAgent(agent: LocalAgent, replace = false) {
     if (opening) return;
     setOpening(true);
     setFailed(null);
-    const scenePrompt = example ? t(example) : undefined;
-    if (example) setOpened(current => ({ ...current, [example]: undefined }));
     try {
-      let draft: QuickStartDraft | undefined;
-      if (scenePrompt) {
-        const promptKey = agent === 'Codex' ? 'home.codexExamplePrompt'
-          : agent === 'WorkBuddy' ? 'home.workBuddyExamplePrompt' : 'home.claudeExamplePrompt';
-        draft = { prompt: t(promptKey, { example: scenePrompt }) };
-        if (agent === 'Codex') draft.setupPrompt = t('home.codexExampleSetup');
-        await copy(scenePrompt);
-      }
       if (agent === 'Codex') {
-        setCodexExample(example);
-        const result = await startCodex(draft, replace);
-        if (result.phase !== 'waiting' && result.phase !== 'connected') return;
-      } else if (await window.studio.openDesktopAgent(agent, 'home', draft) === 'configFailed') {
-        setFailed({ agent, example, key: 'home.agentConfigFailed' });
-        return;
-      }
-      if (example) {
-        const status = { agent, expiresAt: Date.now() + 2000 };
-        setOpened(current => ({ ...current, [example]: status }));
+        await startCodex(replace);
+      } else if (await window.studio.openDesktopAgent(agent, 'home') === 'configFailed') {
+        setFailed({ agent, key: 'home.agentConfigFailed' });
       }
     } catch {
-      setFailed({ agent, example, key: 'home.agentOpenFailed' });
+      setFailed({ agent, key: 'home.agentOpenFailed' });
     } finally {
       setOpening(false);
     }
   }
 
-  async function startCodex(draft?: QuickStartDraft, replace = false) {
+  async function startCodex(replace: boolean) {
     setLaunch({ phase: 'opening' });
     try {
-      const result = await window.studio.startCodexChat(replace, draft);
+      const result = await window.studio.startCodexChat(replace);
       setLaunch(result);
       refresh(value => value + 1);
-      return result;
     } catch (error) {
-      const result = codexLaunchError('studio', error);
-      setLaunch(result);
-      return result;
+      setLaunch(codexLaunchError('studio', error));
     }
   }
 
@@ -128,7 +91,7 @@ function HomeAgentSections({ copy, onConnectionPromptCopied }: {
 
   function openConnection(agent: LocalAgent) {
     if (agent === 'WorkBuddy') setConfirmWorkBuddy(true);
-    else void openAgent(agent, undefined, agent === 'Codex' && switching);
+    else void openAgent(agent, agent === 'Codex' && switching);
   }
 
   return <>
@@ -157,43 +120,24 @@ function HomeAgentSections({ copy, onConnectionPromptCopied }: {
             </li>;
           })}
         </ul>
-        {!codexExample && codexStatus}
-        {!failed?.example && failure}
+        {codexStatus}
+        {failure}
       </div>
     </section>
 
-    <section className="rounded-2xl border p-5">
-      <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
-      <ul className="mt-4 grid gap-2 lg:grid-cols-2">
-        {examples.map(example => <li key={example} className="flex flex-col justify-between gap-3 rounded-xl border p-3">
-          <span className="select-text leading-relaxed">{t(example)}</span>
-          <div role="group" aria-label={t('home.copyAndOpen')}
-            className="flex w-fit max-w-full flex-wrap items-center gap-x-1 rounded-2xl bg-secondary px-2 py-1 text-secondary-foreground">
-            <span className="px-1 text-sm">{t('home.copyAndOpen')}</span>
-            {localAgents.map(agent => {
-              const isOpened = opened[example]?.agent === agent;
-              return <Button key={agent} variant="ghost" size="sm" className="px-2 font-semibold hover:bg-background"
-                disabled={opening || (agent === 'Codex' && launch.phase === 'opening')}
-                aria-label={isOpened ? t('home.exampleAgentOpenedLabel', { agent }) : t('home.copyAndOpenAgent', { agent })}
-                onClick={() => void openAgent(agent, example)}>
-                {isOpened && <SquareCheckIcon aria-hidden="true" />}
-                {isOpened ? t('home.exampleAgentOpened') : agent}
-              </Button>;
-            })}
-          </div>
-          {codexExample === example && launch.phase === 'error' && codexStatus}
-          {failed?.example === example && failure}
-        </li>)}
-      </ul>
-    </section>
     <WorkBuddyLaunchDialog open={confirmWorkBuddy} onOpenChange={setConfirmWorkBuddy}
       onConfirm={() => void openAgent('WorkBuddy')} />
   </>;
 }
 
 export function HomePage() {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const guideLanguage = language === 'zh-CN' ? 'zh-CN' : 'en';
+  const guide = guideLanguage === 'zh-CN' ? chineseQuickStart : englishQuickStart;
+  const quickStartPrompt = [
+    t('home.quickStartPrompt'),
+    ...quickStartExamples.map((example, index) => `${index + 1}. ${t(example)}`)
+  ].join('\n');
   useEffect(() => {
     void window.studio.reportHomeVisible(true);
     return () => { void window.studio.reportHomeVisible(false); };
@@ -205,10 +149,10 @@ export function HomePage() {
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
-  async function copy(text: string) {
+  async function copyQuickStart() {
     try {
-      await navigator.clipboard.writeText(text);
-      setNotice({ message: 'home.exampleCopied' });
+      await navigator.clipboard.writeText(quickStartPrompt);
+      setNotice({ message: 'home.quickStartCopied' });
     } catch {
       setNotice({ message: 'home.copyFailed' });
     }
@@ -222,7 +166,30 @@ export function HomePage() {
         <p className="mt-2 px-4 text-sm text-muted-foreground">{t('home.heroDescription')}</p>
       </header>
 
-      <HomeAgentSections copy={copy} onConnectionPromptCopied={() => setNotice({ message: 'home.promptCopied' })} />
+      <HomeAgentSection onConnectionPromptCopied={() => setNotice({ message: 'home.promptCopied' })} />
+      <section className="rounded-2xl border p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
+          <Dialog>
+            <DialogTrigger render={<Button variant="link" size="sm" />}>
+              {t('home.quickStartGuide')}
+            </DialogTrigger>
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+              <DialogTitle className="sr-only">{t('home.quickStartGuide')}</DialogTitle>
+              <div lang={guideLanguage} className="space-y-3 pr-6 text-sm leading-relaxed select-text [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_blockquote]:border-l-2 [&_blockquote]:pl-3">
+                <Markdown options={{ wrapper: null, disableParsingRawHTML: true }}>{guide}</Markdown>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+        <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
+        <div className="mt-4 flex items-center gap-3">
+          <p className="min-w-0 flex-1 rounded-xl border bg-muted p-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-line select-text">
+            {quickStartPrompt}
+          </p>
+          <Button variant="outline" onClick={() => void copyQuickStart()}>{t('home.quickStartCopy')}</Button>
+        </div>
+      </section>
     </div>
     {notice && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">
       <Toast onClose={() => setNotice(null)}>{t(notice.message)}</Toast>

@@ -227,6 +227,13 @@ test('unavailable chunk falls back to English, retries and cannot undo a newer s
   unsubscribe();
 });
 
+test('a missing message with interpolation parameters falls back to its key', async t => {
+  const studio = openStudio(t, 'zh-CN', 'zh-CN');
+  await studio.initializeLanguage();
+  const { t: translate } = studio.getLanguageSnapshot();
+  assert.equal(translate('home.missingPrompt', { url: 'https://example.com' }), 'home.missingPrompt');
+});
+
 test('the mesh ID label resolves its message key before and after language loading', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   const label = () => studio.getLanguageSnapshot().t('assets.meshId');
