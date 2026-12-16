@@ -54,7 +54,7 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
-Use the built-in retro radio project to connect an agent, edit your first shot, and export an MP4. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
+Verify the PopAct connection, choose from three GitHub examples with models, prompts and reference images, and have your agent create the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
 2. **Block with AI + direct by hand:** Connect local MCP and let Claude Code, Codex, or WorkBuddy draft the first cut. Adjust camera angles, focal length, and timing directly in the 3D viewport and timeline—or select objects in the scene (`@` mention) and return to the chat so your agent builds on your exact adjustments.
@@ -98,13 +98,13 @@ PopAct ships a local MCP (stdio) server. Connect **Claude Code**, **Codex**, or 
   args = ["/absolute/path/to/PopAct/dist/node/mcp/main.js"]
   ```
 
-Open a copy of **Retro Radio – Into the Woods** in PopAct and send this prompt to your connected agent. [Quick-start walkthrough](./docs/quick-start/README.en.md)
+Send this prompt to your connected agent to choose an example and start creating. [Quick-start walkthrough](./docs/quick-start/README.en.md)
 
 ```text
-Call list_projects to verify the PopAct MCP connection. Use get_active_scene to confirm I opened a copy of Retro Radio – Into the Woods. Reframe the end of the final shot as a tighter close-up of the radio dial and preserve the other shots. Check the transition and tell me where to start previewing on the timeline.
+Read https://github.com/manycore-research/PopAct/blob/master/docs/quick-start/README.en.md, verify the PopAct MCP connection, and ask me which example to use. Then download its assets from GitHub and start creating in PopAct.
 ```
 
-After you adjust the final shot's opening framing key in the timeline, continue in the same conversation.
+If you chose the radio example, adjust the final shot's opening framing key in the timeline and continue in the same conversation.
 
 ```text
 Read the updated final shot and use the opening framing key I just adjusted. Ease the camera toward the radio dial, then hold the close-up for the last second of the shot. Keep the existing cut times and tell me where to preview the move.

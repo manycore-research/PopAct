@@ -32,7 +32,7 @@ That framing becomes the starting point for the next shot. Back in the same chat
 
 ## Quick start
 
-For the desktop walkthrough with the built-in retro radio project, see the [quick start in English](./docs/quick-start/README.en.md) or [简体中文](./docs/quick-start/README.md).
+Verify the PopAct connection, choose one of three GitHub examples and start creating with your agent. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
 ### Make your first product video from an agent chat (first-release goal)
 

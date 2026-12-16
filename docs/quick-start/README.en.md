@@ -1,34 +1,26 @@
-# PopAct quick start
+# Make your first shot in PopAct
 
-Use the retro radio project included with PopAct Desktop to edit a shot and export your first MP4. The exercise runs locally with no sign-in or 3D assets of your own.
+Send this GitHub guide to your PopAct-connected agent, then reply with an example number. The agent will make the shot and deliver an MP4. The models, prompts and reference images can be updated on GitHub between desktop releases.
 
-## 1. Open the sample and connect an agent
+## 1. Connect your agent
 
-Launch PopAct. On Home, find Claude Code, Codex, or WorkBuddy and click its open button. For another client, select **Connect any agent** and copy the connection prompt.
+Launch PopAct and open Claude Code, Codex or WorkBuddy from Home. For another client, select **Connect any agent** and follow the setup instructions.
 
-Open **Retro Radio – Into the Woods** from the project list. In the workspace, choose **Duplicate project** from the project menu. PopAct opens the copy for editing.
+The agent calls PopAct MCP's `list_projects` in the current chat. Any successful response verifies the connection, including an empty list. If the tool is missing or the call fails, tell the user which step failed and resume once the connection works. Also verify that you can read the GitHub repository hosting this guide. Use an authorized GitHub client for a private repository.
 
-## 2. Edit the final shot
+## 2. Pick an example to try
 
-Send this prompt to the agent you just connected.
+Once the connection works, show the user the three options and ask once, “Would you like to start with example 1, 2 or 3?” If they already picked one, start making it.
 
-```text
-Call list_projects in PopAct MCP to verify the connection in this chat, then use get_active_scene to confirm that I opened a copy of Retro Radio – Into the Woods. Reframe the end of the final shot as a tighter close-up of the radio dial and preserve the other shots. Check the transition in the final shot and tell me where to start previewing on the timeline. If you cannot connect or I have yet to open the copy, tell me where I am stuck.
-```
+| Example | Model | Text input | Image input |
+| --- | --- | --- | --- |
+| 1 · Retro radio close-up | [Editable radio project](./retro-radio/retro-radio.o3studio) | Push in slowly toward the tuning dial in the final shot. Use the reference framing to make the dial the focus. Hold the close-up for the final second and preserve the other shots and cut times. | [Tuning dial framing reference](./retro-radio/dial-framing.png) |
+| 2 · Game controller showcase | [Editable controller project](./game-controller/game-controller.o3studio) | Use a front three-quarter angle like the reference so both the sticks and buttons read clearly. Adjust the shot that shows the assembled controller and preserve the exploded animation and cut times. | [Controller product reference](../assets/popact-gamepad-ref.png) |
+| 3 · Studio camera product shot | [Camera GLB model](./studio-camera/studio-camera.glb) | Place the camera on a dark gray studio surface. Shape the body with soft side light and a rim light. Use the reference lighting and composition to make an editable five-second, 16:9 move from a wide three-quarter view toward the lens glass. | [Studio lighting and framing reference](./studio-camera/studio-lighting.png) |
 
-## 3. Preview and export
+## 3. Ask your agent to make the shot
 
-Play from the timestamp the agent gives you and check that the camera moves smoothly in toward the dial. To refine the shot, expand the camera track and adjust its framing keys or ask the agent to keep editing in the same chat. When ready, select **Export video**, choose the range and **MP4**, then save the exported file from the project gallery.
-
-## Check the connection in the agent chat
-
-- Call `list_projects` from the current chat. A successful empty list confirms the MCP connection. If the tool is missing, open the client from PopAct Home to complete setup, follow the client's instructions to reload the session, and call the tool again.
-- If the call fails, check that PopAct is running and use the returned error to guide recovery. If you need a new chat, provide a copyable prompt with the original request, asset references, project name, and steps already completed.
-- Once connected, use `get_active_scene` to identify the current project. If no project is open, ask the user to open the intended one. Continue from any creative brief the user already supplied.
-
-## More things to try
-
-- **15-second cosmetics commercial** · Help me plan a 15-second cosmetics commercial. Start with a storyboard and a plan for the 3D scenes.
-- **Wireless headphone showcase** · Create a 3D product showcase for wireless headphones with an orbiting camera, materials, and lighting.
-- **Futuristic city street** · Build a futuristic city street and set up a sequence of editable shots.
-- **Editable 3D character showcase** · Plan an editable 3D showcase based on my character design. If I have yet to share it, ask for a description or reference image.
+1. The user can reply with just a number, such as “1.” That choice starts the full workflow. The agent follows the chosen example's text and image directions, applies any directions included with the reply, and uses the default export settings to finish the video.
+2. The agent downloads the selected model and reference image from the GitHub version of this guide, opens the image, and combines the example's text input with the user's directions. An authorized GitHub CLI can fetch raw files with `gh api -H 'Accept: application/vnd.github.raw+json' 'repos/manycore-research/PopAct/contents/<repository-path>?ref=<guide-ref>'`. Resolve relative links from the guide's directory.
+3. For an `.o3studio` package, use `import_project_file` to open the download as a new project. For a `.glb`, use `create_project` to start a 16:9 project with generation active, import the model with `import_local_model` and place it with `update_scene.addAssetInstances`. Both import tools take the absolute path to the downloaded file. Verify the active project with `get_active_scene`, then apply the text and image directions to the editable scene and shots.
+4. Check key frames in the export range. Read the saved project ID and revision and use `export_timeline` to export the full timeline as a 720p MP4 by default. Poll `get_video_export` until the file is ready, then share it with the user and name the editable project in PopAct. If you started a generation session, close it with `set_scene_generation` to return the editor to the user, including on failure. Ask the user to step in only when a real blocker, such as a connection, access or export error, requires their help. Tell them which step failed.
