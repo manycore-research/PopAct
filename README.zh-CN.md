@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.luxreal.com/popact"><img alt="Visit our website" src="https://img.shields.io/badge/Visit%20our%20website-0077E6?style=for-the-badge&logoColor=white"></a>
+  <a href="https://www.luxreal.com/popact"><img alt="下载 PopAct" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20PopAct-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="https://x.com/your-handle"><img alt="Follow on X" src="https://img.shields.io/badge/Follow%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white"></a>
 </p>
@@ -53,7 +53,7 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 ### 下载桌面端
 
-前往 [Releases](https://github.com/manycore-research/PopAct/releases) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
+前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
 
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。
 2. **AI 排镜 + 动手微调：** 连接本地 MCP 后，让 Claude Code、Codex 或 WorkBuddy 排出第一版镜头；在 3D 视口和时间轴里直接拖机位、调焦距与时长，也可以点选场景对象（`@` 引用）后回到原对话让助手接着改。

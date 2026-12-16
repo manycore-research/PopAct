@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.luxreal.ai/popact"><img alt="Visit our website" src="https://img.shields.io/badge/Visit%20our%20website-0077E6?style=for-the-badge&logoColor=white"></a>
+  <a href="https://www.luxreal.ai/popact"><img alt="Download PopAct" src="https://img.shields.io/badge/Download%20PopAct-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <!-- TODO: Replace with official X handle -->
   <a href="https://x.com/your-handle"><img alt="Follow on X" src="https://img.shields.io/badge/Follow%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white"></a>
@@ -53,7 +53,7 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 ### Download Desktop App
 
-Download the installer for your platform from [Releases](https://github.com/manycore-research/PopAct/releases) (**macOS Apple Silicon / Intel** and **Windows x64**).
+Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
 2. **Block with AI + direct by hand:** Connect local MCP and let Claude Code, Codex, or WorkBuddy draft the first cut. Adjust camera angles, focal length, and timing directly in the 3D viewport and timeline—or select objects in the scene (`@` mention) and return to the chat so your agent builds on your exact adjustments.
