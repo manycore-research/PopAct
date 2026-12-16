@@ -25,7 +25,9 @@ for (const file of ['include/installer.nsh', 'uninstaller.nsh']) {
   writeFileSync(path, updated);
 }
 const installer = join(templates, 'installer.nsi');
-writeFileSync(installer, '!include "${BUILD_RESOURCES_DIR}/shell-integration.nsh"\n' + readFileSync(installer, 'utf8'));
+// Electron Builder runs makensis with the template directory as its working directory.
+cpSync(resolve('build', 'shell-integration.nsh'), join(templates, 'shell-integration.nsh'));
+writeFileSync(installer, '!include "shell-integration.nsh"\n' + readFileSync(installer, 'utf8'));
 
 function updateTemplate(file, replacements) {
   const path = join(templates, file);
