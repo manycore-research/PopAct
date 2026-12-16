@@ -121,7 +121,7 @@ function TaskList({ allTasks, currentProjectId }: { allTasks: SceneBuildTask[]; 
   const error = tasks.some(task => task.outcome === 'failed' || task.outcome === 'interrupted');
   const showCheck = !error && !running && tasks.some(task => task.outcome === 'completed');
   const Icon = error ? CircleAlert : running || showCheck ? Bot : CircleMinus;
-  return <div ref={container} className="pointer-events-none absolute right-4 bottom-full z-[51] mb-5 flex items-center"
+  return <div ref={container} className="pointer-events-none absolute bottom-full left-1/2 z-[51] mb-5 flex -translate-x-1/2 items-center"
     onPointerEnter={event => {
       if (event.pointerType === 'mouse') setOpenedBy(value => value ?? 'hover');
     }}
@@ -131,7 +131,7 @@ function TaskList({ allTasks, currentProjectId }: { allTasks: SceneBuildTask[]; 
     }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenedBy(null); }}>
     <button type="button" ref={button} aria-expanded={expanded} aria-label={t('build.backgroundTasks')}
-      className="pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-full border bg-muted text-foreground shadow-sm hover:border-primary"
+      className="pointer-events-auto relative grid size-8 shrink-0 place-items-center rounded-full border bg-muted text-foreground shadow-sm hover:bg-[color-mix(in_oklch,var(--muted),black_8%)]"
       onClick={() => setOpenedBy(value => value === 'persistent' ? null : 'persistent')}>
       <Icon aria-hidden="true" size={18} className={running && !error ? 'motion-safe:animate-pulse' : undefined} />
       {showCheck && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 grid size-3.5 place-items-center rounded-full bg-green-600 text-white ring-1 ring-background">

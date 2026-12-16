@@ -127,7 +127,7 @@ export function StudioSidebar({ recent, current, onNavigate, onOpen, onDelete }:
           {!collapsed && <>
             <span className="grid min-w-0 flex-1 leading-tight">
               <strong className="truncate font-heading font-semibold">PopAct</strong>
-              <small className="text-xs text-sidebar-foreground/70">{t('projects.byLuxReal')}</small>
+              <small className="truncate text-xs text-sidebar-foreground/70">{t('projects.byLuxReal')}</small>
             </span>
             <PanelLeftCloseIcon aria-hidden="true" className="text-sidebar-foreground/70" />
           </>}
@@ -155,9 +155,9 @@ export function StudioSidebar({ recent, current, onNavigate, onOpen, onDelete }:
         </SidebarMenu>
       </nav>}
     </SidebarContent>
-    <SidebarFooter className="relative border-t border-sidebar-border p-2">
-      <BuildTaskMenu currentProjectId={typeof current === 'string' ? undefined : current.projectId} />
-      <AccountMenu collapsed={collapsed} sceneOpen={sceneOpen} />
+    <SidebarFooter className="border-t border-sidebar-border p-2">
+      <AccountMenu collapsed={collapsed} sceneOpen={sceneOpen}
+        aboveAvatar={<BuildTaskMenu currentProjectId={sceneOpen ? current.projectId : undefined} />} />
     </SidebarFooter>
     {!sceneOpen && <div role="separator" tabIndex={0} aria-orientation="vertical" aria-label={resizeLabel}
       aria-controls="studio-sidebar" aria-valuemin={minWidth} aria-valuemax={maxWidth} aria-valuenow={width}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DesktopAgent } from '../shared/project';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
 import { CopyIcon, PlugIcon } from 'lucide-react';
@@ -21,7 +21,7 @@ const examples = [
 
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
 
-function LocalAgentLaunchers() {
+function LocalAgentLaunchers({ connection }: { connection: ReactNode }) {
   const { t } = useLanguage();
   const [confirmWorkBuddy, setConfirmWorkBuddy] = useState(false);
   const [launch, setLaunch] = useState<CodexLaunch>({ phase: 'idle' });
@@ -72,7 +72,7 @@ function LocalAgentLaunchers() {
 
   const status = codexLaunchMessage(launch, t);
   return <div className="w-full">
-    <ul className="flex flex-wrap gap-3">
+    <ul className="flex flex-wrap items-center gap-3">
       {localAgents.map(agent => {
         const switching = agent === 'Codex' && launch.phase === 'conflict';
         const busy = agent === 'Codex' && (launch.phase === 'opening' || launch.phase === 'waiting');
@@ -89,6 +89,7 @@ function LocalAgentLaunchers() {
           </Button>
         </li>;
       })}
+      <li>{connection}</li>
     </ul>
     <WorkBuddyLaunchDialog open={confirmWorkBuddy} onOpenChange={setConfirmWorkBuddy}
       onConfirm={() => void openAgent('WorkBuddy')} />
@@ -132,12 +133,13 @@ export function HomePage() {
           <h2 className="font-heading text-lg font-semibold">{t('home.openFromAgent')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('home.openFromAgentHint')}</p>
         </div>
-        <AgentConnectionDialog onCopied={() => setNotice({ message: 'home.promptCopied' })} trigger={
-          <Button variant="default">
-            <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
-          </Button>
+        <LocalAgentLaunchers connection={
+          <AgentConnectionDialog onCopied={() => setNotice({ message: 'home.promptCopied' })} trigger={
+            <Button variant="default" className="h-[44px]">
+              <PlugIcon aria-hidden="true" />{t('home.connectAgent')}
+            </Button>
+          } />
         } />
-        <LocalAgentLaunchers />
       </section>
 
       <section className="rounded-2xl border p-5">
