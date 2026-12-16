@@ -32,6 +32,7 @@ import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-sta
 import { luxRealRegion, luxRealSite, openSitePreferences, recommendLoginRegion, suggestedRegion } from './luxreal-site';
 import type { LuxRealRegion, LuxRealSession, SessionState } from '../shared/session';
 import { createOfficialMedia, officialResult } from './official-media-desktop';
+import { OfficialMediaConfirmations } from './official-media-confirmations';
 import { mediaKind, mediaRequest } from '../shared/media-generation';
 import { MediaGeneration } from './media-generation';
 import { GenerationProfiles } from './generation-profiles';
@@ -278,6 +279,16 @@ async function launch() {
     if (window && !window.isDestroyed()) window.webContents.send('studio:generating-assets-changed');
   };
   const studioWindow = window;
+  const mediaConfirmations = new OfficialMediaConfirmations(confirmation => {
+    if (confirmation) {
+      if (studioWindow.isMinimized()) studioWindow.restore();
+      studioWindow.show();
+    }
+    studioWindow.webContents.send('studio:official-media-confirmation', confirmation);
+  });
+  handle('official-media-confirmation-ready', () => mediaConfirmations.connect());
+  handle('official-media-confirmation-result', (id: unknown, approved: unknown) => mediaConfirmations.complete(id, approved));
+  studioWindow.webContents.once('destroyed', () => mediaConfirmations.disconnect());
   const adapters = generationProviders.map(profile => {
     const id = providerIds[profile];
     return { id, profile, service: new CustomModelGeneration(join(modelDirectory, id), generationProfiles, library, studioWindow, activeProjectId, profile, assetsChanged) };
@@ -340,10 +351,12 @@ async function launch() {
   let activeSite = sites[savedRegion ?? defaultRegion];
   function setSessionAccount(account?: LuxRealSession) {
     if (account && account.siteKey !== activeSite.key) throw new Error('SIGN_IN_REQUIRED');
+    const previousOwner = sessionOwner;
     if (!account) sessionOwner = undefined;
     else if (sessionOwner?.account !== account.id || sessionOwner.siteKey !== account.siteKey) {
       sessionOwner = { account: account.id, siteKey: account.siteKey };
     }
+    if (sessionOwner !== previousOwner) mediaConfirmations.cancelAll();
     activeSite.frames.setAccount(account?.id);
   }
   handle('freeze-frame', async (input: FrameInput) => {
@@ -556,10 +569,12 @@ async function launch() {
     }, videoDiagnostics, () => activeSite.region);
   video = movies;
   window.webContents.on('render-process-gone', (_event, details) => {
+    mediaConfirmations.disconnect();
     exporter.failPending('renderer_' + details.reason);
     void movies.stop(`renderer_${details.reason}`, details.exitCode);
   });
   window.webContents.on('did-start-loading', () => {
+    mediaConfirmations.disconnect();
     exporter.failPending('renderer_reload');
     void movies.stop('renderer_reload');
   });
@@ -647,7 +662,7 @@ async function launch() {
     return site;
   }
   const officialMediaBySite = new Map(allSites.map(site => [site.key, createOfficialMedia(studioWindow, site.key, {
-    owner: galleryOwner, site: mediaSite, gallery, project: id => workspace.projectSummary(id)
+    owner: galleryOwner, site: mediaSite, gallery, confirmations: mediaConfirmations, project: id => workspace.projectSummary(id)
   })]));
   const officialMedia = () => officialMediaBySite.get(sessionOwner?.siteKey ?? activeSite.key)!;
   handle('official-media-settings', () => officialMedia().preferences());

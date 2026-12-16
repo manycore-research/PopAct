@@ -5,6 +5,7 @@ import { initializeLanguage, prefetchLanguages } from './i18n/locale';
 import { SessionProvider } from './session';
 import { legacyGenerationSettings } from './plugin-settings';
 import { settingsKey } from './public-services';
+import { OfficialMediaConfirmationHost } from './official-media-confirmation-dialog';
 import { Spinner } from './components/ui/spinner';
 import './theme.css';
 import './style.css';
@@ -36,13 +37,14 @@ function startEditor() {
   void initializeLanguage().then(() => {
     const root = createRoot(document.getElementById('root')!);
     function render(request?: PageRequest) {
-      root.render(
+      root.render(<>
         <SessionProvider directNavigation={!!request}>
           <Suspense fallback={<main aria-busy="true" className="col-span-full grid place-items-center"><Spinner /></main>}>
             <App requestedPage={request} />
           </Suspense>
         </SessionProvider>
-      );
+        <OfficialMediaConfirmationHost />
+      </>);
     }
     render();
     window.studio.onOpenPage(render);

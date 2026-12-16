@@ -40,6 +40,13 @@ const studio: import('../shared/project').StudioBridge = {
   officialMediaSettings: () => ipcRenderer.invoke('studio:official-media-settings'),
   officialMediaCatalog: kind => ipcRenderer.invoke('studio:official-media-catalog', kind),
   saveOfficialMediaSetting: change => ipcRenderer.invoke('studio:save-official-media-setting', change),
+  onOfficialMediaConfirmation: listener => {
+    const changed = (_event: Electron.IpcRendererEvent, confirmation: Parameters<typeof listener>[0]) => listener(confirmation);
+    ipcRenderer.on('studio:official-media-confirmation', changed);
+    void ipcRenderer.invoke('studio:official-media-confirmation-ready').catch(console.warn);
+    return () => { ipcRenderer.removeListener('studio:official-media-confirmation', changed); };
+  },
+  resolveOfficialMediaConfirmation: (id, approved) => ipcRenderer.invoke('studio:official-media-confirmation-result', id, approved),
   listMediaModels: (kind, provider, key, cursor) => ipcRenderer.invoke('studio:list-media-models', kind, provider, key, cursor),
   mediaProfiles: () => ipcRenderer.invoke('studio:media-profiles'),
   saveMediaProfiles: changes => ipcRenderer.invoke('studio:save-media-profiles', changes),
