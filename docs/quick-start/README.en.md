@@ -31,7 +31,7 @@ Once the connection works, show the user the three options and ask once, “Woul
 | 1 · Retro radio camping ad | [Watch preview](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62LANSGTT5GLUFX73WM7Q8.mp4) | [Watch final video](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62NB5SGTT5GLUFX73WM6I8.mp4) |
 | 2 · Game controller racing ad | [Watch preview](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P4MVSGTT5GLUFX73WMWA8.mp4) | [Watch final video](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P43FSGTT5GLUFX73WMWI8.mp4) |
 
-The controller example also includes the [original Blender file, PopAct-Ice.blend](https://cf.qunhequnhe.com/download/attachments/81582267508/PopAct-Ice.blend).
+The controller example also includes the [original Blender file, PopAct-Ice.blend](./game-controller/PopAct-Ice.blend).
 
 ## 3. Make the shot and deliver the video
 

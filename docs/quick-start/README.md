@@ -31,7 +31,7 @@
 | 1 · 复古收音机露营广告 | [观看预览](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62LANSGTT5GLUFX73WM7Q8.mp4) | [观看转绘](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62NB5SGTT5GLUFX73WM6I8.mp4) |
 | 2 · 手柄赛车广告 | [观看预览](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P4MVSGTT5GLUFX73WMWA8.mp4) | [观看转绘](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P43FSGTT5GLUFX73WMWI8.mp4) |
 
-手柄案例另附 [Blender 源文件 PopAct-Ice.blend](https://cf.qunhequnhe.com/download/attachments/81582267508/PopAct-Ice.blend)。
+手柄案例另附 [Blender 源文件 PopAct-Ice.blend](./game-controller/PopAct-Ice.blend)。
 
 ## 3. 制作镜头并交付
 
