@@ -192,7 +192,8 @@ export function useGalleryArrivals(projectId: string, open: boolean) {
         return;
       }
       if (!active || current !== version) return;
-      const fresh = videos.filter(video => !known.has(video.id) && (primed || highlighted.has(video.id)));
+      const fresh = videos.filter(video =>
+        !video.verification && !known.has(video.id) && (primed || highlighted.has(video.id)));
       for (const video of videos) known.add(video.id);
       primed = true;
       highlighted.clear();
