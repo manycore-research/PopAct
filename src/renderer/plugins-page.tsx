@@ -91,14 +91,14 @@ export default function ApiPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[17px] font-bold">{t(name)}</h2>
-              <span className={'rounded-md px-2 py-0.5 text-[11px] font-semibold ' + (status === 'api.unconfigured' ? 'bg-amber-100 text-amber-800'
-                : status === 'api.official' ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800')}>{t(status, { count })}</span>
+              {id !== 'render' && <span className={'rounded-md px-2 py-0.5 text-[11px] font-semibold ' + (status === 'api.unconfigured' ? 'bg-amber-100 text-amber-800'
+                : status === 'api.official' ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800')}>{t(status, { count })}</span>}
             </div>
             <p className="mt-1.5 text-[13px] text-muted-foreground">{t(description)}</p>
           </div>
-          <Button variant="outline" className="rounded-lg px-5 disabled:opacity-65"
+          {id !== 'render' && <Button variant="outline" className="rounded-lg px-5 disabled:opacity-65"
             disabled={enablingOfficial || !ready}
-            aria-label={t('api.editNamed', { name: t(name) })} onClick={event => { editButton.current = event.currentTarget; setSelected(capability); setEditorOpen(true); }}>{t('api.edit')}</Button>
+            aria-label={t('api.editNamed', { name: t(name) })} onClick={event => { editButton.current = event.currentTarget; setSelected(capability); setEditorOpen(true); }}>{t('api.edit')}</Button>}
         </li>;
       })}
     </ul>
