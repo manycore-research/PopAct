@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
 import { PlugIcon } from 'lucide-react';
-import Markdown from 'markdown-to-jsx/react';
-import englishQuickStart from '../../docs/quick-start/README.en.md';
-import chineseQuickStart from '../../docs/quick-start/README.md';
 import { Button } from './components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './components/ui/dialog';
 import { WorkBuddyLaunchDialog } from './workbuddy-launch-dialog';
 import { AgentConnectionDialog } from './agent-connection-dialog';
 import { codexLaunchMessage } from './codex-launch-message';
@@ -17,6 +13,7 @@ import type { Message } from './i18n/locale';
 
 const localAgents = ['Claude Code', 'Codex', 'WorkBuddy'] as const;
 type LocalAgent = typeof localAgents[number];
+const quickStartGuideBase = 'https://github.com/manycore-research/PopAct/blob/master/docs/quick-start/';
 
 function HomeAgentSection({ onConnectionPromptCopied }: {
   onConnectionPromptCopied(): void;
@@ -126,9 +123,8 @@ function HomeAgentSection({ onConnectionPromptCopied }: {
 
 export function HomePage() {
   const { language, t } = useLanguage();
-  const guideLanguage = language === 'zh-CN' ? 'zh-CN' : 'en';
-  const guide = guideLanguage === 'zh-CN' ? chineseQuickStart : englishQuickStart;
-  const quickStartPrompt = guide.match(/^```text\r?\n([\s\S]+?)\r?\n```$/m)?.[1];
+  const guideFile = language === 'zh-CN' ? 'README.md' : 'README.en.md';
+  const quickStartPrompt = t('home.quickStartPrompt', { url: quickStartGuideBase + guideFile });
   useEffect(() => {
     void window.studio.reportHomeVisible(true);
     return () => { void window.studio.reportHomeVisible(false); };
@@ -141,7 +137,6 @@ export function HomePage() {
   }, [notice]);
 
   async function copyQuickStart() {
-    if (!quickStartPrompt) return;
     try {
       await navigator.clipboard.writeText(quickStartPrompt);
       setNotice({ message: 'home.quickStartCopied' });
@@ -160,30 +155,16 @@ export function HomePage() {
 
       <HomeAgentSection onConnectionPromptCopied={() => setNotice({ message: 'home.promptCopied' })} />
       <section className="rounded-2xl border p-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
-          <Dialog>
-            <DialogTrigger render={<Button variant="link" size="sm" />}>
-              {t('home.quickStartGuide')}
-            </DialogTrigger>
-            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
-              <DialogTitle className="sr-only">{t('home.quickStartGuide')}</DialogTitle>
-              <div lang={guideLanguage} className="space-y-3 pr-6 text-sm leading-relaxed select-text
-                [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold
-                [&_li+li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5
-                [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
-                <Markdown options={{ wrapper: null, disableParsingRawHTML: true }}>{guide}</Markdown>
-              </div>
-            </DialogContent>
-          </Dialog>
-        </div>
+        <h2 className="font-heading text-lg font-semibold">{t('home.quickStart')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('home.quickStartHint')}</p>
-        {quickStartPrompt && <div className="mt-4 flex items-center gap-3">
-          <p className="min-w-0 flex-1 rounded-xl border bg-muted p-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-line select-text">
-            <span lang={guideLanguage}>{quickStartPrompt}</span>
+        <div className="mt-4 flex items-center gap-3">
+          <p className="min-w-0 flex-1 rounded-xl border bg-muted p-3 text-sm leading-relaxed wrap-anywhere select-text">
+            {quickStartPrompt}
           </p>
-          <Button variant="outline" onClick={() => void copyQuickStart()}>{t('home.quickStartCopy')}</Button>
-        </div>}
+          <Button variant="outline" className="shrink-0" onClick={() => void copyQuickStart()}>
+            {t('home.quickStartCopy')}
+          </Button>
+        </div>
       </section>
     </div>
     {notice && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">

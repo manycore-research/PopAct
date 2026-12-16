@@ -10,7 +10,7 @@ Open **Retro Radio – Into the Woods** from the project list. In the workspace,
 
 ## 2. Edit the final shot
 
-Send this prompt to the agent you just connected. You can also copy it from **Quick start** on PopAct Home.
+Send this prompt to the agent you just connected.
 
 ```text
 Call list_projects in PopAct MCP to verify the connection in this chat, then use get_active_scene to confirm that I opened a copy of Retro Radio – Into the Woods. Reframe the end of the final shot as a tighter close-up of the radio dial and preserve the other shots. Check the transition in the final shot and tell me where to start previewing on the timeline. If you cannot connect or I have yet to open the copy, tell me where I am stuck.

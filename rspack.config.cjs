@@ -44,7 +44,6 @@ module.exports = (_env, { mode = 'production' } = {}) => {
           use: [{ loader: 'postcss-loader', options: { postcssOptions: { plugins: ['@tailwindcss/postcss'] } } }]
         },
         { test: /\.css$/, exclude: /theme\.css$/, type: 'css' },
-        { test: /\.md$/, include: path.resolve(__dirname, 'docs/quick-start'), type: 'asset/source' },
         { test: /\.glb$/, type: 'asset/resource' },
         { test: /\.woff2$/, type: 'asset/resource' }
       ]
