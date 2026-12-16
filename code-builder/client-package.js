@@ -60,7 +60,6 @@ async function packageRelease(config, platform, downloads) {
     STUDIO_PACKAGE_SOURCE_DOWNLOADS: downloads,
     STUDIO_BUILD_ID: process.env.STUDIO_BUILD_ID || `${date.replaceAll('-', '')}.${time.replace(':', '')}`
   };
-  if (platform.os === 'win') env.STUDIO_UPMS_WINDOWS_SIGNING = '1';
   const sourceVersion = version + '-' + env.STUDIO_BUILD_ID;
   const sourceDirectory = join(output, 'updates', sourceVersion);
 
