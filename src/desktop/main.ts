@@ -108,7 +108,6 @@ async function launch() {
     backgroundColor: '#edf0f0', icon,
     webPreferences: {
       additionalArguments: ['--studio-release=' + release.version,
-        '--studio-preferred-languages=' + app.getPreferredSystemLanguages().join(','),
         ...(!app.isPackaged ? ['--studio-skip-video-quote'] : []),
         ...(opensProject ? ['--studio-open-project'] : process.argv.includes('--studio-home') ? ['--studio-home'] : [])],
       preload: join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }

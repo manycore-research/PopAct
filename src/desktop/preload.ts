@@ -2,7 +2,6 @@
 const { contextBridge, ipcRenderer }: typeof import('electron') = require('electron');
 // The desktop can request navigation before the language bundle or React is ready.
 type PageRequest = import('../shared/navigation').PageRequest;
-const languageArgument = '--studio-preferred-languages=';
 let pendingPage: PageRequest | undefined;
 let pageListener: ((request: PageRequest) => void) | undefined;
 ipcRenderer.on('studio:open-page', (_event, request: PageRequest) => {
@@ -98,7 +97,6 @@ const studio: import('../shared/project').StudioBridge = {
   signOut: () => ipcRenderer.invoke('studio:sign-out'),
   opensStartupProject: process.argv.includes('--studio-open-project'),
   platform: process.platform,
-  preferredSystemLanguages: process.argv.find(arg => arg.startsWith(languageArgument))?.slice(languageArgument.length).split(',').filter(Boolean) ?? [],
   openGitHub: () => ipcRenderer.invoke('studio:open-github'),
   releaseVersion: process.argv.find(arg => arg.startsWith('--studio-release='))!.slice('--studio-release='.length),
   checkClientUpdate: () => ipcRenderer.invoke('studio:check-client-update'),

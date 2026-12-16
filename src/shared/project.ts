@@ -225,7 +225,6 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
     read(): Promise<StudioProject>;
     ready(error?: string): void;
   };
-  readonly preferredSystemLanguages: readonly string[];
   openGitHub(): Promise<void>;
   releaseVersion: string;
   checkClientUpdate(): Promise<import('./client-update').ClientUpdate>;

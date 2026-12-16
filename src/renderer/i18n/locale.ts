@@ -21,18 +21,6 @@ function isLanguage(value: string | null): value is Language {
   return value !== null && Object.hasOwn(languages, value);
 }
 
-function initialLanguage(systemLanguages: readonly string[]): Language {
-  const saved = readPreference(preference);
-  if (isLanguage(saved)) return saved;
-  const preferred = systemLanguages.length ? systemLanguages : navigator.languages;
-  for (const tag of preferred.length ? preferred : [navigator.language]) {
-    const base = tag.toLowerCase().split(/[-_]/, 1)[0];
-    if (base === 'zh') return 'zh-CN';
-    if (isLanguage(base)) return base;
-  }
-  return 'en';
-}
-
 let current: Language = 'en';
 
 function languageSnapshot() {
@@ -79,8 +67,9 @@ function loadLanguage(language: Language) {
   return Promise.all([loadDictionary(language), loadDictionary('en')]);
 }
 
-export function initializeLanguage(systemLanguages: readonly string[] = []) {
-  current = initialLanguage(systemLanguages);
+export function initializeLanguage() {
+  const saved = readPreference(preference);
+  current = isLanguage(saved) ? saved : 'en';
   document.documentElement.lang = current;
   publish();
   return loadLanguage(current);
