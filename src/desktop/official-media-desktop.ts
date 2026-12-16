@@ -63,7 +63,7 @@ export function createOfficialMedia(studioWindow: BrowserWindow, siteKey: string
       } : {};
       const resolved = Object.entries(quote.resolved).map(([key, value]) => (labels[key] ?? key) + ' · ' + String(value)).join('\n');
       const result = await dialog.showMessageBox(studioWindow, {
-        type: 'question', title: 'LuxReal', message: (chinese ? '确认生成，预估费用 ' : 'Confirm generation for an estimated ') + quote.charge.amount + ' ARC',
+        type: 'question', title: 'LuxReal', message: (chinese ? '确认生成，预估费用 ' : 'Confirm generation for an estimated ') + quote.charge.amount + ' Credits',
         detail: [prompt, resolved, (chinese ? '报价有效期至 ' : 'Quote expires ') + new Date(quote.expires_at).toLocaleString()].join('\n\n'),
         buttons: chinese ? ['取消', '确认生成'] : ['Cancel', 'Generate'], defaultId: 0, cancelId: 0, noLink: true
       });
