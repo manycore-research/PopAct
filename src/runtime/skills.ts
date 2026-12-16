@@ -124,7 +124,7 @@ export class SkillRegistry {
           JSON.stringify(doc.generation) !== JSON.stringify(preview.generation))
           throw new Error('SKILL.md changed. Select the skill again.');
         index.local = index.local.filter(skill => skill.name !== name);
-        index.local.push({ name, description: doc.description, enabled: old?.enabled ?? (!this.bundled.has(name) || !index.disabledBuiltins.includes(name)), version });
+        index.local.push({ name, description: doc.description, enabled: old?.enabled ?? true, version });
         await this.save(index);
       } catch (error) {
         await rm(staging, { recursive: true, force: true });
