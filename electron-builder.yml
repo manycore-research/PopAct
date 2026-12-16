@@ -22,7 +22,6 @@ mac:
   icon: dist/renderer/brand/popact-macos.png
   target: dmg
   category: public.app-category.graphics-design
-  identity: "-"
 dmg:
   title: PopAct ${version}
   artifactName: PopAct-${version}-mac-${arch}.dmg
