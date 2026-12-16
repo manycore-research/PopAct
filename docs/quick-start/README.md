@@ -12,9 +12,26 @@
 
 | 范例 | 模型 | 文本输入 | 图片输入 |
 | --- | --- | --- | --- |
-| 1 · 复古收音机特写 | [可编辑收音机工程](./retro-radio/retro-radio.o3studio) | 把最后一镜缓慢推向收音机调谐旋钮，参照图里的取景让旋钮成为焦点。最后一秒停在特写，保留其他镜头和原来的切镜时间。 | [调谐旋钮取景参考](./retro-radio/dial-framing.png) |
-| 2 · 手柄产品展示 | [可编辑手柄工程](./game-controller/game-controller.o3studio) | 参照图片，以斜前方机位展示手柄正面，让摇杆和按键都清楚可见。调整展示完整手柄的镜头，保留拆解动画和切镜时间。 | [手柄产品参考图](../assets/popact-gamepad-ref.png) |
+| 1 · 复古收音机露营广告 | [可编辑收音机工程](./retro-radio/retro-radio.o3studio) | 给这个商品做一个广告，用灰模预览+转绘的方式。希望是在草地露营那种轻松的感觉。 | [收音机产品参考图](./retro-radio/product-reference.png) |
+| 2 · 手柄赛车广告 | [可编辑手柄工程](./game-controller/game-controller.o3studio) | 按下面的五段分镜，把整个手柄变成一张巨大的游戏地图。广告开始时，观众完全不知道自己看到的是手柄。 | [手柄产品参考图](../assets/popact-gamepad-ref.png) |
 | 3 · 摄影机棚拍 | [摄影机 GLB 模型](./studio-camera/studio-camera.glb) | 把摄影机放在深灰色棚拍台上，用柔和侧光和轮廓光突出机身。做一段 5 秒、16:9 的可编辑镜头，从斜前方全景缓慢推向镜头玻璃，参考图片的光线和构图。 | [棚拍光线与构图参考](./studio-camera/studio-lighting.png) |
+
+### 范例 2 的赛车分镜
+
+1. **未来赛道**　镜头贴着银白色赛车的车尾，沿白色赛道高速追逐。两侧的蓝色护栏发光，远处矗立着巨大的圆形建筑。
+2. **神秘建筑**　赛车沿环形赛道漂移，镜头升高，露出摇杆底部的蓝色装饰环。摇杆突然倾斜，赛车顺势冲出去。
+3. **按键跳台**　赛车冲上印有 A 的巨大白色平台。按键下沉、弹起，把赛车抛向空中，镜头跟着腾空。
+4. **世界解体**　赛车即将落地时，ABXY 按键升空，方向键脱离机身，上下外壳分离，内部零件有序展开。赛车从悬浮的零件之间飞跃。
+5. **尺度揭晓**　镜头持续后拉，零件重新组合，完整手柄进入画面。赛车沿外壳漂移一圈，化作一道蓝光钻入摇杆光环。
+
+### 示例视频
+
+| 范例 | 灰模预览 | 转绘效果 |
+| --- | --- | --- |
+| 1 · 复古收音机露营广告 | [观看预览](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62LANSGTT5GLUFX73WM7Q8.mp4) | [观看转绘](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62NB5SGTT5GLUFX73WM6I8.mp4) |
+| 2 · 手柄赛车广告 | [观看预览](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P4MVSGTT5GLUFX73WMWA8.mp4) | [观看转绘](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P43FSGTT5GLUFX73WMWI8.mp4) |
+
+手柄案例另附 [Blender 源文件 PopAct-Ice.blend](https://cf.qunhequnhe.com/download/attachments/81582267508/PopAct-Ice.blend)。
 
 ## 3. 制作镜头并交付
 

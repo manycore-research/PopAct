@@ -12,9 +12,26 @@ Once the connection works, show the user the three options and ask once, “Woul
 
 | Example | Model | Text input | Image input |
 | --- | --- | --- | --- |
-| 1 · Retro radio close-up | [Editable radio project](./retro-radio/retro-radio.o3studio) | Push in slowly toward the tuning dial in the final shot. Use the reference framing to make the dial the focus. Hold the close-up for the final second and preserve the other shots and cut times. | [Tuning dial framing reference](./retro-radio/dial-framing.png) |
-| 2 · Game controller showcase | [Editable controller project](./game-controller/game-controller.o3studio) | Use a front three-quarter angle like the reference so both the sticks and buttons read clearly. Adjust the shot that shows the assembled controller and preserve the exploded animation and cut times. | [Controller product reference](../assets/popact-gamepad-ref.png) |
+| 1 · Retro radio camping ad | [Editable radio project](./retro-radio/retro-radio.o3studio) | Make an ad for this radio. Start with a clay preview, then render the final video. Give it the relaxed feel of camping on a grassy field. | [Radio product reference](./retro-radio/product-reference.png) |
+| 2 · Game controller racing ad | [Editable controller project](./game-controller/game-controller.o3studio) | Follow the five shots below to turn the controller into a giant game map. In the opening shot, the audience should have no idea they are looking at a controller. | [Controller product reference](../assets/popact-gamepad-ref.png) |
 | 3 · Studio camera product shot | [Camera GLB model](./studio-camera/studio-camera.glb) | Place the camera on a dark gray studio surface. Shape the body with soft side light and a rim light. Use the reference lighting and composition to make an editable five-second, 16:9 move from a wide three-quarter view toward the lens glass. | [Studio lighting and framing reference](./studio-camera/studio-lighting.png) |
+
+### Racing storyboard for example 2
+
+1. **Future racetrack** — Follow close behind a silver-white race car as it speeds down a white track. Blue guardrails glow on either side. A huge circular structure stands in the distance.
+2. **Mysterious structure** — As the car drifts around the circular track, raise the camera to reveal the blue trim ring at the base of a thumbstick. The stick tilts and launches the car off the ring.
+3. **Button jump** — The car races onto a giant white platform marked A. The button sinks, springs back and throws the car into the air. The camera rises with it.
+4. **Exploded view** — Just before the car lands, the ABXY buttons lift off, the D-pad detaches, the shell halves separate and the internal parts spread out in order. The car leaps between the suspended parts.
+5. **Scale reveal** — Pull back as the parts reassemble to reveal the whole controller. The car drifts once around the shell, turns into a streak of blue light and disappears into the thumbstick ring.
+
+### Example videos
+
+| Example | Clay preview | AI-rendered video |
+| --- | --- | --- |
+| 1 · Retro radio camping ad | [Watch preview](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62LANSGTT5GLUFX73WM7Q8.mp4) | [Watch final video](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/16/OY62NB5SGTT5GLUFX73WM6I8.mp4) |
+| 2 · Game controller racing ad | [Watch preview](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P4MVSGTT5GLUFX73WMWA8.mp4) | [Watch final video](https://qhvideopkg-cos.kujiale.com/templateVideoMaterial/2026/12/15/OY7P43FSGTT5GLUFX73WMWI8.mp4) |
+
+The controller example also includes the [original Blender file, PopAct-Ice.blend](https://cf.qunhequnhe.com/download/attachments/81582267508/PopAct-Ice.blend).
 
 ## 3. Make the shot and deliver the video
 
