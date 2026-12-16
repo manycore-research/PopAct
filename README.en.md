@@ -1,6 +1,6 @@
 # PopAct
 
-[简体中文](README.md) · English
+[Latest English README](README.md) · [简体中文](README.zh-CN.md)
 
 An open-source 3D workspace for creators making product images and videos.
 

@@ -31,8 +31,6 @@
 <p align="center">
   <a href="https://www.luxreal.ai/popact"><img alt="Download PopAct" src="https://img.shields.io/badge/Download%20PopAct-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <!-- TODO: Replace with official X handle -->
-  <a href="https://x.com/your-handle"><img alt="Follow on X" src="https://img.shields.io/badge/Follow%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -45,9 +43,10 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 **Scope note:** PopAct focuses on getting real 3D product shots accurate and painless to revise—it is not a video generation model itself. When you want cinematic lighting or stylized look-dev, feed PopAct's 3D preview video into a video model like Seedance as reference; if a client asks for a framing change, reopen that version of the project and tweak the camera instead of rerolling the whole clip.
 
-<!-- TODO: Replace with Hero Demo video or GIF before launch -->
-<!-- ![PopAct 3D editor and live camera preview](./docs/assets/hero-demo.gif) -->
-<p align="center"><em><!-- Left: 3D editor and shot timeline. Right: live camera preview. --></em></p>
+<p align="center">
+  <a href="./docs/assets/popact-v8-engine-wipe-1080p.mp4"><img alt="V8 engine exploded view with 3D blocking and photoreal AI relighting" src="./docs/assets/popact-v8-engine-wipe.gif" width="800"></a>
+</p>
+<p align="center"><em>V8 engine exploded view, from PopAct 3D blocking to AI relighting.</em></p>
 
 ## Quick Start
 
@@ -67,37 +66,23 @@ Use the built-in retro radio project to connect an agent, edit your first shot, 
 
 ## Examples
 
-### 1. PopAct Custom Gamepad: 3D Clay Previs → AI Relighting (22s)
+### 1. PopAct Custom Gamepad: 3D Clay Previs → AI Relighting (23s)
 
-<!-- TODO: Add reproducible .o3studio project and product reference links -->
-`[TODO: sample .o3studio project]` · `[TODO: product reference image]`
+[Editable project](./src/desktop/example-projects/game-controller.o3studio) · [Product reference image](./docs/assets/popact-gamepad-ref.png)
 
-<table>
-  <tr>
-    <th width="14%">Comparison</th>
-    <th width="43%">PopAct 3D Clay Previs</th>
-    <th width="43%">Downstream AI Video Relighting</th>
-  </tr>
-  <tr>
-    <th>Preview</th>
-    <td><!-- TODO: Replace with ./docs/assets/popact-gamepad-clay.gif or GitHub Assets video -->(TODO: <code>popact-gamepad-clay.gif</code> / MP4)</td>
-    <td><!-- TODO: Replace with ./docs/assets/popact-gamepad-render.gif or GitHub Assets video -->(TODO: <code>popact-gamepad-render.gif</code> / MP4)</td>
-  </tr>
-  <tr>
-    <td colspan="3">
-      <p><b>Consumer hardware showcase (22s):</b> A miniature race car speeds around the thumbstick track into the A button → a signal stream dives into the shell → exploded view flying through the internal PCB → mid-air reassembly → breathing joystick ring close-up and hero lock-off.</p>
-      <p>Because PopAct locks down exact geometry, internal components, and high-speed camera moves in 3D, the downstream video model preserves the <code>PopAct</code> logo, <code>A / B / X / Y / M / P</code> button markings, and every exploded part with <b>zero deformation</b>. Need to adjust a beat or angle? Edit that single shot in the <code>.o3studio</code> project and re-export—no full rerolls.</p>
-      <!-- Optional: Embed ./docs/assets/popact-gamepad-keyframes.png below or above -->
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img alt="Gamepad comparison with PopAct 3D clay previs on the left and AI relighting on the right" src="./docs/assets/popact-gamepad-compare.gif" width="800">
+</p>
+
+[3D clay previs (MP4)](./docs/assets/popact-gamepad-clay-720p.mp4) · [AI relighting (MP4)](./docs/assets/popact-gamepad-render-720p.mp4)
+
+A miniature race car rounds the thumbstick, then the camera flies through the exposed circuit board before the controller reassembles. The 3D project lets you edit each camera move and re-export the shot as a reference for relighting.
 
 ### 2. V8 Engine Exploded View: Low-Poly 3D Blocking → Photoreal Cleanroom Relighting (15s)
 
-<!-- TODO: Replace with ./docs/assets/popact-v8-engine-wipe.gif or upload popact-v8-engine-wipe-1080p.mp4 to GitHub Assets -->
-<p align="center"><em>(TODO: Before/after wipe preview — <code>popact-v8-engine-wipe.gif</code> / <code>popact-v8-engine-wipe-1080p.mp4</code>)</em></p>
-
 **Precision mechanical exploded view (15s single shot):** Block out the V8 engine's exploded-view timing and piston/crankshaft close-up camera move in rough 3D, pair it with a live-action cleanroom engine-stand reference frame, and feed both into Seedance 2.5 (Omni Reference) for the final photorealistic pass. 3D handles predictable structure and motion; AI handles machined metal and real-world lighting.
+
+[V8 before-and-after comparison (1080p MP4)](./docs/assets/popact-v8-engine-wipe-1080p.mp4)
 
 ## For AI Agents
 
@@ -105,22 +90,25 @@ PopAct ships a local MCP (stdio) server. Connect **Claude Code**, **Codex**, or 
 
 - **Desktop quick setup:** When connecting Claude Code, Codex, or WorkBuddy from PopAct, the desktop app automatically registers default allow rules for `popact` tools (respecting any existing approval rules).
 - **Manual setup (from source):** Run `npm run build`, then configure your MCP client's stdio server with command `node` and the absolute path to `dist/node/mcp/main.js`.
-<!-- TODO (Engineering): Add client config snippet or link to ./docs/mcp.md -->
+  For example, add this to your Codex `config.toml` and reconnect the MCP server:
 
-Open a sample project (`[TODO: sample project path]`) and send a prompt like:
+  ```toml
+  [mcp_servers.popact]
+  command = "node"
+  args = ["/absolute/path/to/PopAct/dist/node/mcp/main.js"]
+  ```
+
+Open a copy of **Retro Radio – Into the Woods** in PopAct and send this prompt to your connected agent. [Quick-start walkthrough](./docs/quick-start/README.en.md)
 
 ```text
-[TODO: Sample prompt 1 — e.g., inspect the active scene, adjust only shot 2's yaw/focal length while keeping all other shots, lighting, and cut timing unchanged, and report what changed.]
+Call list_projects to verify the PopAct MCP connection. Use get_active_scene to confirm I opened a copy of Retro Radio – Into the Woods. Reframe the end of the final shot as a tighter close-up of the radio dial and preserve the other shots. Check the transition and tell me where to start previewing on the timeline.
 ```
 
-Or adjust the framing manually in the 3D viewport first, then hand control back in the same conversation:
+After you adjust the final shot's opening framing key in the timeline, continue in the same conversation.
 
 ```text
-[TODO: Sample prompt 2 — e.g., keep the camera angle I just set, slowly push in on the product detail, and hold the final frame for one extra second.]
+Read the updated final shot and use the opening framing key I just adjusted. Ease the camera toward the radio dial, then hold the close-up for the last second of the shot. Keep the existing cut times and tell me where to preview the move.
 ```
-
-<!-- TODO: Link to full MCP transcript and project diff doc -->
-`[TODO: Full MCP call log & project diff]`
 
 ## Why PopAct
 
