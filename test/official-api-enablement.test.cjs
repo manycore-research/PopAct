@@ -96,9 +96,10 @@ test('the API shortcut enables official model generation and then hides', async 
   assert.equal(action(), undefined);
 });
 
-test('video enhancement remains selectable through the official provider', async t => {
+async function mountMediaEditor(t, { kind, model, catalog, tab }) {
   let submit;
   let sources;
+  let modelSelect;
   const access = new Map();
   const calls = [];
   const childrenOnly = ({ children }) => React.Children.map(children, child => React.isValidElement(child) ? child : null);
@@ -109,33 +110,75 @@ test('video enhancement remains selectable through the official provider', async
   const modules = {
     'react/jsx-runtime': { ...jsx, jsx: wrap(jsx.jsx), jsxs: wrap(jsx.jsxs) },
     '@base-ui/react/tabs': { Tabs: { Root: childrenOnly, List: () => null, Tab: () => null,
-      Panel: props => props.value === 'connection' ? childrenOnly(props) : null } },
+      Panel: props => props.value === tab ? childrenOnly(props) : null } },
     './api-config-dialog': { ApiConfigDialog: props => {
       sources = [...props.enabledSources];
       return childrenOnly(props);
     } },
     './components/ui/input': {},
-    './components/ui/label': {},
+    './components/ui/label': { Label: childrenOnly },
     './components/ui/button': {},
-    './components/ui/select': {},
+    './components/ui/select': { Select: props => { modelSelect = props; return null; } },
     './gateway-model-picker': {},
     './plugin-editor': { SkillAccess: props => { access.set(props.label, props); return null; } },
-    './language': { useLanguage: () => ({ t: key => key }) },
+    './language': { useLanguage: () => ({ t: (key, args) => args ? key + ' ' + args.model : key }) },
     './session': { useSession: () => ({ signedIn: true }) },
     '../shared/media-generation': require('../dist/node/shared/media-generation')
   };
-  const studio = { officialMediaCatalog: async () => ({ items: [] }) };
+  const studio = { officialMediaCatalog: async () => catalog };
   const { exports, root } = loadRenderer(t, require.resolve('../src/renderer/media-api-editor.tsx'), studio, modules);
   await React.act(async () => root.render(React.createElement(exports.MediaApiEditor, {
-    kind: 'video', profiles: [], official: { enabled: false, model: 'video:16' },
+    kind, profiles: [], official: { enabled: false, model },
     onOfficial: async change => { calls.push(change); },
     onClose: () => {}
   })));
-  assert.deepEqual(sources, []);
+  return {
+    submit: () => submit({ preventDefault() {} }),
+    sources: () => sources,
+    modelSelect: () => modelSelect,
+    access,
+    calls
+  };
+}
+
+test('video enhancement remains selectable through the official provider', async t => {
+  const { submit, sources, access, calls } = await mountMediaEditor(t, {
+    kind: 'video', model: 'video:16', catalog: { items: [] }, tab: 'connection'
+  });
+  assert.deepEqual(sources(), []);
   assert.equal(access.get('api.videoEnhancement').enabled, false);
   await React.act(() => access.get('api.videoEnhancement').onChange(true));
-  assert.deepEqual(sources, ['official']);
-  await React.act(() => submit({ preventDefault() {} }));
+  assert.deepEqual(sources(), ['official']);
+  await React.act(submit);
   assert.equal(calls.length, 1);
   assert.deepEqual({ ...calls[0] }, { kind: 'video', enabled: true, model: 'video:16' });
+});
+
+test('the official media default uses a catalog name or a generic label and saves as site-managed', async t => {
+  for (const { kind, defaultId, items, label } of [
+    {
+      kind: 'image', defaultId: 'image:11',
+      items: [{ model_id: 'image:11', display_name: 'Catalog image model' }],
+      label: 'api.officialDefaultWithModel Catalog image model'
+    },
+    {
+      kind: 'video', defaultId: 'video:16',
+      items: [{ model_id: 'video:20', display_name: 'Catalog video model' }],
+      label: 'api.followOfficialDefault'
+    }
+  ]) {
+    await t.test(kind, async t => {
+      const { submit, modelSelect, calls } = await mountMediaEditor(t, {
+        kind, model: items[0].model_id, catalog: { items, default_model_id: defaultId }, tab: 'models'
+      });
+      const select = modelSelect();
+      const siteDefault = select.items[0];
+      assert.equal(siteDefault.label, label);
+      assert.equal(select.items[1].label, items[0].display_name);
+      await React.act(() => select.onChange(siteDefault.value));
+      assert.equal(modelSelect().value, siteDefault.value);
+      await React.act(submit);
+      assert.deepEqual({ ...calls[0] }, { kind, enabled: false, model: null });
+    });
+  }
 });

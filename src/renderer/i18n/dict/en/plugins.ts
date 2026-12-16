@@ -2,6 +2,8 @@ export default {
   "api.videoEnhancement": "Video enhancement",
   "api.cloudVideoRender": "Timeline cloud rendering",
   "api.defaultMediaModel": "Default model",
+  "api.followOfficialDefault": "Follow official default",
+  "api.officialDefaultWithModel": "Official default ({model})",
   "api.officialService": "Official service",
   "api.thirdPartyProviders": "Third-party providers",
   "api.volcanoArk": "VolcanoArk",

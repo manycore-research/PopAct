@@ -4,6 +4,8 @@ export default {
   "api.videoEnhancement": "동영상 향상",
   "api.cloudVideoRender": "타임라인 클라우드 렌더링",
   "api.defaultMediaModel": "기본 모델",
+  "api.followOfficialDefault": "공식 기본값 사용",
+  "api.officialDefaultWithModel": "공식 기본값 ({model})",
   "api.officialService": "공식 서비스",
   "api.thirdPartyProviders": "외부 제공업체",
   "api.volcanoArk": "VolcanoArk",

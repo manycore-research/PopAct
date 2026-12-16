@@ -2,6 +2,8 @@ export default {
   "api.videoEnhancement": "视频增强",
   "api.cloudVideoRender": "时间线云渲染",
   "api.defaultMediaModel": "默认模型",
+  "api.followOfficialDefault": "跟随官方默认",
+  "api.officialDefaultWithModel": "官方默认（{model}）",
   "api.officialService": "官方服务",
   "api.thirdPartyProviders": "第三方接入",
   "api.volcanoArk": "火山方舟",
