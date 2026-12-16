@@ -76,8 +76,10 @@ async function stageLibvips(stage, destination, zip, platform) {
     if (!existsSync(input)) {
       assert.ok(url, 'Missing reviewed local source bundle: ' + file);
       input = join(downloads, file);
+      // Allow large source archives to finish on slow links while retrying stalled transfers.
       execFileSync('curl', ['--fail', '--location', '--silent', '--show-error', '--retry', '2',
-        '--connect-timeout', '20', '--max-time', '300', '--output', input, url], { stdio: 'inherit' });
+        '--connect-timeout', '20', '--speed-limit', '1024', '--speed-time', '60',
+        '--max-time', '1200', '--output', input, url], { stdio: 'inherit' });
     }
     assert.equal(digest(input), sha256, 'Source checksum for ' + file);
     zip.addFile(input, 'sources/' + file, { ...zipOptions, compress: file.endsWith('.patch') });
