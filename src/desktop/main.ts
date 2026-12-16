@@ -29,7 +29,7 @@ import { readWindowState, rememberWindowState } from './window-state';
 import { createLuxRealLogin } from './luxreal-login';
 import { isLanguage } from '../shared/language';
 import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-start-draft';
-import { luxRealSite, openSitePreferences, resolveLoginRegion, suggestedRegion } from './luxreal-site';
+import { luxRealRegion, luxRealSite, openSitePreferences, recommendLoginRegion, suggestedRegion } from './luxreal-site';
 import type { LuxRealRegion, LuxRealSession, SessionState } from '../shared/session';
 import { createOfficialMedia, officialResult } from './official-media-desktop';
 import { mediaKind, mediaRequest } from '../shared/media-generation';
@@ -393,10 +393,12 @@ async function launch() {
     else setSessionAccount(account);
     return account ?? store.read();
   }));
-  handle('sign-in', (language: unknown) => queueAccount(() => activeSite.official.changeAccount(async () => {
-    const region = await resolveLoginRegion(savedRegion, defaultRegion, net.fetch.bind(net));
-    return await sites[region].login.signIn(isLanguage(language) ? language : 'en') ?? store.read();
-  })));
+  handle('recommend-login-region', () => recommendLoginRegion(savedRegion ?? defaultRegion, net.fetch.bind(net)));
+  handle('sign-in', (language: unknown, selection: unknown) => {
+    const region = luxRealRegion.parse(selection);
+    return queueAccount(() => activeSite.official.changeAccount(async () =>
+      await sites[region].login.signIn(isLanguage(language) ? language : 'en') ?? store.read()));
+  });
   handle('skip-sign-in', () => queueAccount(() => { setSessionAccount(); return store.skip(); }));
   handle('sign-out', () => queueAccount(() => activeSite.official.changeAccount(async () => {
     setSessionAccount();

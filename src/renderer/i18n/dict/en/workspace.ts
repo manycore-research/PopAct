@@ -485,6 +485,7 @@ export default {
   "video.cancel": "Cancel export",
   "video.cancelled": "Export cancelled",
   "session.signIn": "Sign in",
+  "session.chooseSite": "Choose a LuxReal sign-in site",
   "camera.add": "Add camera",
   "camera.createFromView": "Create a camera from the current editor view",
   "camera.limitReached": "You can add up to {count} cameras",

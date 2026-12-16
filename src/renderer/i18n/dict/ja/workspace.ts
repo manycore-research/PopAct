@@ -487,6 +487,7 @@ export default {
   "video.cancel": "書き出しを中止",
   "video.cancelled": "書き出しを中止しました",
   "session.signIn": "ログイン",
+  "session.chooseSite": "LuxReal のログインサイトを選択",
   "camera.add": "カメラを追加",
   "camera.createFromView": "現在の編集ビューからカメラを追加",
   "camera.limitReached": "追加できるカメラは最大 {count} 台です",

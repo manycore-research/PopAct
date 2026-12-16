@@ -485,6 +485,7 @@ export default {
   "video.cancel": "取消导出",
   "video.cancelled": "导出已取消",
   "session.signIn": "登录",
+  "session.chooseSite": "选择 LuxReal 登录站点",
   "camera.add": "新增相机",
   "camera.createFromView": "从当前编辑视角新增相机",
   "camera.limitReached": "最多可添加 {count} 台相机",

@@ -2,6 +2,8 @@ const DAY = 86_400_000;
 
 export type LuxRealRegion = 'cn' | 'global';
 
+export const luxRealHostnames = { cn: 'www.luxreal.com', global: 'www.luxreal.ai' } as const;
+
 export interface LuxRealSession {
   kind: 'signed-in';
   region: LuxRealRegion;

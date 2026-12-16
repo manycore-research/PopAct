@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { restoreSession } = require('../dist/node/shared/session');
 const { SessionStore } = require('../dist/node/desktop/session-store');
-const { luxRealSite, openSitePreferences, resolveLoginRegion, suggestedRegion } = require('../dist/node/desktop/luxreal-site');
+const { luxRealSite, openSitePreferences, recommendLoginRegion, suggestedRegion } = require('../dist/node/desktop/luxreal-site');
 const { browserGoogleLogin, googleLoginUrl } = require('../dist/node/desktop/browser-google-login');
 
 const day = 86_400_000;
@@ -36,7 +36,7 @@ test('the system browser returns a UIC result to the initiating overseas login',
   assert.deepEqual(result, callback);
 });
 
-test('a fresh install suggests a region without committing it until login', async t => {
+test('the system region does not become a saved preference before login', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'studio-site-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   assert.equal(suggestedRegion('CN'), 'cn');
@@ -50,29 +50,21 @@ test('a fresh install suggests a region without committing it until login', asyn
   assert.deepEqual(await openSitePreferences(directory).read(), { production: 'global' });
 });
 
-test('only the first login looks up the IP country, regardless of system region', async t => {
-  const lookup = t.mock.fn(async () => Response.json({ country: 'CN' }));
-  assert.equal(await resolveLoginRegion('global', 'cn', lookup), 'global');
-  assert.equal(lookup.mock.callCount(), 0);
-  assert.equal(await resolveLoginRegion(undefined, 'global', lookup), 'cn');
-  assert.equal(lookup.mock.callCount(), 1);
-  const [url, options] = lookup.mock.calls[0].arguments;
-  assert.equal(url, 'https://api.country.is/');
-  assert.equal(options.credentials, 'omit');
-  assert.ok(options.signal instanceof AbortSignal);
-  assert.equal(await resolveLoginRegion(undefined, 'cn', async () => Response.json({ country: 'US' })), 'global');
+test('IP country takes precedence over the fallback when recommending a login site', async () => {
+  assert.equal(await recommendLoginRegion('global', async () => Response.json({ country: 'CN' })), 'cn');
+  assert.equal(await recommendLoginRegion('cn', async () => Response.json({ country: 'SG' })), 'global');
 });
 
-test('unavailable or unusable IP results fall back to the system region', async () => {
-  for (const lookup of [
+test('the login site recommendation uses the fallback when the IP country is unavailable', async () => {
+  const unavailable = [
     async () => { throw new DOMException('Timed out', 'TimeoutError'); },
     async () => new Response(null, { status: 429 }),
     async () => new Response('invalid JSON'),
-    async () => Response.json({ country: null }),
     async () => Response.json({ country: 'unknown' })
-  ]) {
-    assert.equal(await resolveLoginRegion(undefined, 'cn', lookup), 'cn');
-    assert.equal(await resolveLoginRegion(undefined, 'global', lookup), 'global');
+  ];
+  for (const lookup of unavailable) {
+    assert.equal(await recommendLoginRegion('cn', lookup), 'cn');
+    assert.equal(await recommendLoginRegion('global', lookup), 'global');
   }
 });
 

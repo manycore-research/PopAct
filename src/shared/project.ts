@@ -8,7 +8,7 @@ import type { ModelLibraryBridge } from './model-library';
 import type { GalleryVideo, VideoExportRequest, VideoExportStatus, VideoFramePng, VideoFrameRequest } from './video-export';
 import type { PageRequest } from './navigation';
 import type { InstalledSkill, SkillCopy, SkillDocument, SkillImport } from './skills';
-import type { SessionState } from './session';
+import type { LuxRealRegion, SessionState } from './session';
 import type { Language } from './language';
 import type { QuickStartDraft } from './quick-start-draft';
 
@@ -223,7 +223,8 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   removeSkill(name: string): Promise<void>;
   readSession(): Promise<SessionState>;
   onSessionChanged(listener: (state: SessionState) => void): () => void;
-  signIn(language: Language): Promise<SessionState>;
+  recommendLoginRegion(): Promise<LuxRealRegion>;
+  signIn(language: Language, region: LuxRealRegion): Promise<SessionState>;
   skipSignIn(): Promise<SessionState>;
   signOut(): Promise<SessionState>;
   readonly opensStartupProject: boolean;

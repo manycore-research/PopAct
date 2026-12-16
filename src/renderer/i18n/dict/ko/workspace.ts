@@ -487,6 +487,7 @@ export default {
   "video.cancel": "내보내기 취소",
   "video.cancelled": "내보내기 취소됨",
   "session.signIn": "로그인",
+  "session.chooseSite": "LuxReal 로그인 사이트 선택",
   "camera.add": "카메라 추가",
   "camera.createFromView": "현재 편집 뷰에서 카메라 추가",
   "camera.limitReached": "카메라는 최대 {count}대까지 추가할 수 있습니다",
