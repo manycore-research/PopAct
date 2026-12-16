@@ -238,7 +238,7 @@ test('asset sources distinguish uploads, current providers and legacy generation
   await studio.initializeLanguage();
   const { assetSourceLabel } = require(path.join(output, 'asset-library'));
   const source = (id, generation, library = 'local') => assetSourceLabel(id, generation, library, studio.getLanguageSnapshot().t);
-  assert.equal(source('uuid'), '本地导入');
+  assert.equal(source('uuid'), '来自本机文件');
   assert.equal(source('public-id', undefined, 'public'), 'LuxReal 公库');
   assert.equal(source('model-custom-t-1', { id: 'custom-t-1', provider: 'custom-model' }), 'custom-model 生成');
   assert.equal(source('model-tripo-t-1'), 'Tripo 生成');
