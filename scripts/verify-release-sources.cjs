@@ -96,6 +96,39 @@ async function verifyLibvipsArchive(file, native) {
   assert.equal(metadata.size + expected.size, 0, 'Missing libvips materials: ' + [...metadata, ...expected.keys()].join(', '));
 }
 
+async function verifyNpmNotices(file, installed) {
+  const pyodide = require('../package-lock.json').packages['node_modules/pyodide'];
+  // The LICENSE in the @adobe/spz 0.3.1 npm tarball matches its upstream gitHead.
+  const spzLicense = 'd2b852220d1043148f523c4154e8bf7d9c5e419aede33b4c94115cfc457e4714';
+  const expected = new Map([['node_modules/@adobe/spz/LICENSE', spzLicense]]);
+  for (const name of ['Pyodide-LICENSE.txt', 'CPython-LICENSE.txt', 'SOURCE-NOTICE.txt']) {
+    const path = join(__dirname, '../vendor/pyodide', pyodide.version, name);
+    expected.set('node_modules/pyodide/' + name, await fileSha256(path));
+  }
+  const zip = await openPromise(file);
+  const seen = new Set();
+  try {
+    for await (const entry of zip.eachEntry()) {
+      const path = entry.fileName;
+      if (!expected.has(path)) continue;
+      assert.ok(!seen.has(path), 'Duplicate npm license material in source ZIP: ' + path);
+      seen.add(path);
+      const bytes = await buffer(await zip.openReadStreamPromise(entry));
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), expected.get(path),
+        'Original npm license material in source ZIP: ' + path);
+      const name = path.slice('node_modules/'.length, path.lastIndexOf('/'));
+      const sections = installed.get(name).replaceAll('\r\n', '\n');
+      const material = bytes.toString('utf8').replaceAll('\r\n', '\n').trim();
+      assert.ok(('\n\n' + sections + '\n').includes('\n\n' + path + '\n' + material + '\n\n'),
+        'Original npm license material in installer notices: ' + path);
+    }
+  } finally {
+    zip.close();
+  }
+  const missing = [...expected.keys()].filter(path => !seen.has(path));
+  assert.equal(missing.length, 0, 'Missing npm license material in source ZIP: ' + missing.join(', '));
+}
+
 async function verifySourceNotices(directory, targets, expectedSource, inspect) {
   const version = basename(resolve(directory));
   let source = expectedSource;
@@ -127,12 +160,14 @@ async function verifyReleaseSources(directory, output = directory, targets, expe
     targets = Object.keys(platforms).map(target => beta ? 'beta-' + target : target);
   }
   return verifySourceNotices(directory, targets, expectedSource, async (version, target) => {
-    const { notice, native, cad } = await inspectInstaller(output, version, target);
+    const { notice, native, cad, npmNotices } = await inspectInstaller(output, version, target);
     const { records } = readSourceRecords(notice, version, target.replace(/^beta-/, ''));
     const libvips = records.find(record => record.name.includes('-sources-sharp-libvips-'));
     await verifyLibvipsArchive(join(directory, libvips.name), native);
     const npm = records.find(record => record.name.includes('-sources-npm-'));
-    await verifyOpenCascadeArchive(join(directory, npm.name), cad);
+    const npmArchive = join(directory, npm.name);
+    await verifyOpenCascadeArchive(npmArchive, cad);
+    await verifyNpmNotices(npmArchive, npmNotices);
     console.log(target + ' libvips ' + native.versions.vips + ' (' + native.inputs.length + ' source and build inputs): ' + native.libraries.join(', '));
     return notice;
   });
@@ -156,4 +191,4 @@ if (require.main === module) main().catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { readSourceRecords, verifyReleaseSources, verifySourceNotices, verifyLibvipsArchive };
+module.exports = { readSourceRecords, verifyReleaseSources, verifySourceNotices, verifyLibvipsArchive, verifyNpmNotices };

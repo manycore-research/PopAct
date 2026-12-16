@@ -139,7 +139,7 @@ async function inspectInstaller(directory, version, updateTarget) {
     const notice = await readFile(join(resources, 'third-party/SOURCE-ACCESS.txt'), 'utf8');
     assert.ok(notice.replaceAll('\r\n', '\n').split('\n\n').includes(sourceAccess), 'Missing CSS parser source directions in ' + target);
     assert.ok(notice.replaceAll('\r\n', '\n').split('\n\n').includes(rustAccess), 'Missing librsvg Rust source directions in ' + target);
-    for (const file of ['NOTICE', 'SECURITY.md', 'CHANGELOG.md']) {
+    for (const file of ['LICENSE', 'NOTICE', 'SECURITY.md', 'CHANGELOG.md']) {
       assert.equal(await fileSha256(join(resources, 'app', file)), await fileSha256(join(__dirname, '..', file)),
         'Packaged release document differs from the build input: ' + file);
     }
@@ -161,7 +161,11 @@ async function inspectInstaller(directory, version, updateTarget) {
       'Missing OpenCascade.js source directions in ' + target);
     const native = await inspectLibraries(root, resources, target);
     const cad = await inspectOpenCascade(resources);
-    return { notice, native, release, cad };
+    const npmNotices = new Map();
+    for (const name of ['@adobe/spz', 'pyodide']) {
+      npmNotices.set(name, await readFile(join(resources, 'third-party/npm/packages', name, 'NOTICES.txt'), 'utf8'));
+    }
+    return { notice, native, release, cad, npmNotices };
   } finally {
     if (mount) execFileSync('hdiutil', ['detach', mount], { stdio: 'pipe' });
     await rm(work, { recursive: true, force: true });
