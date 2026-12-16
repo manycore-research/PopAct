@@ -34,8 +34,7 @@
 </p>
 
 <p align="center">
-  <!-- 研发/上线前补充：PopAct 专属 Landing Page 地址 -->
-  <a href="https://your-popact-website-url"><img alt="Visit our website" src="https://img.shields.io/badge/Visit%20our%20website-0077E6?style=for-the-badge&logoColor=white"></a>
+  <a href="https://www.luxreal.com/popact"><img alt="Visit our website" src="https://img.shields.io/badge/Visit%20our%20website-0077E6?style=for-the-badge&logoColor=white"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="https://x.com/your-handle"><img alt="Follow on X" src="https://img.shields.io/badge/Follow%20on%20X-000000?style=for-the-badge&logo=x&logoColor=white"></a>
 </p>
