@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { writeAtomicText } from '../runtime/project-library';
 import { importProjectPackage } from '../runtime/project-package';
 
-const examples = ['game-controller', 'drone', 'hi-fi-player'];
+// Install the radio last so it appears first in the recent-first project list.
+const examples = ['game-controller', 'retro-radio'];
 
 async function exists(path: string) {
   try {
@@ -18,7 +19,6 @@ async function exists(path: string) {
 export async function installExampleProjects(directory: string) {
   const receipts = join(directory, '.built-in-examples');
   await mkdir(receipts, { recursive: true });
-  // Install oldest first so the default recent-first list opens with the Hi-Fi example.
   for (const example of examples) {
     const projectId = 'popact-example-' + example;
     const receipt = join(receipts, projectId);

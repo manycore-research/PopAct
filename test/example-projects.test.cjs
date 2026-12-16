@@ -20,11 +20,10 @@ test('the bundled examples open from the project list and are installed only onc
   assert.equal(await workspace.active(), null);
   const entries = (await workspace.listSummaries()).sort((a, b) => a.name.localeCompare(b.name, 'en'));
   assert.deepEqual(entries.map(project => project.name), [
-    'Drone – Valley Flight',
     'Game Controller – Exploded View',
-    'Hi-Fi Player – Afternoon Light'
+    'Retro Radio – Into the Woods'
   ]);
-  const expectedResources = [2, 14, 0];
+  const expectedResources = [14, 0];
   for (const [index, example] of entries.entries()) {
     const project = await workspace.open(example.projectId);
     assert.ok(project.cinematography.shots.length > 0, example.name);
@@ -36,9 +35,8 @@ test('the bundled examples open from the project list and are installed only onc
     }
   }
 
-  await workspace.renameProject(entries[2].projectId, 'My Hi-Fi edit');
+  await workspace.renameProject(entries[1].projectId, 'My Retro Radio edit');
   await workspace.deleteProject(entries[0].projectId);
   const reopened = await launch();
-  assert.deepEqual((await reopened.listSummaries()).map(project => project.name).sort(),
-    ['Game Controller – Exploded View', 'My Hi-Fi edit']);
+  assert.deepEqual((await reopened.listSummaries()).map(project => project.name), ['My Retro Radio edit']);
 });
