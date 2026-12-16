@@ -76,4 +76,4 @@ export function legacyGenerationSettings(raw: string | null): PluginSettings {
   return { defaultId: unavailable.id, profiles: [...readSettings(null).profiles, unavailable] };
 }
 
-export type ServiceId = 'generation' | 'image' | 'video' | 'render';
+export type ServiceId = 'generation' | 'image' | 'video';
