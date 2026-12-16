@@ -1,7 +1,7 @@
 {
   "name": "popact",
   "productName": "PopAct",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "license": "MIT",
   "main": "dist/node/desktop/main.js",
