@@ -26,7 +26,8 @@ import { PageNavigation } from './page-navigation';
 import type { PageRequest } from '../shared/navigation';
 import { SessionStore } from './session-store';
 import { readWindowState, rememberWindowState } from './window-state';
-import { chooseLuxRealLoginRegion, createLuxRealLogin } from './luxreal-login';
+import { createLuxRealLogin } from './luxreal-login';
+import { isLanguage } from '../shared/language';
 import { luxRealSite, openSitePreferences, resolveLoginRegion, suggestedRegion } from './luxreal-site';
 import type { LuxRealRegion, LuxRealSession, SessionState } from '../shared/session';
 import { createOfficialMedia, officialResult } from './official-media-desktop';
@@ -387,11 +388,9 @@ async function launch() {
     else setSessionAccount(account);
     return account ?? store.read();
   }));
-  handle('sign-in', () => queueAccount(() => activeSite.official.changeAccount(async () => {
-    const suggested = await resolveLoginRegion(savedRegion, defaultRegion, net.fetch.bind(net));
-    const region = await chooseLuxRealLoginRegion(studioWindow, suggested, app.getLocale());
-    if (!region) return store.read();
-    return await sites[region].login.signIn() ?? store.read();
+  handle('sign-in', (language: unknown) => queueAccount(() => activeSite.official.changeAccount(async () => {
+    const region = await resolveLoginRegion(savedRegion, defaultRegion, net.fetch.bind(net));
+    return await sites[region].login.signIn(isLanguage(language) ? language : 'en') ?? store.read();
   })));
   handle('skip-sign-in', () => queueAccount(() => { setSessionAccount(); return store.skip(); }));
   handle('sign-out', () => queueAccount(() => activeSite.official.changeAccount(async () => {

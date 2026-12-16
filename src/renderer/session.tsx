@@ -13,7 +13,7 @@ const SessionContext = createContext<{
 } | null>(null);
 
 export function SessionProvider({ children, directNavigation }: { children: ReactNode; directNavigation: boolean }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [session, setSession] = useState<SessionState | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -62,7 +62,7 @@ export function SessionProvider({ children, directNavigation }: { children: Reac
   }
 
   function changeSession(signIn: boolean) {
-    return update(signIn ? window.studio.signIn : window.studio.signOut);
+    return update(signIn ? () => window.studio.signIn(language) : window.studio.signOut);
   }
   const error = failed ? t('session.updateFailed') : '';
   if (!session) return <main className="col-span-full grid place-items-center" aria-busy="true"><Spinner /></main>;

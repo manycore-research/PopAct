@@ -92,7 +92,7 @@ const studio: import('../shared/project').StudioBridge = {
     ipcRenderer.on('studio:session-changed', changed);
     return () => { ipcRenderer.removeListener('studio:session-changed', changed); };
   },
-  signIn: () => ipcRenderer.invoke('studio:sign-in'),
+  signIn: language => ipcRenderer.invoke('studio:sign-in', language),
   skipSignIn: () => ipcRenderer.invoke('studio:skip-sign-in'),
   signOut: () => ipcRenderer.invoke('studio:sign-out'),
   opensStartupProject: process.argv.includes('--studio-open-project'),

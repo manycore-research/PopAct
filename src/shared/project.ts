@@ -9,6 +9,7 @@ import type { GalleryVideo, VideoExportRequest, VideoExportStatus, VideoFramePng
 import type { PageRequest } from './navigation';
 import type { InstalledSkill, SkillCopy, SkillDocument, SkillImport } from './skills';
 import type { SessionState } from './session';
+import type { Language } from './language';
 
 import type { ObjectTrack } from './object-animation';
 import type { Cinematography } from './cinematography';
@@ -221,7 +222,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, OfficialGe
   removeSkill(name: string): Promise<void>;
   readSession(): Promise<SessionState>;
   onSessionChanged(listener: (state: SessionState) => void): () => void;
-  signIn(): Promise<SessionState>;
+  signIn(language: Language): Promise<SessionState>;
   skipSignIn(): Promise<SessionState>;
   signOut(): Promise<SessionState>;
   readonly opensStartupProject: boolean;

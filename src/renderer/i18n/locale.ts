@@ -1,8 +1,8 @@
 import chinese from './dict/zh-CN';
 import { readPreference, savePreference } from '../lib/preferences';
+import { isLanguage, type Language } from '../../shared/language';
 
-export const languages = { 'zh-CN': '简体中文', en: 'English', ja: '日本語', ko: '한국어', es: 'Español' } as const;
-export type Language = keyof typeof languages;
+export { languages, type Language } from '../../shared/language';
 export type Message = keyof typeof chinese;
 export type Dictionary = Partial<Record<Message, string>>;
 
@@ -16,10 +16,6 @@ const dictionaries: Partial<Record<Language, Dictionary>> = {};
 const pending = new Map<Language, Promise<void>>();
 const listeners = new Set<() => void>();
 const preference = 'studio.language';
-
-function isLanguage(value: string | null): value is Language {
-  return value !== null && Object.hasOwn(languages, value);
-}
 
 let current: Language = 'en';
 
