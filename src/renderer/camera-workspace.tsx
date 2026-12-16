@@ -467,7 +467,7 @@ export function CameraWorkspace({ project, port, children }: {
           chooseCamera={id => { setFocusShot(undefined); setPreviewSelection({ id, pinned: true }); }}
           layout={visibleLayout} setLayout={setLayout} locked={locked} output={!!previewRange}
           suspended={!!framingCamera} adjustFraming={saving || editingClips || placing || guideDraft ? undefined : enterFraming}
-          onScreenshotSaved={() => announce(t('render.screenshotSaved'))}
+          onScreenshotFinished={saved => announce(t(saved ? 'render.screenshotSaved' : 'render.captureFailed'))}
           projectAspect={state.projectAspect} changeAspect={edits.changeAspect}/>
       </div>}
       {port && framingCamera && framingView && <FramingPreview key={framingCamera.id}

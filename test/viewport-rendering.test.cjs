@@ -354,6 +354,66 @@ test('dragging the viewport can reach a near-vertical upward view and reverse im
   assert.equal(view.pitch, 89.9999, 'Releasing left click should end the orbit');
 });
 
+test('one click saves the current frame, blocks duplicate saves and allows retry after failure', async t => {
+  const React = require('react');
+  const { createRoot } = require('react-dom/client');
+  const { act, createElement } = React;
+  const firstSave = Promise.withResolvers();
+  const png = new ArrayBuffer(8);
+  const freezeFrame = t.mock.fn(async () => 'snapshot');
+  const releaseFrame = t.mock.fn(async () => {});
+  const storeScreenshot = t.mock.fn(() => firstSave.promise);
+  const { FrameCapture } = loadRenderer('frame-capture.tsx', {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    '../shared/video-export': require('../dist/node/shared/video-export'),
+    './components/ui/button': { Button: () => null },
+    './preview-toolbar-icons': { PreviewCaptureIcon: () => null },
+    './language': { useLanguage: () => ({ t: key => key }) },
+    './viewport-controls/viewport-tooltip': { ViewportTooltip: ({ children }) => children }
+  }, { window: { studio: { freezeFrame, releaseFrame, storeScreenshot } } });
+  const document = Object.assign(new EventTarget(), { nodeType: 9 });
+  const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
+  global.window = { document, HTMLIFrameElement: class {} };
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.window;
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+  });
+
+  const view = { target: [0, 0, 0], yaw: 0, pitch: 0, distance: 4 };
+  const exportPng = t.mock.fn(async () => ({ png, timing: {} }));
+  const onScreenshotFinished = t.mock.fn();
+  let button;
+  function Harness() {
+    button = FrameCapture({ projectId: 'project', revision: 3, sampleTime: 500, sampleObjects: () => [],
+      camera: { id: 'camera', name: 'Camera', view }, aspect: 9 / 16, port: { read: () => view, exportPng },
+      onScreenshotFinished }).props.children.props;
+    return null;
+  }
+  await act(() => root.render(createElement(Harness)));
+  await act(() => { void button.onClick(); void button.onClick(); });
+  assert.equal(button.disabled, true);
+  assert.equal(freezeFrame.mock.callCount(), 1);
+  assert.equal(freezeFrame.mock.calls[0].arguments[0].sampleTime, 500);
+  assert.equal(exportPng.mock.callCount(), 1);
+  const [token, savedPng] = storeScreenshot.mock.calls[0].arguments;
+  assert.equal(token, 'snapshot');
+  assert.equal(savedPng, png);
+
+  await act(() => firstSave.reject(new Error('disk write failed')));
+  assert.equal(releaseFrame.mock.calls[0].arguments[0], 'snapshot');
+  assert.equal(onScreenshotFinished.mock.calls[0].arguments[0], false);
+  assert.equal(button.disabled, false);
+
+  storeScreenshot.mock.mockImplementation(async () => {});
+  await act(() => button.onClick());
+  assert.equal(storeScreenshot.mock.callCount(), 2);
+  assert.equal(onScreenshotFinished.mock.calls[1].arguments[0], true);
+  assert.equal(button.disabled, false);
+});
+
 test('the preview docks at the upper left and places the mode switch first in the toolbar', () => {
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
