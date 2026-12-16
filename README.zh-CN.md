@@ -55,6 +55,16 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
 
+<details>
+<summary>安装时提示无法验证发布者？</summary>
+
+当前安装包未签名。确认安装包来自 PopAct 官网后，按提示操作。
+
+- **macOS** 首次打开 PopAct 若提示「无法验证开发者」，关闭提示 -> 系统设置 -> 隐私与安全性 -> 找到 PopAct -> 仍要打开。
+- **Windows** 运行安装包若提示「Windows 已保护你的电脑」，点「更多信息」 -> 「仍要运行」。
+
+</details>
+
 验证 PopAct 连接，从 GitHub 上三组带模型、提示词和参考图的范例中选一个，让 Agent 开始创作。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
 
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。

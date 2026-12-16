@@ -54,6 +54,16 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
+<details>
+<summary>Can't verify the publisher?</summary>
+
+The current installer is unsigned. Confirm you downloaded the installer from the PopAct website before continuing.
+
+- **macOS** — If macOS can't verify the developer when you first open PopAct, dismiss the alert. Go to System Settings -> Privacy & Security -> find PopAct -> Open Anyway.
+- **Windows** — If the installer triggers “Windows protected your PC,” select More info -> Run anyway.
+
+</details>
+
 Verify the PopAct connection, choose from three GitHub examples with models, prompts and reference images, and have your agent create the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
