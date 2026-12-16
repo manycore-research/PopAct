@@ -5,6 +5,7 @@ const { mkdtemp, mkdir, readFile, readdir, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { basename, dirname, join, relative, resolve, sep } = require('node:path');
 const { getPath7za } = require('app-builder-lib/out/toolsets/7zip');
+const { downloadPackageSource } = require('./download-package-source.cjs');
 const { fileSha256 } = require('./source-integrity.cjs');
 const { checkInstalledRust, rustAccess } = require('./librsvg-rust.cjs');
 const { checkCssparserLibrary, crates, sourceAccess } = require('./cssparser-sources.cjs');
@@ -107,6 +108,23 @@ async function inspectLibraries(root, resources, target) {
   return { versions, inputs, libraries, documents };
 }
 
+async function getInstallerExtractor(work) {
+  const seven = await getPath7za();
+  if (process.platform !== 'win32') return seven;
+  const formats = execFileSync(seven, ['i'], { encoding: 'utf8' });
+  if (/\bNsis\s+nsis\b/i.test(formats)) return seven;
+
+  // The Windows builder ships standalone 7za, which can read 7z payloads but lacks the NSIS handler.
+  const installer = await downloadPackageSource({
+    file: '7z2606.exe',
+    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606.exe',
+    fallbackUrl: 'https://www.7-zip.org/a/7z2606.exe',
+    sha256: '5e38f80c3752de43887e7a99ad10668c14bf64dcc929a636510b54616ea7dec7'
+  }, work);
+  execFileSync(seven, ['x', '-t7z', '-y', '-o' + work, installer, '7z.exe', '7z.dll']);
+  return join(work, '7z.exe');
+}
+
 async function inspectInstaller(directory, version, updateTarget) {
   const target = updateTarget.replace(/^beta-/, '');
   const artifact = resolve(directory, installerFilename(version ?? require('../package.json').version, updateTarget));
@@ -115,23 +133,23 @@ async function inspectInstaller(directory, version, updateTarget) {
   try {
     let root, resources;
     if (target === 'win-x64') {
-      const seven = await getPath7za();
-      const extract = (file, to, ...filters) => execFileSync(seven, ['x', '-bd', '-y', '-o' + to, ...filters, file],
+      const seven = await getInstallerExtractor(work);
+      const extract = (type, file, to, ...filters) => execFileSync(seven, ['x', '-t' + type, '-bd', '-y', '-o' + to, ...filters, file],
         { stdio: ['ignore', 'ignore', 'pipe'] });
-      const plugin = join('$PLUGINSDIR', 'nsis7z.dll');
+      const plugin = '$PLUGINSDIR/nsis7z.dll';
       // Verify the embedded plug-in directly so inspection does not depend on a temporary DLL.
-      const pluginBytes = execFileSync(seven, ['x', '-so', '-i!' + plugin, artifact]);
+      const pluginBytes = execFileSync(seven, ['x', '-tnsis', '-so', '-i!' + plugin, artifact]);
       assert.ok(pluginBytes.length, 'NSIS installer is missing the embedded ' + plugin);
       assert.equal(createHash('sha256').update(pluginBytes).digest('hex'), nsis7z.binary.sha256,
         'NSIS installer plug-in must match the reviewed nsis7z.dll from ' + nsis7z.binary.path);
       const outer = join(work, 'installer');
-      extract(artifact, outer, '-x!' + plugin);
+      extract('nsis', artifact, outer, '-x!' + plugin);
       await walk(outer, rejectRemoved);
       const uninstaller = join(work, 'uninstaller');
-      extract(join(outer, '$R0', 'Uninstall PopAct.exe'), uninstaller);
+      extract('nsis', join(outer, '$R0', 'Uninstall PopAct.exe'), uninstaller);
       await walk(uninstaller, rejectRemoved);
       root = join(work, 'app');
-      extract(join(outer, '$PLUGINSDIR', 'app-64.7z'), root);
+      extract('7z', join(outer, '$PLUGINSDIR', 'app-64.7z'), root);
       resources = join(root, 'resources');
     } else {
       root = join(work, 'volume');
