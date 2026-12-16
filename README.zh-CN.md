@@ -51,6 +51,8 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 ## 快速开始
 
+[观看 PopAct 中文操作演示（MP4）](https://qhstaticva-cos.kujiale.com/media/yun/help/video/UID_935c2ce8_346f_4cb6_1797426018633.mp4)
+
 ### 下载桌面端
 
 前往 [PopAct 官网](https://www.luxreal.com/popact) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。

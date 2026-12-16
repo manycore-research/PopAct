@@ -50,6 +50,8 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 ## Quick Start
 
+[Watch the PopAct walkthrough (MP4)](https://qhstaticva-cos.kujiale.com/media/yun/help/video/UID_0687282b_ecb1_4ead_1797425769594.mp4)
+
 ### Download Desktop App
 
 Download the installer for your platform from the [PopAct website](https://www.luxreal.ai/popact) (**macOS Apple Silicon / Intel** and **Windows x64**).
