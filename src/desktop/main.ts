@@ -419,7 +419,7 @@ async function launch() {
     return store.clear();
   })));
   handle('open-github', () => {
-    return shell.openExternal('https://github.com/');
+    return shell.openExternal('https://github.com/manycore-research/PopAct');
   });
   const updateDirectory = join(app.getPath('userData'), 'client-updates');
   await rm(updateDirectory, { recursive: true, force: true }).catch(() => {});
