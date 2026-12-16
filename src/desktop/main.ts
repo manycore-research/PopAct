@@ -37,6 +37,7 @@ import { GenerationProfiles } from './generation-profiles';
 import { listNativeGenerationModels } from './native-model-catalog';
 import { OfficialModelGenerationProvider } from './official-model-generation';
 import { importIntoProject } from './project-import';
+import { installExampleProjects } from './example-projects';
 import { DesktopModelLibrary } from './model-library';
 import { uploadOusImage } from './ous-upload';
 import { ModelGenerationService, openGenerationRoutes } from './model-generation';
@@ -95,6 +96,7 @@ async function launch() {
     if (window && !window.isDestroyed()) window.webContents.send('studio:project-summary-changed', summary);
   });
   const opensProject = !!startup && process.env.STUDIO_OPEN_PROJECT === '1';
+  await installExampleProjects(directory);
   await workspace.init(opensProject);
   const release: { version: string; updateBaseUrl: string } = require('./release.json');
   const windowStateFile = join(app.getPath('userData'), 'window-state.json');

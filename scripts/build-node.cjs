@@ -19,6 +19,7 @@ copyFileSync('src/exports/blender/write_project.py', join(nodeOutput, 'exports/b
 mkdirSync(join(nodeOutput, 'runtime/examples'), { recursive: true });
 copyFileSync('src/runtime/examples/smsl-panel.py', join(nodeOutput, 'runtime/examples/smsl-panel.py'));
 copyFileSync('src/runtime/examples/dji-upper-shell.py', join(nodeOutput, 'runtime/examples/dji-upper-shell.py'));
+cpSync('src/desktop/example-projects', join(nodeOutput, 'desktop/example-projects'), { recursive: true });
 const { stageFFmpeg } = require('./ffmpeg/stage.cjs');
 if (process.platform === 'darwin' || process.platform === 'win32') {
   const os = process.platform === 'darwin' ? 'mac' : 'win';

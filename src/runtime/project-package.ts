@@ -55,9 +55,8 @@ export async function writeProjectPackage(project: StudioProject, projectFile: s
   }
 }
 
-export async function importProjectPackage(source: string, directory: string) {
+export async function importProjectPackage(source: string, directory: string, projectId: string = randomUUID()) {
   const zip = await openPromise(source, { autoClose: false, strictFileNames: true });
-  const projectId = randomUUID();
   const path = join(directory, projectId + '.json');
   try {
     if (zip.entryCount > maxResources + 1) throw new Error('Too many project entries.');
