@@ -27,3 +27,11 @@ export const catalogModel = z.looseObject({
 });
 export const officialCatalog = z.object({ items: z.array(catalogModel), default_model_id: mediaModelId.nullish() });
 export type OfficialCatalog = z.infer<typeof officialCatalog>;
+
+export interface OfficialMediaConfirmation {
+  id: string;
+  prompt: string;
+  amount: string | number;
+  expiresAt: string;
+  parameters: [name: string, value: string][];
+}

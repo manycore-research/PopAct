@@ -5,6 +5,7 @@ const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 const { test } = require('node:test');
 const { OfficialMediaGeneration } = require('../dist/node/desktop/official-media-generation');
+const { OfficialMediaConfirmations } = require('../dist/node/desktop/official-media-confirmations');
 const { officialMaterials } = require('../dist/node/desktop/official-media-files');
 
 async function fixture(t) {
@@ -83,6 +84,65 @@ test('price change requires a fresh quote and fresh approval', async t => {
   assert.equal((await service.submit(input.requestId, 'q2')).status, 'cancelled');
   assert.equal(state.quotes, 2);
   assert.deepEqual(calls.filter(c => c.path === 'tasks').map(c => c.body.quote_id), ['q1']);
+});
+test('opening the media confirmation does not submit the quote until the renderer explicitly approves it', async t => {
+  const { service, io, input, calls } = await fixture(t);
+  const shown = Promise.withResolvers();
+  const confirmations = new OfficialMediaConfirmations(confirmation => {
+    if (confirmation) shown.resolve(confirmation);
+  });
+  confirmations.connect();
+  io.approve = (_scope, prompt, quote) => confirmations.request({
+    prompt, amount: quote.charge.amount, expiresAt: quote.expires_at, parameters: Object.entries(quote.resolved)
+  });
+  const { quote } = await service.start(input);
+  const submission = service.submit(input.requestId, quote.quote_id);
+  const { id, ...details } = await shown.promise;
+  assert.deepEqual(details, { prompt: input.prompt, amount: '7', expiresAt: quote.expires_at, parameters: [['model_id', 'image:1']] });
+  assert.deepEqual(calls.map(call => call.path), ['models?kind=image', 'quotes']);
+
+  confirmations.complete(id, true);
+  assert.equal((await submission).status, 'queued');
+  assert.deepEqual(calls.filter(call => call.path === 'tasks').map(call => call.body), [{ quote_id: quote.quote_id }]);
+});
+test('media confirmations are queued and stale or malformed responses cannot approve another quote', async () => {
+  let visible;
+  const confirmations = new OfficialMediaConfirmations(confirmation => { visible = confirmation; });
+  const details = { prompt: 'first', amount: '3', expiresAt: '2026-12-16T07:11:07Z', parameters: [] };
+  confirmations.connect();
+  const first = confirmations.request(details);
+  const firstId = visible.id;
+  const second = confirmations.request({ ...details, prompt: 'second' });
+  assert.equal(visible.prompt, 'first');
+
+  confirmations.complete(firstId, false);
+  assert.equal(await first, false);
+  assert.equal(visible.prompt, 'second');
+  confirmations.complete(firstId, true);
+  confirmations.complete(visible.id, 'true');
+  assert.equal(visible.prompt, 'second');
+
+  confirmations.complete(visible.id, false);
+  assert.equal(await second, false);
+  assert.equal(visible, null);
+});
+test('renderer disconnect cancels outstanding media confirmations and does not replay them on reconnect', async () => {
+  let visible;
+  const confirmations = new OfficialMediaConfirmations(confirmation => { visible = confirmation; });
+  const details = { prompt: 'first', amount: '3', expiresAt: '2026-12-16T07:11:07Z', parameters: [] };
+  confirmations.connect();
+  const first = confirmations.request(details);
+  const second = confirmations.request(details);
+  confirmations.disconnect();
+  assert.deepEqual(await Promise.all([first, second]), [false, false]);
+  await assert.rejects(confirmations.request(details), /OFFICIAL_MEDIA_CONFIRMATION_UNAVAILABLE/);
+
+  confirmations.connect();
+  assert.equal(visible, null);
+  const next = confirmations.request(details);
+  confirmations.cancelAll();
+  assert.equal(await next, false);
+  assert.equal(visible, null);
 });
 test('reference upload forwards the dedicated prefix and registers the real OUS receipt', async () => {
   const routes = [];

@@ -23,14 +23,20 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
-function DialogIconClose({ className }: { className?: string }) {
+function DialogIconClose({
+  className,
+  variant = "ghost",
+}: {
+  className?: string
+  variant?: React.ComponentProps<typeof Button>["variant"]
+}) {
   const { t } = useLanguage()
   const label = t("common.close")
   return (
     <ViewportTooltip label={label}>
       <DialogClose
         aria-label={label}
-        render={<Button variant="ghost" size="icon-sm" className={cn("absolute top-4 right-4", className)} />}
+        render={<Button variant={variant} size="icon-sm" className={cn("absolute top-4 right-4", className)} />}
       >
         <XIcon aria-hidden="true" />
       </DialogClose>

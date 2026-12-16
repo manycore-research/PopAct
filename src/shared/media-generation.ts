@@ -37,6 +37,8 @@ export interface MediaBridge {
   officialMediaSettings(): Promise<import('./official-media').OfficialSettings>;
   officialMediaCatalog(kind: MediaKind): Promise<import('./official-media').OfficialCatalog>;
   saveOfficialMediaSetting(change: { kind: MediaKind; enabled: boolean; model: string | null }): Promise<import('./official-media').OfficialSettings>;
+  onOfficialMediaConfirmation(listener: (confirmation: import('./official-media').OfficialMediaConfirmation | null) => void): () => void;
+  resolveOfficialMediaConfirmation(id: string, approved: boolean): Promise<void>;
   listMediaModels(kind: MediaKind, provider: MediaProvider, key?: string, cursor?: string): Promise<{ models: string[]; nextCursor: string | null }>;
   mediaProfiles(): Promise<MediaProfile[]>;
   saveMediaProfiles(changes: z.infer<typeof mediaChanges>): Promise<MediaProfile[]>;

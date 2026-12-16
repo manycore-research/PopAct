@@ -5,6 +5,7 @@ import { OfficialMediaGeneration, OfficialMediaError } from './official-media-ge
 import { officialMaterials } from './official-media-files';
 import { galleryVideoMetadata } from './cloud-video-file';
 import { saveMedia } from './media-provider';
+import type { OfficialMediaConfirmations } from './official-media-confirmations';
 import type { FrameRenders } from './frame-render';
 import type { VideoGallery, VideoOwner } from './video-gallery';
 import type { createLuxRealLogin } from './luxreal-login';
@@ -13,6 +14,7 @@ interface Services {
   owner(): VideoOwner | undefined;
   site(scope: VideoOwner): { login: ReturnType<typeof createLuxRealLogin>; frames: FrameRenders };
   gallery: VideoGallery;
+  confirmations: OfficialMediaConfirmations;
   project(id: string): void;
 }
 export function createOfficialMedia(studioWindow: BrowserWindow, siteKey: string, services: Services) {
@@ -57,18 +59,14 @@ export function createOfficialMedia(studioWindow: BrowserWindow, siteKey: string
     },
     async approve(scope, prompt, quote) {
       services.site(scope);
-      const chinese = app.getLocale().startsWith('zh');
-      const labels: { [key: string]: string } = chinese ? {
-        kind: '类型', model_id: '模型', resolution: '分辨率', aspect_ratio: '画幅', quality: '质量', duration_seconds: '时长（秒）'
-      } : {};
-      const resolved = Object.entries(quote.resolved).map(([key, value]) => (labels[key] ?? key) + ' · ' + String(value)).join('\n');
-      const result = await dialog.showMessageBox(studioWindow, {
-        type: 'question', title: 'LuxReal', message: (chinese ? '确认生成，预估费用 ' : 'Confirm generation for an estimated ') + quote.charge.amount + ' Credits',
-        detail: [prompt, resolved, (chinese ? '报价有效期至 ' : 'Quote expires ') + new Date(quote.expires_at).toLocaleString()].join('\n\n'),
-        buttons: chinese ? ['取消', '确认生成'] : ['Cancel', 'Generate'], defaultId: 0, cancelId: 0, noLink: true
+      const approved = await services.confirmations.request({
+        prompt,
+        amount: quote.charge.amount,
+        expiresAt: quote.expires_at,
+        parameters: Object.entries(quote.resolved).map(([key, value]) => [key, String(value)])
       });
       services.site(scope);
-      return result.response === 1;
+      return approved;
     },
     async deliver(scope, job, url) {
       const site = services.site(scope);
