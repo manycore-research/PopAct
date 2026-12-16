@@ -1,10 +1,10 @@
 <p align="center">
-  <img alt="PopAct" src="./src/renderer/assets/brand/popact-logo.png" width="120">
+  <img alt="PopAct" src="./docs/logo/popact-logo-light.png" width="380">
 </p>
 
 <p align="center">
   <sub>by</sub>&nbsp;
-  <a href="https://luxreal.ai/?utm_source=github">
+  <a href="https://luxreal.ai/?utm_source=github&utm_campaign=popact">
     <img alt="LuxReal" src="./docs/logo/luxreal-logo.png" height="22" align="absmiddle">
   </a>
 </p>
@@ -98,7 +98,7 @@ A miniature race car rounds the thumbstick, then the camera flies through the ex
 
 PopAct ships a local MCP (stdio) server. Connect **Claude Code**, **Codex**, or **WorkBuddy** to inspect the active scene, edit cameras and timeline shots, preview specific timestamps, and trigger viewport or video exports.
 
-- **Desktop quick setup:** When connecting Claude Code, Codex, or WorkBuddy from PopAct, the desktop app automatically registers default allow rules for `popact` tools (respecting any existing approval rules).
+- **Desktop quick setup:** Click **Connect any Agent** to copy the built-in setup prompt and paste it into Claude Code, Codex, or WorkBuddy for automatic MCP setup and verification. When connecting Claude Code, Codex, or WorkBuddy from PopAct, the desktop app also automatically registers default allow rules for `popact` tools (respecting any existing approval rules).
 - **Manual setup (from source):** Run `npm run build`, then configure your MCP client's stdio server with command `node` and the absolute path to `dist/node/mcp/main.js`.
   For example, add this to your Codex `config.toml` and reconnect the MCP server:
 
