@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <!-- 图像 Logo 保留 Pop! Act 视觉设计；正文与仓库名统一 PopAct / popact -->
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/logo/popact-logo-dark.png">
-    <img alt="PopAct" src="./docs/logo/popact-logo-light.png" width="380">
-  </picture>
+  <img alt="PopAct" src="./src/renderer/assets/brand/popact-logo.png" width="120">
 </p>
 
 <p align="center">
@@ -29,7 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/your-org/popact/releases"><img alt="Release" src="https://img.shields.io/github/v/release/your-org/popact?style=flat-square&color=0077E6"></a>
+  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Release" src="https://img.shields.io/github/v/release/manycore-research/PopAct?style=flat-square&color=0077E6"></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0077E6?style=flat-square"></a>
 </p>
 
@@ -57,7 +53,7 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 ### 下载桌面端
 
-前往 [Releases](https://github.com/your-org/popact/releases) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
+前往 [Releases](https://github.com/manycore-research/PopAct/releases) 下载对应系统的安装包（支持 **macOS Apple Silicon / Intel** 与 **Windows x64**）。
 
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。
 2. **AI 排镜 + 动手微调：** 连接本地 MCP 后，让 Claude Code、Codex 或 WorkBuddy 排出第一版镜头；在 3D 视口和时间轴里直接拖机位、调焦距与时长，也可以点选场景对象（`@` 引用）后回到原对话让助手接着改。
@@ -140,8 +136,8 @@ PopAct 提供本地 MCP（stdio）服务，连接 **Claude Code、Codex、WorkBu
 PopAct 基于 **Electron + React + PlayCanvas + TypeScript + Rspack** 构建，本地运行需要 **Node.js `>= 22.12.0`**，无需任何云服务密钥：
 
 ```bash
-git clone https://github.com/your-org/popact.git
-cd popact
+git clone https://github.com/manycore-research/PopAct.git
+cd PopAct
 npm ci
 npm start
 ```
@@ -172,11 +168,11 @@ npm start
 <table>
   <tr>
     <td>缺陷报告</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">提交 issue</a>（请附系统版本、应用版本、复现步骤及 MCP 客户端）</td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">提交 issue</a>（请附系统版本、应用版本、复现步骤及 MCP 客户端）</td>
   </tr>
   <tr>
     <td>功能请求</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">提交 issue</a></td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">提交 issue</a></td>
   </tr>
   <tr>
     <td>示例与讨论</td>

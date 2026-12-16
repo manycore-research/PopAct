@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <!-- Logo artwork retains Pop! Act visual styling; prose and repo naming use PopAct / popact -->
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/logo/popact-logo-dark.png">
-    <img alt="PopAct" src="./docs/logo/popact-logo-light.png" width="380">
-  </picture>
+  <img alt="PopAct" src="./src/renderer/assets/brand/popact-logo.png" width="120">
 </p>
 
 <p align="center">
@@ -28,7 +24,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/your-org/popact/releases"><img alt="Release" src="https://img.shields.io/github/v/release/your-org/popact?style=flat-square&color=0077E6"></a>
+  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Release" src="https://img.shields.io/github/v/release/manycore-research/PopAct?style=flat-square&color=0077E6"></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0077E6?style=flat-square"></a>
 </p>
 
@@ -57,7 +53,7 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 ### Download Desktop App
 
-Download the installer for your platform from [Releases](https://github.com/your-org/popact/releases) (**macOS Apple Silicon / Intel** and **Windows x64**).
+Download the installer for your platform from [Releases](https://github.com/manycore-research/PopAct/releases) (**macOS Apple Silicon / Intel** and **Windows x64**).
 
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
 2. **Block with AI + direct by hand:** Connect local MCP and let Claude Code, Codex, or WorkBuddy draft the first cut. Adjust camera angles, focal length, and timing directly in the 3D viewport and timeline—or select objects in the scene (`@` mention) and return to the chat so your agent builds on your exact adjustments.
@@ -140,8 +136,8 @@ Images have ComfyUI, video has Seedance, and 2D code motion has Remotion / Hyper
 PopAct is built with **Electron + React + PlayCanvas + TypeScript + Rspack** and requires **Node.js `>= 22.12.0`**. No cloud API keys are needed to run locally:
 
 ```bash
-git clone https://github.com/your-org/popact.git
-cd popact
+git clone https://github.com/manycore-research/PopAct.git
+cd PopAct
 npm ci
 npm start
 ```
@@ -172,11 +168,11 @@ Pull requests are welcome—great sample projects, tutorials, and translations a
 <table>
   <tr>
     <td>Bug reports</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">Open an issue</a> (please include OS, app version, repro steps, and MCP client)</td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">Open an issue</a> (please include OS, app version, repro steps, and MCP client)</td>
   </tr>
   <tr>
     <td>Feature requests</td>
-    <td><a href="https://github.com/your-org/popact/issues/new">Open an issue</a></td>
+    <td><a href="https://github.com/manycore-research/PopAct/issues/new">Open an issue</a></td>
   </tr>
   <tr>
     <td>Showcase & discussion</td>
