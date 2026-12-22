@@ -24,12 +24,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Release" src="https://img.shields.io/github/v/release/manycore-research/PopAct?style=flat-square&color=0077E6"></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0077E6?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Download PopAct" src="https://img.shields.io/badge/Download%20PopAct-0077E6?style=for-the-badge"></a>
+  <a href="https://www.luxreal.com/popact#download"><img alt="Download PopAct Pro" src="https://img.shields.io/badge/Download%20PopAct%20Pro-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
 </p>
 
@@ -52,9 +51,10 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 
 [Watch the PopAct walkthrough (MP4)](https://qhstaticva-cos.kujiale.com/media/yun/help/video/UID_0687282b_ecb1_4ead_1797425769594.mp4)
 
-### Download Desktop App
+### Get PopAct
 
-Find the open-source installers for macOS (Apple Silicon and Intel) and Windows x64 on [GitHub Releases](https://github.com/manycore-research/PopAct/releases). Check the edition and platform in the release notes.
+- **PopAct Pro** · [Download PopAct Pro](https://www.luxreal.com/popact#download) for macOS (Apple Silicon or Intel) or Windows x64.
+- **Open-source edition** · [Build from source](#build-from-source).
 
 Verify the PopAct connection, choose from three GitHub examples with models, prompts and reference images, and have your agent create the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 

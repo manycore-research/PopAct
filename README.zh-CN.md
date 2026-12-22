@@ -25,12 +25,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="Release" src="https://img.shields.io/github/v/release/manycore-research/PopAct?style=flat-square&color=0077E6"></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-0077E6?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/manycore-research/PopAct/releases"><img alt="下载 PopAct" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20PopAct-0077E6?style=for-the-badge"></a>
+  <a href="https://www.luxreal.com/popact#download"><img alt="下载 PopAct Pro" src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20PopAct%20Pro-0077E6?style=for-the-badge"></a>
   <a href="https://discord.gg/AqF64ahcH9"><img alt="Join our Discord" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
 </p>
 
@@ -53,9 +52,10 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 
 [观看 PopAct 中文操作演示（MP4）](https://qhstaticva-cos.kujiale.com/media/yun/help/video/UID_935c2ce8_346f_4cb6_1797426018633.mp4)
 
-### 下载桌面端
+### 获取 PopAct
 
-开源版安装包按平台发布到 [GitHub Releases](https://github.com/manycore-research/PopAct/releases)，支持 macOS（Apple Silicon 和 Intel）与 Windows x64。下载时请核对发行说明中的版本与平台。
+- **PopAct Pro** · [下载 PopAct Pro](https://www.luxreal.com/popact#download)，支持 macOS（Apple Silicon 或 Intel）和 Windows x64。
+- **开源版** · [从源码运行](#从源码运行)。
 
 验证 PopAct 连接，从 GitHub 上三组带模型、提示词和参考图的范例中选一个，让 Agent 开始创作。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
 
