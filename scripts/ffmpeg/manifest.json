@@ -1,0 +1,36 @@
+{
+  "version": "8.1.4",
+  "sources": {
+    "ffmpeg-8.1.4.tar.gz": "accaca88bdcfa2ee534ab8fbd49c8d6ec204067f203e4113e02dc9c8cb8446b0",
+    "zlib-1.4.tar.gz": "4331355048e286908260fdbeaa0b8cf75ceaf2907c75855a093a6487c7032aaa"
+  },
+  "targets": {
+    "mac-arm64": {
+      "sha256": "a7b0089c1c9b5b258b4628f43c035034148e88064636120cf7404d15ed9caa21",
+      "sources": [
+        "ffmpeg-8.1.4.tar.gz"
+      ],
+      "notices": []
+    },
+    "mac-x64": {
+      "sha256": "5c4eb1ef5cd563c5bf84b8682b7a25eec4fa8c0dcf274898b6ea6e51416fa6ec",
+      "sources": [
+        "ffmpeg-8.1.4.tar.gz"
+      ],
+      "notices": []
+    },
+    "win-x64": {
+      "sha256": "ac87c9c0e05a84af804b1ffcbb1aeea5645cd43a94c048cd65fb06c5c759a17b",
+      "sources": [
+        "ffmpeg-8.1.4.tar.gz",
+        "zlib-1.4.tar.gz"
+      ],
+      "notices": [
+        "COPYING.MinGW-w64-runtime.txt",
+        "COPYING.winpthreads.txt",
+        "LLVM-LICENSE.txt",
+        "zlib-LICENSE.txt"
+      ]
+    }
+  }
+}

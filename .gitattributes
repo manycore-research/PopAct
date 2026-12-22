@@ -1,0 +1,2 @@
+# Keep vendored sources and license notices byte-identical across checkouts.
+vendor/** -text

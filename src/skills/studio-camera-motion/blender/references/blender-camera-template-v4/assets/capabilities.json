@@ -1,0 +1,8 @@
+{
+  "name": "blender-camera-template-v4",
+  "version": "4.0.1-local.20261029",
+  "operations": [
+    "camera_pose",
+    "camera_path"
+  ]
+}

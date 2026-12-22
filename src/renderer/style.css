@@ -1,0 +1,151 @@
+body { height: 100dvh; display: grid; grid-template: 40px minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; }
+#root { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); }
+#window-titlebar { display: flex; align-items: stretch; background: var(--input); user-select: none; app-region: drag; }
+/* The gallery preview covers the title bar with interactive media and its close button. */
+body:has([data-gallery-preview]) #window-titlebar { app-region: no-drag; }
+#window-tabs { min-width: 0; flex: 1; }
+html[data-platform="win32"] #window-tabs {
+  flex: none;
+  margin-left: env(titlebar-area-x, 0px);
+  width: env(titlebar-area-width, calc(100% - 144px));
+}
+html[data-platform="darwin"] #window-tabs { margin-left: 70px; border-left: 1px solid var(--chart-1); }
+.window-tab-bar { height: 100%; display: flex; align-items: stretch; padding-right: 40px; }
+.window-tab-icon, .window-project-tabs { app-region: no-drag; }
+.window-tab-icon { flex: 0 0 40px; display: grid; place-items: center; }
+.pinned-tab, .window-project-tab { border-right: 1px solid var(--chart-1); }
+.pinned-tab { flex-basis: 41px; }
+html[data-platform="win32"] .pinned-tab {
+  flex-basis: max(41px, calc(var(--studio-sidebar-width, 56px) - env(titlebar-area-x, 0px)));
+  border-right-color: var(--sidebar-border);
+}
+html[data-platform="win32"] body:has(#studio-sidebar:not([data-collapsed])) .pinned-tab {
+  justify-items: start;
+  padding-inline-start: calc(var(--spacing) * 5);
+}
+.window-project-tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.window-project-tab { display: flex; align-items: center; flex: none; max-width: 180px; padding-inline-end: 4px; }
+.window-tab-name { height: 100%; min-width: 0; padding-inline: 16px 6px; font-size: 12px; line-height: 16px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.window-tab-bar button { cursor: pointer; }
+.window-tab-bar button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.window-tab-icon:hover, .window-project-tab:hover, .window-project-tab:focus-within { background: var(--muted); }
+.window-tab-icon[aria-current], .window-project-tab[data-active] { background: var(--sidebar); }
+.window-tab-close { display: grid; flex: 0 0 18px; height: 22px; place-items: center;
+  border-radius: 4px; background: inherit; opacity: 0; pointer-events: none; }
+.window-project-tab:is(:hover, :focus-within) .window-tab-close { opacity: 1; pointer-events: auto; }
+.window-tab-close:hover { background: var(--border); }
+.sidebar-resizer {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  right: -5px;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.sidebar-resizer:is(:hover, :focus-visible, :active)::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--sidebar-ring);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .build-task-dots { animation: build-task-ellipsis 1.2s step-end infinite; }
+}
+@keyframes build-task-ellipsis {
+  0% { clip-path: inset(0 66.666% 0 0); }
+  33.333% { clip-path: inset(0 33.333% 0 0); }
+  66.666%, 100% { clip-path: inset(0); }
+}
+.workspace-page { --page-padding-y: 32px; overflow: auto; padding: var(--page-padding-y) 32px; }
+.workspace-page.workspace-list-page { padding-top: 0; }
+.workspace-list-page > h1 { padding-top: var(--page-padding-y); }
+.home-hero {
+  overflow: hidden;
+  padding: 12px 0 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: radial-gradient(ellipse at 50% 15%, var(--background) 12%, var(--muted) 100%);
+  text-align: center;
+}
+.home-hero-art {
+  position: relative;
+  height: clamp(78px, 9vw, 135px);
+  margin: 0 14px 12px;
+  pointer-events: none;
+  color: var(--foreground);
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+.home-star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  translate: -50% -50%;
+  opacity: .36;
+}
+.home-star[data-sparkle] {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  opacity: .58;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-star { animation: home-star-shimmer 2.8s ease-in-out infinite paused; }
+  .home-star[data-sparkle] { animation-duration: 2.4s; }
+  .home-hero-art[data-animating] .home-star { animation-play-state: running; }
+}
+@keyframes home-star-shimmer {
+  0%, 100% { transform: translateY(2px) scale(.65); opacity: .12; }
+  27% { transform: translateY(-3px) scale(1.45); opacity: 1; }
+  58% { transform: translateY(-1px) scale(.85); opacity: .38; }
+}
+.workspace-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 780px) {
+  .workspace-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1080px) {
+  .workspace-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.workspace-card-more { position: absolute; right: 12px; bottom: 12px; z-index: 1; }
+.workspace-card-info:has(.workspace-card-more) { padding-right: 44px; }
+@media (hover: hover) {
+  .workspace-card-grid > li:not(:hover, :focus-within) .workspace-card-more:not([aria-expanded="true"]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (max-width: 820px) {
+  .workspace-page { --page-padding-y: 24px; padding-inline: 18px; }
+}
+
+:root[data-agent-pick], :root[data-agent-pick] * {
+  cursor: url('./assets/icons/agent-pick.svg') 4 20, crosshair !important;
+}
+:root[data-agent-pick="unavailable"], :root[data-agent-pick="unavailable"] * {
+  cursor: url('./assets/icons/agent-pick-unavailable.svg') 4 20, not-allowed !important;
+}
+.agent-pick-hint {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  max-width: min(240px, calc(100vw - 8px));
+  padding: 5px 7px;
+  border: 1px solid #585d64;
+  border-radius: 4px;
+  background: #42474e;
+  color: #f0f0f0;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 4px 12px #0003;
+}
+
+.agent-draft-inline [data-agent-pending] {
+  opacity: 0.6;
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product and Set Color Palettes</title>
+<style>
+:root{color-scheme:light;font:15px/1.55 "Microsoft YaHei",sans-serif;color:#26352e;background:#f6f5ef}
+*{box-sizing:border-box}body{margin:0}header,main{max-width:1420px;margin:auto;padding:24px clamp(16px,4vw,64px)}header{padding-bottom:0}h1{font-size:clamp(26px,4vw,44px);line-height:1.15;margin:.5em 0}h2{margin:0;font-size:23px}h3{margin:0;font-size:18px}
+.intro{max-width:78ch}.filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;border-bottom:1px solid #ccd2c9;padding:10px 0 18px}label{display:grid;gap:3px}select,button{font:inherit;background:white;color:inherit;border:1px solid #a4afa4;border-radius:4px;padding:7px 10px}button{cursor:pointer}button[aria-pressed=true]{background:#25483c;color:white}.group{padding:24px 0}.group>p{margin:4px 0 12px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{background:white;border:1px solid #d8dbd2;padding:14px;border-radius:6px}.goal{font-size:13px;color:#526c60}.scene{margin:10px 0;height:132px;background:linear-gradient(to bottom,var(--bg) 70%,var(--stage) 70%);display:grid;place-content:end center;padding-bottom:17px;position:relative;overflow:hidden}.object{position:relative;background:var(--product);width:68px;height:82px;border-radius:14px 14px 7px 7px;box-shadow:inset 5px 0 6px #ffffff35,inset -9px 0 9px #0002,4px 5px 4px #0003;z-index:1}.scene:before{content:'';position:absolute;right:13%;bottom:30%;height:4px;width:14%;background:var(--accent)}.metal .object{background:linear-gradient(98deg,#666 0%,var(--product) 18%,#f1ebe37a 30%,var(--product) 44%,var(--product) 74%,#3a393a 100%),var(--product)}.glass .object{background:linear-gradient(90deg,#ffffff8c,transparent 12% 76%,#ffffffb0 94%,#62686777);border:2px solid #f3f4ef95}.display .object{width:94px;height:64px;border:6px solid var(--product);background:#172028}.display .object:after{content:'';display:block;width:42%;height:5px;background:#e1e9e6;margin:20px 9px}.printed .object{background:linear-gradient(140deg,transparent 48%,#ddd3a0 48% 60%,#3e5952 60% 73%,transparent 73%),var(--product)}.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.chip{border-top:8px solid var(--c);display:grid;padding-top:4px;font-size:12px}.chip code{color:#424d49}.card p{margin:12px 0 0}.gray .scene{filter:grayscale(1)}#count{color:#47594e}noscript{display:block;padding:20px}@media(max-width:800px){.cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}}
+</style>
+</head><body>
+<header><h1>Product and Set Color Palettes</h1>
+<p class="intro">Compare three ways to stage the same product color. Choose a product color, then decide whether the shot should show its silhouette, color, construction, or variants. The short strip on the right shows the accent color. Use it in the set, in a reflection, or on a product detail that calls for it.</p>
+<p class="intro">The sRGB swatches are starting points for screen use. Sample actual brand colors and check transparent and metallic materials from the delivery camera.</p></header>
+<main><div class="filters">
+<label>Product color<select id="family"><option value="">All colors</option></select></label>
+<label>Product material<select id="material"><option value="">All materials</option></select></label>
+<label>Shot objective<select id="goal"><option value="">All objectives</option></select></label>
+<button type="button" id="gray" aria-pressed="false">View in grayscale</button><button type="button" id="reset">Reset</button><span id="count" aria-live="polite"></span></div>
+<noscript>This gallery requires JavaScript. You can also browse the swatches by product color in palette-library.js.</noscript><div id="gallery"></div></main>
+<script src="palette-library.js"></script>
+<script>
+const byId=id=>document.getElementById(id);
+const family=byId('family'), material=byId('material'), goal=byId('goal');
+const option=(node,value,title)=>node.add(new Option(title,value));
+for(const f of paletteFamilies)option(family,f.id,f.color);
+for(const m of new Set(paletteFamilies.map(f=>f.material)))option(material,m,m);
+for(const g of new Set(paletteFamilies.flatMap(f=>f.items.map(x=>x.goal))))option(goal,g,g);
+function element(tag,text,cls){const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node}
+function card(f,item){
+ const node=element('article',null,'card');
+ node.append(element('span',item.goal,'goal'),element('h3',item.name));
+ const scene=element('div',null,'scene');
+ for(const [k,c] of Object.entries({product:f.product,bg:item.bg,stage:item.stage,accent:item.accent}))scene.style.setProperty('--'+k,c);
+ const materialClass={silver:'metal',copper:'metal',clear:'glass',screen:'display',print:'printed'}[f.id];
+ if(materialClass)scene.classList.add(materialClass);
+ scene.setAttribute('aria-hidden','true');scene.append(element('div',null,'object'));
+ const chips=element('div',null,'chips');
+ for(const [title,color] of [['Product',f.product],['Background',item.bg],['Surface',item.stage],['Accent',item.accent]]){
+ const chip=element('span',title,'chip');chip.style.setProperty('--c',color);chip.append(element('code',color));chips.append(chip)}
+ node.append(scene,chips,element('p',item.shoot));return node
+}
+function render(){
+ const gallery=byId('gallery');gallery.replaceChildren();let total=0;
+ for(const f of paletteFamilies){
+ if(family.value&&family.value!==f.id||material.value&&material.value!==f.material)continue;
+ const items=f.items.filter(x=>!goal.value||goal.value===x.goal);if(!items.length)continue;
+ const section=element('section',null,'group'),cards=element('div',null,'cards');
+ section.append(element('h2',f.color+' · '+f.material),element('p',f.uses+'。'+f.check));
+ items.forEach(x=>cards.append(card(f,x)));section.append(cards);gallery.append(section);total+=items.length}
+ byId('count').textContent=total?total+(total===1?' palette':' palettes'):'No matching palettes. Adjust the filters.';
+}
+function setGray(active){document.body.classList.toggle('gray',active);byId('gray').setAttribute('aria-pressed',String(active))}
+function reset(){family.value=material.value=goal.value='';setGray(false);render()}
+for(const menu of [family,material,goal])menu.addEventListener('change',render);
+byId('gray').onclick=()=>setGray(!document.body.classList.contains('gray'));byId('reset').onclick=reset;
+if(paletteFamilies.some(f=>f.id===location.hash.slice(1)))family.value=location.hash.slice(1);render();
+</script></body></html>

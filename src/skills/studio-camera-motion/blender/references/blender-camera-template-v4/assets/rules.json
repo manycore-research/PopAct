@@ -1,0 +1,851 @@
+{
+  "source": "camera template SQL snapshot; IDs retained",
+  "source_sha256": "754cd1b5caabe905547e3a607df383b02cb008b0cd0cc6d0d315659284a80893",
+  "rules": [
+    {
+      "id": 1,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Dolly in or out",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -4.5,
+            "z": 1.55
+          },
+          "p1": {
+            "x": 0,
+            "y": -2.8,
+            "z": 1.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Orbit",
+      "definition_json": {
+        "curve": {
+          "tp": "ARC",
+          "circle": {
+            "tp": "CIR",
+            "ccs": {
+              "o": {
+                "x": 0,
+                "y": 0,
+                "z": 1.55
+              },
+              "dx": {
+                "x": 0,
+                "y": -1,
+                "z": 0
+              },
+              "dy": {
+                "x": -1,
+                "y": 0,
+                "z": 0
+              }
+            },
+            "r": 3.4
+          },
+          "s": 0,
+          "e": 1.5707963267948966
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Locked-off camera",
+      "definition_json": {
+        "curve": {
+          "tp": "BEZ",
+          "cv": [
+            {
+              "x": 0,
+              "y": -3,
+              "z": 1.55
+            },
+            {
+              "x": 0,
+              "y": -3,
+              "z": 1.55
+            },
+            {
+              "x": 0,
+              "y": -3,
+              "z": 1.55
+            },
+            {
+              "x": 0,
+              "y": -3,
+              "z": 1.55
+            }
+          ],
+          "itv": {
+            "s": 0,
+            "e": 1
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Lateral tracking",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": -1.5,
+            "y": -3.2,
+            "z": 1.55
+          },
+          "p1": {
+            "x": 1.5,
+            "y": -3.2,
+            "z": 1.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Vertical lift",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -3.4,
+            "z": 0.7
+          },
+          "p1": {
+            "x": 0,
+            "y": -3.4,
+            "z": 2.6
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 6,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Low angle",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -4,
+            "z": 0.55
+          },
+          "p1": {
+            "x": 0,
+            "y": -2.8,
+            "z": 0.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 7,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "High angle",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -4,
+            "z": 2.8
+          },
+          "p1": {
+            "x": 0,
+            "y": -2.8,
+            "z": 2.8
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Overhead orbit",
+      "definition_json": {
+        "curve": {
+          "tp": "ARC",
+          "circle": {
+            "tp": "CIR",
+            "ccs": {
+              "o": {
+                "x": 0,
+                "y": 0,
+                "z": 4
+              },
+              "dx": {
+                "x": 0,
+                "y": -1,
+                "z": 0
+              },
+              "dy": {
+                "x": -1,
+                "y": 0,
+                "z": 0
+              }
+            },
+            "r": 2.8
+          },
+          "s": 0,
+          "e": 1.5707963267948966
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 9,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Overhead lift",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": 0,
+            "z": 5
+          },
+          "p1": {
+            "x": 0,
+            "y": 0,
+            "z": 3.2
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 10,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Dolly in or out",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -2.8,
+            "z": 1.55
+          },
+          "p1": {
+            "x": 0,
+            "y": -4.5,
+            "z": 1.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 11,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Orbit",
+      "definition_json": {
+        "curve": {
+          "tp": "ARC",
+          "circle": {
+            "tp": "CIR",
+            "ccs": {
+              "o": {
+                "x": 0,
+                "y": 0,
+                "z": 1.55
+              },
+              "dx": {
+                "x": -1,
+                "y": 0,
+                "z": 0
+              },
+              "dy": {
+                "x": 0,
+                "y": -1,
+                "z": 0
+              }
+            },
+            "r": 3.4
+          },
+          "s": 0,
+          "e": 1.5707963267948966
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Lateral tracking",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 1.5,
+            "y": -3.2,
+            "z": 1.55
+          },
+          "p1": {
+            "x": -1.5,
+            "y": -3.2,
+            "z": 1.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 13,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Vertical lift",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -3.4,
+            "z": 2.6
+          },
+          "p1": {
+            "x": 0,
+            "y": -3.4,
+            "z": 0.7
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 14,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Low angle",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -2.8,
+            "z": 0.55
+          },
+          "p1": {
+            "x": 0,
+            "y": -4,
+            "z": 0.55
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 15,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "High angle",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": -2.8,
+            "z": 2.8
+          },
+          "p1": {
+            "x": 0,
+            "y": -4,
+            "z": 2.8
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 16,
+      "rule_type": "MOTION_TRAJECTORY",
+      "name": "Overhead lift",
+      "definition_json": {
+        "curve": {
+          "tp": "LS",
+          "p0": {
+            "x": 0,
+            "y": 0,
+            "z": 3.2
+          },
+          "p1": {
+            "x": 0,
+            "y": 0,
+            "z": 5
+          }
+        },
+        "referenceObjectBoundingBox": {
+          "min": {
+            "x": -0.25,
+            "y": -0.2,
+            "z": 0
+          },
+          "max": {
+            "x": 0.25,
+            "y": 0.2,
+            "z": 1.7
+          }
+        },
+        "referenceObjectOrientation": {
+          "x": 0,
+          "y": -1,
+          "z": 0
+        }
+      }
+    },
+    {
+      "id": 17,
+      "rule_type": "COMPOSITION",
+      "name": "Centered",
+      "definition_json": {
+        "subjectCenterXRatio": 0.5
+      }
+    },
+    {
+      "id": 18,
+      "rule_type": "COMPOSITION",
+      "name": "Left third",
+      "definition_json": {
+        "subjectCenterXRatio": 0.3333
+      }
+    },
+    {
+      "id": 19,
+      "rule_type": "COMPOSITION",
+      "name": "Right third",
+      "definition_json": {
+        "subjectCenterXRatio": 0.6667
+      }
+    },
+    {
+      "id": 20,
+      "rule_type": "COMPOSITION",
+      "name": "Left side",
+      "definition_json": {
+        "subjectCenterXRatio": 0.25
+      }
+    },
+    {
+      "id": 21,
+      "rule_type": "COMPOSITION",
+      "name": "Right side",
+      "definition_json": {
+        "subjectCenterXRatio": 0.75
+      }
+    },
+    {
+      "id": 22,
+      "rule_type": "SHOT_SCALE",
+      "name": "Medium shot",
+      "definition_json": {
+        "subjectAreaRatio": 0.28,
+        "subjectTopOffsetRatio": 0.06,
+        "boneNames": [
+          "mixamorig:Head",
+          "mixamorig:Neck",
+          "mixamorig:Spine",
+          "mixamorig:Hips"
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "rule_type": "SHOT_SCALE",
+      "name": "Close shot",
+      "definition_json": {
+        "subjectAreaRatio": 0.18,
+        "subjectTopOffsetRatio": 0.05,
+        "boneNames": [
+          "mixamorig:Head",
+          "mixamorig:Neck"
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "rule_type": "SHOT_SCALE",
+      "name": "Wide shot",
+      "definition_json": {
+        "subjectAreaRatio": 0.075,
+        "subjectTopOffsetRatio": 0.25,
+        "boneNames": [
+          "mixamorig:Head",
+          "mixamorig:Neck",
+          "mixamorig:Spine",
+          "mixamorig:Hips",
+          "mixamorig:LeftFoot",
+          "mixamorig:RightFoot"
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "rule_type": "SHOT_SCALE",
+      "name": "Extreme wide shot",
+      "definition_json": {
+        "subjectAreaRatio": 0.03,
+        "subjectTopOffsetRatio": 0.5,
+        "boneNames": [
+          "mixamorig:Head",
+          "mixamorig:Neck",
+          "mixamorig:Spine",
+          "mixamorig:Hips",
+          "mixamorig:LeftFoot",
+          "mixamorig:RightFoot"
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "rule_type": "SHOT_SCALE",
+      "name": "Medium close-up",
+      "definition_json": {
+        "subjectAreaRatio": 0.38,
+        "subjectTopOffsetRatio": 0.05,
+        "boneNames": [
+          "mixamorig:Head",
+          "mixamorig:Neck",
+          "mixamorig:Spine"
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "rule_type": "SHOT_SCALE",
+      "name": "Close-up",
+      "definition_json": {
+        "subjectAreaRatio": 0.4,
+        "subjectTopOffsetRatio": 0.04,
+        "boneNames": [
+          "mixamorig:Head"
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Standard",
+      "definition_json": {
+        "mode": "FIXED",
+        "startHfov": 39.59775271,
+        "endHfov": 39.59775271
+      }
+    },
+    {
+      "id": 29,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Medium telephoto",
+      "definition_json": {
+        "mode": "FIXED",
+        "startHfov": 33.39848847,
+        "endHfov": 33.39848847
+      }
+    },
+    {
+      "id": 30,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Wide angle",
+      "definition_json": {
+        "mode": "FIXED",
+        "startHfov": 54.43222311,
+        "endHfov": 54.43222311
+      }
+    },
+    {
+      "id": 31,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Ultra-wide angle",
+      "definition_json": {
+        "mode": "FIXED",
+        "startHfov": 83.97442499,
+        "endHfov": 83.97442499
+      }
+    },
+    {
+      "id": 32,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Telephoto",
+      "definition_json": {
+        "mode": "FIXED",
+        "startHfov": 28.84154626,
+        "endHfov": 28.84154626
+      }
+    },
+    {
+      "id": 33,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Zoom in",
+      "definition_json": {
+        "mode": "ZOOM_IN",
+        "startHfov": 54.43222311,
+        "endHfov": 28.84154626
+      }
+    },
+    {
+      "id": 34,
+      "rule_type": "FOCAL_LENGTH",
+      "name": "Zoom out",
+      "definition_json": {
+        "mode": "ZOOM_OUT",
+        "startHfov": 28.84154626,
+        "endHfov": 54.43222311
+      }
+    }
+  ]
+}

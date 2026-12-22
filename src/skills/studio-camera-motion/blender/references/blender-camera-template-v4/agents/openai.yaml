@@ -1,0 +1,4 @@
+interface:
+  display_name: "V4 Camera Templates for Previsualization"
+  short_description: "Frame and orient two-part characters and independent props using templates and direct paths."
+  default_prompt: "Use $blender-camera-template-v4 for the current simplified previs task."

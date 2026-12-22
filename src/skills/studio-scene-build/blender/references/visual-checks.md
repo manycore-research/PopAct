@@ -1,0 +1,13 @@
+# Scene check.
+
+- ** Architecture and Streets**: High inter-clan differentials, depth of sub-crowding, negative shape of the hole, column rhythm, height of the cork and contraction of the end of the street. Bridges, ladders, platforms at both ends of the line; Check the bridge hole, the door hole and the passageway on the basis of a side view or profile. An example of a tile and a fence is preceded by a verification of a projection of the roof profile and plate in the main view.
+- ** Mountain and vegetation**: Distinguishing from original maps of near-shore forest boundaries, central slope coronals, long-mountain contours, nudity or water surface. Dispersed by the height of the slope, the crown, the tree height and the density of the local clusters, the near trees provide the branches and the mid-caps, and the far trees form successive, but up and down, crowns. A co-location to check the banks of the open river, the sky, the road and the cover of the original image; Root samples are given on the physical surface.
+- ** Indoors and openings**: perimeters from the top of the ground, wall thickness and floors to check the first steps of the stairs, the direction of the steps, the turns and the openings on the top, as shown in the original image. Check for clean heights and platform receivers in the profiles. The reference window and the shadow boundary are used to check the opening position and light source direction.
+- ** Product and display**: calibration of bottle shoulder lines, pump head or cap, labeled axis angles, crossed axis and support surfaces. Keep visible thickness for stacked paper, surface edges and gaps; Checks the text stretching, stitching, mirror reflection and shielding order of the curve.
+- **Light and surface**: fixed reference camera followed by main light orientation, reverse, light-receiving and shaded partitions; By contrasting roughness, texture scale, reflecting shapes and gradients, black-coloured material is avoided to cover the wrong hole. Keeps the editable light source and material nodes.
+
+The whole figure is generated in the same rendering version. Locally, JSON uses the normalized boundary of the top left point, e.g. {"Stands and edges of the forest": [0.45, 0.4, 0.95, 0.8]}.
+
+    python scripts/preview_pair.py reference.png main-view.png side-by-side.png --regions regions.json
+
+Run check_landmarks.py when there is a clear anchor; check_geometry.py for support, hole, spacing, etc., to enter a name object and check definition consistent with the current project. The part of the script only covers the actual sample items through the record.

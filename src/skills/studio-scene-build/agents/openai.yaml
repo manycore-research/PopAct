@@ -1,0 +1,3 @@
+interface:
+  display_name: "Scene Build Draft"
+  short_description: "Build editable scenes in PopAct or Blender and hand them off for camera authoring."

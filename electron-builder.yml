@@ -1,0 +1,34 @@
+appId: com.popact.desktop
+productName: PopAct
+executableName: PopAct
+copyright: Copyright (c) 2026 manycore
+icon: dist/renderer/brand/popact-logo.png
+directories:
+  output: dist/release
+extraResources:
+  - from: third-party
+    to: third-party
+files:
+  - LICENSE
+  - NOTICE
+  - SECURITY.md
+  - CHANGELOG.md
+  - BUILD-OUTPUT-NOTICES.txt
+  - dist/node/**/*
+  - dist/renderer/**/*
+# The installed MCP launcher resolves Resources/app, and native helpers run from disk.
+asar: false
+mac:
+  icon: dist/renderer/brand/popact-macos.png
+  target: dmg
+  category: public.app-category.graphics-design
+dmg:
+  title: PopAct ${version}
+  artifactName: PopAct-${version}-mac-${arch}.dmg
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  include: build/studio-installer.nsh
+  artifactName: PopAct-${version}-win-${arch}.exe

@@ -1,0 +1,7 @@
+Pyodide 0.28.3 is licensed under the Mozilla Public License 2.0.
+Source: https://github.com/pyodide/pyodide/tree/0.28.3
+License: https://github.com/pyodide/pyodide/blob/0.28.3/LICENSE
+
+The bundled Python runtime and standard library use CPython 3.13.2.
+Source: https://github.com/python/cpython/tree/v3.13.2
+License: https://github.com/python/cpython/blob/v3.13.2/LICENSE

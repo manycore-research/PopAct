@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="132" viewBox="0 0 744 132" role="img" aria-labelledby="title desc" xml:lang="zh">
+  <title id="title">创作工作流</title>
+  <desc id="desc">在 Agent 对话中发起创作，在工作台调整镜头；可回原对话让 Agent 接着改，确认后导出 MP4。</desc>
+  <style>
+    text { font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; text-anchor: middle; fill: #111; }
+    .loop { font-size: 14px; }
+  </style>
+  <rect width="744" height="132" fill="white"/>
+  <g fill="none" stroke="#111" stroke-width="1.5">
+    <rect x="12" y="14" width="210" height="44" rx="5"/>
+    <rect x="267" y="14" width="210" height="44" rx="5"/>
+    <rect x="522" y="14" width="210" height="44" rx="5"/>
+    <path d="M222 36h44 M477 36h44 M372 58v32H117V60"/>
+  </g>
+  <path fill="#111" d="M266 36l-8 -4v8z M521 36l-8 -4v8z M117 59l-4 8h8z"/>
+  <text x="117" y="42">在 Agent 对话中发起创作</text>
+  <text x="372" y="42">在工作台调整镜头</text>
+  <text x="627" y="42">确认并导出 MP4</text>
+  <text x="245" y="114" class="loop">回原对话，让 Agent 接着改</text>
+</svg>
