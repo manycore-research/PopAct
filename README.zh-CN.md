@@ -55,7 +55,7 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 ### 获取 PopAct
 
 - **PopAct Pro** · [下载 PopAct Pro](https://www.luxreal.com/popact#download)，支持 macOS（Apple Silicon 或 Intel）和 Windows x64。
-- **开源版** · [从源码运行](#从源码运行)。
+- **开源版** · [下载 v1.0.1](https://github.com/manycore-research/PopAct/releases/tag/v1.0.1) · [从源码运行](#从源码运行)。
 
 验证 PopAct 连接，从 GitHub 上三组带模型、提示词和参考图的范例中选一个，让 Agent 开始创作。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
 

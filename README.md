@@ -54,7 +54,7 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 ### Get PopAct
 
 - **PopAct Pro** · [Download PopAct Pro](https://www.luxreal.com/popact#download) for macOS (Apple Silicon or Intel) or Windows x64.
-- **Open-source edition** · [Build from source](#build-from-source).
+- **Open-source edition** · [Download v1.0.1](https://github.com/manycore-research/PopAct/releases/tag/v1.0.1) · [Build from source](#build-from-source).
 
 Verify the PopAct connection, choose from three GitHub examples with models, prompts and reference images, and have your agent create the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
