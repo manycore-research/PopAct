@@ -3,7 +3,7 @@ import { Menu } from '@base-ui/react/menu';
 import { FileOutput, LoaderCircle } from 'lucide-react';
 import type { BlenderExportState, SceneGlbExportRequest, StudioProject } from '../shared/project';
 import { Button } from './components/ui/button';
-import { Toast } from './components/ui/toast';
+import { WindowToast } from './components/ui/toast';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 
@@ -117,11 +117,9 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-    {feedback && <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center">
-      <Toast role={'path' in feedback ? 'status' : 'alert'} onClose={closeFeedback}>
-        {'path' in feedback ? t('scene.savedTo', { path: feedback.path })
-          : t(failures[feedback.failed])}
-      </Toast>
-    </div>}
+    {feedback && <WindowToast role={'path' in feedback ? 'status' : 'alert'} onClose={closeFeedback}>
+      {'path' in feedback ? t('scene.savedTo', { path: feedback.path })
+        : t(failures[feedback.failed])}
+    </WindowToast>}
   </>;
 }

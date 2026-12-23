@@ -23,13 +23,14 @@ export function CardSelectionMark({ selected }: { selected: boolean }) {
     </span>;
 }
 
-export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, countLabel, disabled, hasItems, onDelete }: {
+export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, countLabel, disabled, hasItems, onDelete, variant = 'outline' }: {
   selection: ReturnType<typeof useCardSelection>;
   visibleIds: string[];
   selectedCount: number;
   countLabel: string;
   disabled: boolean;
   hasItems: boolean;
+  variant?: 'outline' | 'ghost';
   onDelete: (trigger: HTMLButtonElement) => void;
 }) {
   const { t } = useLanguage();
@@ -59,7 +60,8 @@ export function WorkspaceBatchActions({ selection, visibleIds, selectedCount, co
         <Trash2Icon />{t('projects.deleteSelected')}
       </Button>
     </>}
-    <Button variant="outline" aria-pressed={selectedIds !== null}
+    <Button variant={variant} className={variant === 'ghost' ? 'text-muted-foreground' : undefined}
+      aria-pressed={selectedIds !== null}
       disabled={disabled || (!selectedIds && !hasItems)} onClick={() => setSelectedIds(selectedIds ? null : new Set<string>())}>
       <ListChecksIcon />{t(selectedIds ? 'projects.exitSelection' : 'projects.batchActions')}
     </Button>
