@@ -57,15 +57,29 @@ PopAct 是一个开源的 **3D 产品视频片场**。丢进产品的 3D 模型�
 - **PopAct Pro** · [下载 PopAct Pro](https://www.luxreal.com/popact#download)，支持 macOS（Apple Silicon 或 Intel）和 Windows x64。
 - **开源版** · [下载 v1.0.1](https://github.com/manycore-research/PopAct/releases/tag/v1.0.1) · [从源码运行](#从源码运行)。
 
-验证 PopAct 连接，从 GitHub 上三组带模型、提示词和参考图的范例中选一个，让 Agent 开始创作。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
+**PopAct Pro 版多了什么？**
+
+| 功能 | 开源版 | PopAct Pro |
+| --- | --- | --- |
+| 场景编辑、3D 预览、MCP 控制和本地导出 | 可离线使用 | 可离线使用 |
+| 第三方生成（由供应商计费） | 使用自己的 API Key | 使用自己的 API Key |
+| LuxReal 登录 | 不支持 | 支持 |
+| 官方生成 | 不支持 | 支持 |
+| 云资产登记 | 不支持 | 支持 |
+| KE 云渲染 | 不支持 | 支持 |
+| 云材质编辑 | 不支持 | 支持 |
+
+PopAct Pro 提供独立安装包，可打开原有工程。 [PopAct 官网](https://www.luxreal.com/popact)
+
+### 拍出第一镜
+
+按快速开始指南验证 PopAct 连接，再从 GitHub 上的三组范例中选一组，用配套的模型、提示词和参考图让 Agent 排出第一镜。 [中文快速开始](./docs/quick-start/README.md) · [English](./docs/quick-start/README.en.md)
 
 1. **导入模型：** 导入本地 `.glb` 3D 模型（支持单个最大 500 MiB），或打开示例工程包；没有现成模型也可在侧栏接入 3D 生成服务直接入库。
 2. **AI 排镜 + 动手微调：** 连接本地 MCP 后，让 Claude Code、Codex 或 WorkBuddy 排出第一版镜头；在 3D 视口和时间轴里直接拖机位、调焦距与时长，也可以点选场景对象（`@` 引用）后回到原对话让助手接着改。
 3. **导出视频或工程：**
    - **导出视频 / 静帧：** 内置 FFmpeg 本地直接渲染无声 H.264 视频（**MP4 / MOV**，支持 480p / 720p / 1080p，30 fps），也可导出单帧 PNG。
    - **另存工程 / 回流 DCC：** 保存为 `.o3studio` 工程包（初稿留档、改稿另存，发给同事打开就能接着改），或导出完整 `.glb` 回流 Blender / C4D / Unity / Rhino 继续精修。
-
-核心场景编辑、3D 预览、MCP 控制与本地导出均可离线使用。可选的第三方生成服务使用你自己的 API Key，费用由所选供应商收取。LuxReal 登录、官方生成、云资产登记、KE 云渲染及云材质编辑由独立的 PopAct Pro 安装包提供。需要这些功能时，从 [PopAct 官网](https://www.luxreal.com/popact) 获取 Pro，再打开原有工程。
 
 ## 示例
 

@@ -56,15 +56,29 @@ PopAct is an open-source **3D product video studio**. Drop in your product's 3D 
 - **PopAct Pro** · [Download PopAct Pro](https://www.luxreal.com/popact#download) for macOS (Apple Silicon or Intel) or Windows x64.
 - **Open-source edition** · [Download v1.0.1](https://github.com/manycore-research/PopAct/releases/tag/v1.0.1) · [Build from source](#build-from-source).
 
-Verify the PopAct connection, choose from three GitHub examples with models, prompts and reference images, and have your agent create the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
+**What does PopAct Pro add?**
+
+| Feature | Open-source edition | PopAct Pro |
+| --- | --- | --- |
+| Scene editing, 3D preview, MCP control, and local exports | Works offline | Works offline |
+| Third-party generation (billed by the provider) | Your own API key | Your own API key |
+| LuxReal sign-in | No | Yes |
+| Official generation | No | Yes |
+| Cloud asset registration | No | Yes |
+| KE cloud rendering | No | Yes |
+| Cloud material editing | No | Yes |
+
+PopAct Pro has a separate installer and can open your existing projects. [PopAct website](https://www.luxreal.com/popact)
+
+### Create your first shot
+
+Follow the quick start guide to verify your PopAct connection. Then pick one of three GitHub examples and use its models, prompts, and reference images to have your agent block the first shot. [Quick start in English](./docs/quick-start/README.en.md) · [简体中文](./docs/quick-start/README.md)
 
 1. **Import a model:** Load a local `.glb` 3D model (up to 500 MiB per file) or open a sample project. No 3D asset on hand? You can also connect a 3D generation API in the sidebar to generate and import models directly.
 2. **Block with AI + direct by hand:** Connect local MCP and let Claude Code, Codex, or WorkBuddy draft the first cut. Adjust camera angles, focal length, and timing directly in the 3D viewport and timeline—or select objects in the scene (`@` mention) and return to the chat so your agent builds on your exact adjustments.
 3. **Export video or project:**
    - **Video & stills:** Built-in FFmpeg renders silent H.264 video locally (**MP4 / MOV**, 480p / 720p / 1080p, 30 fps) as well as single-frame PNGs.
    - **Project archive & DCC handoff:** Save versioned `.o3studio` project packages (keep v1 intact, save v2 separately, and hand off to teammates with everything included), or export a full `.glb` back into Blender, C4D, Unity, or Rhino.
-
-Scene editing, 3D preview, MCP control and local exports work offline. Optional third-party generation uses your own provider API key and is billed by that provider. LuxReal sign-in, official generation, cloud asset registration, KE rendering and cloud material editing belong to the separate PopAct Pro distribution. Visit the [PopAct website](https://www.luxreal.com/popact) for the Pro installer and open your existing project in Pro.
 
 ## Examples
 
