@@ -42,6 +42,7 @@ function ProjectCoverStatus({ sceneStatus }: Pick<ProjectSummary, 'sceneStatus'>
   return <div className="pointer-events-none absolute top-2 left-2 z-1 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
     <span className="rounded bg-card px-2 py-1 text-xs text-card-foreground">
       {t(sceneStatus === 'generating' ? 'projects.sceneGenerating' : 'projects.sceneGenerated')}
+      {sceneStatus === 'generating' && <span aria-hidden="true" className="build-task-dots inline-block font-mono">...</span>}
     </span>
   </div>;
 }
