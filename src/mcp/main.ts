@@ -23,7 +23,7 @@ import { createProject, exportGlb, exportTimeline, exportViewportStill, previewT
 import { scenePython } from '../runtime/scene-python';
 import { skillName } from '../shared/skills';
 import { retestInstructions } from '../shared/retest-instructions';
-import { sessionFile } from '../runtime/session';
+import { createStudioConnection, isStudioOffline, StudioTargetConflict } from './studio-connection';
 import { generateModel, getGeneration, inspectGeneration, quoteGeneration, startGeneration } from '../runtime/model-generation-input';
 
 const root = resolve(__dirname, '../../..');
@@ -57,43 +57,7 @@ const server = new McpServer({ name: 'popact', title: 'PopAct', version: '0.1.0'
     'Use quit_popact only when the user explicitly asks to quit or restart PopAct. For a restart, wait for quit_popact before calling open_popact. ' +
     'If PopAct is offline during an edit, report that to the user. Do not fall back to desktop automation, mouse input or screen capture.'
 });
-const sessionSchema = z.object({ port: z.number().int().min(1).max(65535), token: z.uuid(), workspaceRoot: z.string().optional() });
-class DifferentCheckout extends Error {}
-class StudioOffline extends Error {}
-
-async function request(path: string, payload?: unknown, timeoutMs?: number | null, buildId?: string,
-  context: { codexThreadId?: string; caller?: McpConnection | WindowCaller; signal?: AbortSignal } = {}) {
-  let session;
-  try {
-    session = sessionSchema.parse(JSON.parse(await readFile(sessionFile(), 'utf8')));
-  } catch {
-    throw new StudioOffline('No active PopAct session. Tell the user PopAct is offline.');
-  }
-  const origin = 'http://127.0.0.1:' + session.port;
-  if (session.workspaceRoot !== root) {
-    if (path === '/v1/agents/presence') throw new DifferentCheckout();
-    // A crashed instance may have left a stale descriptor. Only a live PopAct owns the shared profile.
-    const probe = await fetch(origin + '/v1/scene', { headers: { Authorization: 'Bearer ' + session.token },
-      redirect: 'error', signal: AbortSignal.timeout(1500) });
-    if (probe.ok) throw new DifferentCheckout('Another PopAct checkout is running. Close it before opening this workspace.');
-    throw new Error('No active PopAct session.');
-  }
-  const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs ??
-    (path === '/v1/scene/export-glb' ? 120000 : path === '/v1/navigation' ? 10000 : 5000));
-  const signal = timeout && context.signal ? AbortSignal.any([context.signal, timeout]) : timeout ?? context.signal;
-  const response = await fetch(origin + path, {
-    method: payload === undefined ? 'GET' : 'POST',
-    headers: { Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json', ...(buildId && { 'X-Studio-Build': buildId }),
-      ...(context.codexThreadId && { 'X-Studio-Codex-Thread': context.codexThreadId }),
-      ...(context.caller && { 'X-Studio-Window-Caller': encodeURIComponent(JSON.stringify(context.caller)) }) },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-    redirect: 'error', signal
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error((data.code ?? response.status) + ': ' + data.error
-    + (data.details ? ' ' + JSON.stringify(data.details) : ''));
-  return data;
-}
+const { request, profileForLaunch } = createStudioConnection(root);
 
 // The desktop owns the lock. Renew it across planning and inter-batch pauses.
 const generationOwner = randomUUID();
@@ -163,7 +127,7 @@ function requestWindow(caller: WindowCaller, payload: unknown, buildId?: string)
 
 async function focusIfRunning(caller: WindowCaller) {
   try { return await requestWindow(caller, {}); }
-  catch (error) { if (error instanceof DifferentCheckout) throw error; }
+  catch (error) { if (error instanceof StudioTargetConflict) throw error; }
 }
 
 async function desktopCommand(): Promise<{ executable: string; args: string[] }> {
@@ -190,6 +154,9 @@ async function launchStudio(caller: WindowCaller, initialPage?: 'home') {
   delete env.STUDIO_RENDERER_URL;
   delete env.STUDIO_OPEN_PROJECT;
   delete env.STUDIO_PROJECT_FILE;
+  const profile = profileForLaunch(env.STUDIO_USER_DATA);
+  if (profile === undefined) delete env.STUDIO_USER_DATA;
+  else env.STUDIO_USER_DATA = profile;
   if (initialPage === 'home') args.push('--studio-home');
   const desktop = spawn(executable, args, {
     cwd: root, detached: true, stdio: 'ignore', env
@@ -229,11 +196,6 @@ async function openStudio(caller: WindowCaller, initialPage?: 'home', page?: Stu
   } catch {
     return { ...ready, layout: 'unavailable', reason: 'Window layout helper failed. Run npm run build:node and retry.' };
   }
-}
-
-function isStudioOffline(error: unknown) {
-  return error instanceof StudioOffline ||
-    (error instanceof TypeError && (error.cause as NodeJS.ErrnoException | undefined)?.code === 'ECONNREFUSED');
 }
 
 async function quitStudio() {

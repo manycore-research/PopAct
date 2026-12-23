@@ -332,13 +332,14 @@ test('MCP and desktop share navigation, revision checks and durable atomic edits
   assert.deepEqual(rear.requestedView, { preset: 'back', framing, sequence: 1 });
   assert.equal(rear.revision, scene.revision);
   assert.equal(showWindow.mock.callCount(), 1, 'Opening a project and changing the view leave PopAct in the background');
-  assert.deepEqual((await call('get_active_scene')).scene, rear);
+  assert.deepEqual((await call('get_active_scene', { projectId: scene.projectId })).scene, rear);
   const panel = scene.boxes.find(box => box.name === '前面板');
   const edit = { projectId: scene.projectId, expectedRevision: scene.revision, requestId: 'edit-1',
     changes: [{ objectId: panel.objectId, color: '#1255ff', position: [0, 1, 0], size: [1, 2, 1] }] };
   const secondFile = join(directory, second.projectId + '.json');
   const secondBefore = await readFile(secondFile, 'utf8');
   await workspace.open(second.projectId);
+  await assert.rejects(call('get_active_scene', { projectId: scene.projectId }), /project_conflict/);
   await assert.rejects(call('set_view', view), /project_conflict/);
   await assert.rejects(call('update_scene', edit), /project_conflict/);
   assert.equal(await readFile(secondFile, 'utf8'), secondBefore);

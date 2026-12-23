@@ -29,6 +29,14 @@ for (const [agent, route, key] of [
     const url = new URL(desktopAgentLaunchUrl(agent, connection, draft));
     assert.equal(url.searchParams.get(key), draft.prompt);
   });
+
+  test(agent + ' project reconnect carries the current project instruction', () => {
+    const projectPrompt = 'Call get_active_scene with {"projectId":"project-123"}.';
+    const url = new URL(desktopAgentLaunchUrl(agent, undefined, projectPrompt));
+    const prompt = url.searchParams.get(key);
+    assert.ok(prompt.includes(projectPrompt));
+    assert.doesNotMatch(prompt, /open_popact|create_project/);
+  });
 }
 
 test('project reconnect checks the configured MCP server without starting the new project workflow', () => {

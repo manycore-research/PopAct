@@ -13,18 +13,19 @@ import { replaceMacApp, launchWindowsInstaller } from './install-client';
 import { randomUUID } from 'node:crypto';
 import type { SkillCopy, SkillDocument } from '../shared/skills';
 import { SkillRegistry } from '../runtime/skills';
-import { copyFile, mkdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { AgentConnections } from '../runtime/agent-connections';
 import { startStudioServer } from '../runtime/server';
 import { prepareRetest, type RetestRequest } from '../runtime/retest';
-import { sessionFile } from '../runtime/session';
+import { publishDesktopSession, sessionFile } from '../runtime/session';
 import { ProjectCoverStore } from './project-cover-store';
 import { PageNavigation } from './page-navigation';
 import type { PageRequest } from '../shared/navigation';
 import { readWindowState, rememberWindowState } from './window-state';
 import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-start-draft';
+import { z } from 'zod';
 import { MediaGeneration } from './media-generation';
 import { GenerationProfiles } from './generation-profiles';
 import { listNativeGenerationModels } from './native-model-catalog';
@@ -54,7 +55,8 @@ import type { ProjectImportRequest, ProjectMenuAction, ProjectMenuOptions, Proje
 import { broadcastScene } from './scene-broadcast';
 import { StudioError, Workspace } from '../runtime/workspace';
 
-if (process.env.STUDIO_USER_DATA) app.setPath('userData', resolve(process.env.STUDIO_USER_DATA));
+const profile = process.env.STUDIO_USER_DATA ? resolve(process.env.STUDIO_USER_DATA) : undefined;
+if (profile) app.setPath('userData', profile);
 protocol.registerSchemesAsPrivileged([{ scheme: 'studio-video', privileges: { standard: true, secure: true, stream: true } }]);
 const instance = { launch: launchDetails() };
 let window: BrowserWindow | undefined;
@@ -129,8 +131,7 @@ async function launch() {
     if (info.name) throw new Error('The registered Codex application has no executable path.');
     return undefined;
   }, url => shell.openExternal(url));
-  const configuration = new CodexConfiguration(join(app.getAppPath(), 'dist/node/mcp/main.js'), process.execPath,
-    process.env.STUDIO_USER_DATA ? resolve(process.env.STUDIO_USER_DATA) : undefined);
+  const configuration = new CodexConfiguration(join(app.getAppPath(), 'dist/node/mcp/main.js'), process.execPath, profile);
   handle('mcp-connection', () => configuration.connection);
   const codex = new CodexLauncher(prepareCodexChat(configuration, join(app.getPath('userData'), 'codex-workspace'),
     desktop.cli), desktop.open);
@@ -174,8 +175,10 @@ async function launch() {
     }
     await launchDesktopAgent('WorkBuddy', 'workbuddy://connectors?keyword=popact', link => shell.openExternal(link));
   });
+  const projectAgentPrompt = z.string().min(1);
   handle('open-desktop-agent', (agent: unknown, entry?: unknown, draft?: unknown) =>
-    openDesktopAgent(agent, entry, entry === 'home' ? quickStartDraftSchema.optional().parse(draft) : undefined));
+    openDesktopAgent(agent, entry, entry === 'home'
+      ? quickStartDraftSchema.optional().parse(draft) : projectAgentPrompt.optional().parse(draft)));
   async function dispatchRetest(request: RetestRequest) {
     const task = await prepareRetest(join(app.getPath('userData'), 'retests'), request);
     if (request.agent === 'Codex') {
@@ -191,9 +194,9 @@ async function launch() {
     return { agent: request.agent, briefSha256: task.briefSha256, decision: task.decision };
   }
   handle('start-codex-chat', async (replace?: boolean, draft?: unknown) => {
-    const example = quickStartDraftSchema.optional().parse(draft);
+    const workflow = quickStartDraftSchema.or(projectAgentPrompt).optional().parse(draft);
     agents.connecting('Codex');
-    const launch = await codex.start(replace === true, example);
+    const launch = await codex.start(replace === true, workflow);
     if (launch.phase === 'error' && launch.reason === 'notInstalled') agents.cancel('Codex');
     else if (launch.phase === 'error' || launch.phase === 'conflict' || launch.phase === 'expired') agents.failed('Codex');
     return launch;
@@ -585,16 +588,14 @@ async function launch() {
       viewport.close();
     }
   });
-  const path = sessionFile();
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-  const temp = path + '.' + process.pid;
-  await writeFile(temp, JSON.stringify({ port: server.port, token: server.token, workspaceRoot: app.getAppPath() }), { mode: 0o600, flag: 'wx' });
-  await rename(temp, path);
+  const unpublishSession = await publishDesktopSession(sessionFile(profile), {
+    port: server.port, token: server.token, workspaceRoot: app.getAppPath(), profile: profile ?? null
+  });
   app.once('will-quit', event => {
     for (const adapter of adapters) adapter.service.stop();
     library.stop();
     event.preventDefault();
-    void Promise.all([rm(path, { force: true }), server.close(), movies.stop(), blender.cancel()]).finally(() => app.quit());
+    void Promise.all([unpublishSession(), server.close(), movies.stop(), blender.cancel()]).finally(() => app.quit());
   });
 }
 if (instance.launch.mcpScript) {

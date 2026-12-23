@@ -15,7 +15,8 @@ before(() => {
   output = path.join(temp, 'renderer');
   execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--strict', '--target', 'ES2022',
     '--module', 'commonjs', '--resolveJsonModule', '--esModuleInterop', '--skipLibCheck', '--rootDir', 'src', '--outDir', temp,
-    'src/renderer/asset-library.ts', 'src/renderer/project-display.ts', 'src/renderer/codex-launch-message.ts'], { cwd: root });
+    'src/renderer/asset-library.ts', 'src/renderer/project-display.ts', 'src/renderer/codex-launch-message.ts',
+    'src/renderer/agent-connection-prompt.ts'], { cwd: root });
 });
 after(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -51,7 +52,7 @@ test('Codex launch messages prompt installation only for a missing desktop and d
   }
 });
 
-test('every copied connection prompt verifies Studio before starting a reference-image project', async t => {
+test('every home connection prompt verifies Studio before starting a reference-image project', async t => {
   const studio = openStudio(t, 'en', null);
   const config = JSON.stringify({ popact: { command: '/Studio', args: ['mcp.js'], env: {} } });
   for (const language of Object.keys(studio.languages)) {
@@ -62,6 +63,28 @@ test('every copied connection prompt verifies Studio before starting a reference
     assert.match(prompt, /popact/, language);
     assert.match(prompt, /open_popact.*list_projects.*create_project.*update_scene/s, language);
     assert.ok(prompt.includes('generating: true'), language);
+  }
+});
+
+test('every project connection prompt uses the configured MCP to read the selected project', async t => {
+  const studio = openStudio(t, 'en', null);
+  const { agentConnectionPrompt } = require(path.join(output, 'agent-connection-prompt'));
+  const connection = { command: '/Studio', args: ['mcp.js'], env: { STUDIO_USER_DATA: '/studio/profile' } };
+  const config = JSON.stringify({ popact: connection }, null, 2);
+  const projectId = 'project-123';
+  for (const language of Object.keys(studio.languages)) {
+    studio.stored.set('studio.language', language);
+    await studio.initializeLanguage();
+    const { t: translate } = studio.getLanguageSnapshot();
+    const projectPrompt = translate('agent.projectConnectionTarget', { projectId });
+    const prompt = agentConnectionPrompt(translate, connection, projectId);
+    assert.equal(prompt, translate('agent.projectConnectionPrompt', { config, projectPrompt }), language);
+    assert.ok(prompt.includes(config), language);
+    assert.ok(prompt.endsWith(projectPrompt), language);
+    assert.ok(projectPrompt.includes('get_active_scene'), language);
+    assert.ok(projectPrompt.includes(JSON.stringify({ projectId })), language);
+    assert.ok(prompt.includes('workbuddy_request_mcp_connection'), language);
+    assert.doesNotMatch(prompt, /open_popact|open_project|create_project|list_projects/, language);
   }
 });
 

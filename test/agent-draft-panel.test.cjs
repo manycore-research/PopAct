@@ -6,8 +6,8 @@ const React = require('react');
 const { createRoot } = require('react-dom/client');
 const ts = require('typescript');
 
-function rendererScript(name) {
-  const fileName = require.resolve('../src/renderer/' + name + '.tsx');
+function rendererScript(name, extension = 'tsx') {
+  const fileName = require.resolve('../src/renderer/' + name + '.' + extension);
   return ts.transpileModule(readFileSync(fileName, 'utf8'), {
     fileName,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
@@ -16,6 +16,10 @@ function rendererScript(name) {
 
 const barScript = rendererScript('agent-connection-bar');
 const panelScript = rendererScript('agent-draft-panel');
+const dialogScript = rendererScript('agent-connection-dialog');
+const promptScript = rendererScript('agent-connection-prompt', 'ts');
+const projectCopyScript = rendererScript('i18n/dict/zh-CN/project-connection', 'ts');
+const mcpConnection = { command: '/Studio', args: ['mcp.js'], env: { STUDIO_USER_DATA: '/studio/profile' } };
 
 function findElement(node, match) {
   if (React.isValidElement(node) && match(node)) return node;
@@ -34,7 +38,10 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
   let draftText = initial;
   let range;
   const window = Object.assign(new EventTarget(), {
-    studio: { prepareAgentDraft: async (...args) => draftCalls.push(args) },
+    studio: {
+      prepareAgentDraft: async (...args) => draftCalls.push(args),
+      getMcpConnection: async () => mcpConnection
+    },
     getSelection: () => ({
       rangeCount: range ? 1 : 0,
       getRangeAt: () => range,
@@ -51,9 +58,13 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
   const modules = {
     '@base-ui/react/popover': { Popover: popup },
     './components/ui/button': { Button: 'button' },
+    './components/ui/dialog': {
+      Dialog: 'dialog', DialogContent: content, DialogDescription: 'description', DialogFooter: content,
+      DialogTitle: content, DialogTrigger: content
+    },
     './components/ui/popover': { Popover: hidden },
+    './components/ui/toast': { Toast: hidden },
     './agent-reference-picker': { useReferencePreview() {} },
-    './agent-connection-dialog': { AgentConnectionDialog: ({ trigger }) => trigger },
     './workbuddy-launch-dialog': { WorkBuddyLaunchDialog: hidden },
     './viewport-controls/viewport-tooltip': { ViewportTooltip: content },
     './lib/preferences': { readPreference: () => null, removePreference() {}, savePreference() {} },
@@ -79,16 +90,24 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
     });
     return exports;
   }
+  modules['./i18n/dict/zh-CN/project-connection'] = load(projectCopyScript);
+  modules['./agent-connection-prompt'] = load(promptScript);
+  const { AgentConnectionDialog } = modules['./agent-connection-dialog'] = load(dialogScript);
   modules['./agent-connection-bar'] = load(barScript);
   const { AgentDraftPanel } = load(panelScript);
   const { AgentConnectionBar } = modules['./agent-connection-bar'];
   let bar;
+  let dialog;
   function Harness() {
     const tree = AgentDraftPanel.type({ project: { projectId: 'project', agent }, pickingPaused: false });
     const connectionBar = findElement(tree, element => element.type === AgentConnectionBar);
     const textbox = findElement(connectionBar.props.draft, element => element.props.role === 'textbox');
     textbox.props.ref.current = editor;
     bar = AgentConnectionBar(connectionBar.props);
+    if (!connections.length) {
+      const entry = findElement(bar, element => element.type === AgentConnectionDialog);
+      dialog = AgentConnectionDialog({ ...entry.props, onCopied: () => {} });
+    }
     return null;
   }
   global.window = window;
@@ -114,6 +133,10 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
     select: name => React.act(() => badge(name).props.children.props.onClick()),
     badgeLabel: name => badge(name).props.label,
     button: label => findElement(bar, element => element.type === 'button' && element.props['aria-label'] === label),
+    copyConnection: () => React.act(async () => findElement(dialog ?? bar,
+      element => element.type === 'button' && element.props.children === 'home.copyPrompt').props.onClick()),
+    openConnection: () => React.act(async () => findElement(dialog, element => element.type === 'dialog').props.onOpenChange(true)),
+    dialogText: elementType => findElement(dialog, element => element.type === elementType)?.props.children,
     draftCalls, clipboard
   };
 }
@@ -161,10 +184,26 @@ test('the localized placeholder reappears when the draft is cleared to a leftove
   assert.equal(draft.button('agent.sendToCodex').props.disabled, true);
 });
 
-test('an empty connection list offers to connect without expanding a composer', async t => {
+test('the project connection dialog previews and copies the same complete prompt with an older dictionary', async t => {
   const draft = await composer(t, []);
   assert.equal(draft.panel().props.hidden, true);
   assert.ok(draft.button('agent.noneConnected · home.connectAgent'));
+  assert.match(draft.dialogText('description'), /复制提示词/);
+  await draft.openConnection();
+  const prompt = draft.dialogText('pre');
+  assert.ok(prompt.includes(JSON.stringify({ popact: mcpConnection }, null, 2)));
+  assert.match(prompt, /get_active_scene，传入 \{"projectId":"project"\}/);
+  await draft.copyConnection();
+  assert.deepEqual(draft.clipboard, [prompt]);
+});
+
+test('clicking a disconnected Codex badge offers a project connection prompt before opening another chat', async t => {
+  const draft = await composer(t, [{ name: 'Codex', state: 'disconnected', connectedSessions: 0 }], 'Codex');
+  await draft.select('Codex');
+  await draft.copyConnection();
+  assert.equal(draft.clipboard.length, 1);
+  assert.ok(draft.clipboard[0].includes(JSON.stringify({ popact: mcpConnection }, null, 2)));
+  assert.match(draft.clipboard[0], /get_active_scene，传入 \{"projectId":"project"\}/);
 });
 
 test('sending from the linked Codex composer still targets that project chat', async t => {

@@ -207,8 +207,8 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   onEditorStateRequest(read: () => EditorSnapshot): () => void;
   listAgentConnections(): Promise<AgentConnection[]>;
   openWorkBuddyAuthorization(): Promise<void | 'configFailed'>;
-  openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft): Promise<void | 'configFailed'>;
-  startCodexChat(replace?: boolean, draft?: QuickStartDraft): Promise<CodexLaunch>;
+  openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft | string): Promise<void | 'configFailed'>;
+  startCodexChat(replace?: boolean, draft?: QuickStartDraft | string): Promise<CodexLaunch>;
   getMcpConnection(): Promise<{ command: string; args: string[]; env: Record<string, string> }>;
   getCodexLaunch(): Promise<CodexLaunch>;
   convertAsset(extension: string, bytes: ArrayBuffer): Promise<Uint8Array<ArrayBuffer>>;

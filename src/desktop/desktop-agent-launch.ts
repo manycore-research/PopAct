@@ -33,7 +33,9 @@ export function desktopAgentLaunchUrl(agent: DesktopAgent, connection?: CodexCon
   }
 
   const url = new URL('claude://code/new');
+  const projectPrompt = !connection && typeof workflowPrompt === 'string' ? workflowPrompt : undefined;
   url.searchParams.set('q', quickStart?.prompt
+    ?? projectPrompt
     ?? 'Use the configured popact MCP server. ' + verify + ' After successful verification: ' + workflow + ' Reply in my language.');
   return url.href;
 }

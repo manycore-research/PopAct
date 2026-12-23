@@ -5,6 +5,7 @@ import { codexLaunchError, type CodexLaunch } from '../shared/codex-launch';
 import { codexLaunchMessage } from './codex-launch-message';
 import { WorkBuddyLaunchDialog } from './workbuddy-launch-dialog';
 import { AgentConnectionDialog } from './agent-connection-dialog';
+import { agentConnectionPrompt, projectConnectionText } from './agent-connection-prompt';
 import { Button } from './components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
 import { useLanguage } from './language';
@@ -20,7 +21,8 @@ const indicatorClass = {
   connecting: 'animate-spin border-2 border-muted-foreground border-t-transparent bg-card motion-reduce:animate-none'
 } as const;
 
-export function AgentConnectionBar({ connections, draftAgent, draftId, draft, selectDraft }: {
+export function AgentConnectionBar({ projectId, connections, draftAgent, draftId, draft, selectDraft }: {
+  projectId: string;
   connections: AgentConnection[] | null;
   draftAgent?: AgentConnection;
   draftId: string;
@@ -53,12 +55,13 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
     show(name);
     if (name !== 'Codex' && name !== 'WorkBuddy' && name !== 'Claude Code') return;
     setOpening(true);
+    const projectPrompt = projectConnectionText(t, 'agent.projectConnectionTarget', { projectId });
     try {
       if (name === 'Codex') {
-        const launch = await window.studio.startCodexChat(replace);
+        const launch = await window.studio.startCodexChat(replace, projectPrompt);
         if (launch.phase === 'conflict') { setConflict(launch.location); return; }
         if (launch.phase === 'error' || launch.phase === 'expired') { setFailed(launch); return; }
-      } else if (await window.studio.openDesktopAgent(name) === 'configFailed') {
+      } else if (await window.studio.openDesktopAgent(name, undefined, projectPrompt) === 'configFailed') {
         setFailed('home.agentConfigFailed');
         return;
       }
@@ -72,8 +75,7 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
   async function copyPrompt() {
     try {
       const connection = await window.studio.getMcpConnection();
-      const config = JSON.stringify({ popact: connection }, null, 2);
-      await navigator.clipboard.writeText(t('home.connectionPrompt', { config }));
+      await navigator.clipboard.writeText(agentConnectionPrompt(t, connection, projectId));
       setCopy('copied');
     } catch { setCopy('failed'); }
   }
@@ -89,8 +91,7 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
         return;
       }
       selectDraft();
-      if (agent.state === 'disconnected' && agent.name !== 'WorkBuddy') void reconnect(agent.name);
-      else show(agent.name);
+      show(agent.name);
     }
     return <ViewportTooltip key={agent.name} side="bottom" delayMs={0} label={label}>
       <Button size="sm" variant="outline" className={badgeClass}
@@ -105,10 +106,10 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
   }
   const visibleDetails = agents.filter(agent => agent.name === details);
   const showInstructions = visibleDetails.some(agent => agent.state === 'disconnected');
+  const canOpenAgent = details === 'Codex' || details === 'Claude Code' || details === 'WorkBuddy';
   const emptyLabel = t(connections === null ? 'agent.statusUnavailable' : 'agent.noneConnected');
   const emptyBadge = <Button size="sm" variant="outline" className={badgeClass}
-    aria-label={connections === null ? emptyLabel : emptyLabel + ' · ' + t('home.connectAgent')}
-    onClick={connections === null ? () => show('') : undefined}>
+    aria-label={emptyLabel + ' · ' + t('home.connectAgent')}>
     <span aria-hidden="true" className={iconClass}><Plug className="size-3.5" /></span>
     <span className="max-w-32 truncate text-muted-foreground">{emptyLabel}</span>
   </Button>;
@@ -121,7 +122,7 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
     {before.map(agentBadge)}
     {draft}
     {after.map(agentBadge)}
-    {!agents.length && (connections === null ? emptyBadge : <AgentConnectionDialog trigger={emptyBadge} />)}
+    {!agents.length && <AgentConnectionDialog trigger={emptyBadge} projectId={projectId} />}
     {more.length > 0 && <Popover open={overflow} onOpenChange={setOverflow}>
       <ViewportTooltip label={t('agent.more')} side="bottom" delayMs={0}>
         <PopoverTrigger render={<Button size="icon-xs" variant="secondary" className="rounded-full" />}
@@ -142,15 +143,17 @@ export function AgentConnectionBar({ connections, draftAgent, draftId, draft, se
         </p>}
         {conflict !== undefined && <><p>{t('home.codexConflict', { location: conflict })}</p>
           <Button disabled={opening} onClick={() => void reconnect('Codex', true)}>{t('home.codexSwitch')}</Button></>}
-        {showInstructions && details === 'WorkBuddy' &&
-          <Button size="sm" disabled={opening} onClick={() => setConfirmWorkBuddy(true)}>
-            {t('home.openNamedAgent', { agent: 'WorkBuddy' })}
-          </Button>}
-        {showInstructions && !opening && conflict === undefined && <>
-          {details !== 'WorkBuddy' && <p>{t('home.connectAgentHint')}</p>}
+        {showInstructions && <>
+          <p>{projectConnectionText(t, 'agent.projectConnectionHint')}</p>
           <Button size="sm" onClick={() => void copyPrompt()}>{t('home.copyPrompt')}</Button>
-          {copy && <p role="status">{t(copy === 'copied' ? 'home.promptCopied' : 'home.copyPromptFailed')}</p>}
+          {copy === 'copied' && <p role="status">{t('home.promptCopied')}</p>}
+          {copy === 'failed' && <p role="alert">{projectConnectionText(t, 'agent.copyConnectionFailed')}</p>}
         </>}
+        {showInstructions && canOpenAgent && conflict === undefined &&
+          <Button size="sm" variant="outline" disabled={opening} onClick={() => {
+            if (details === 'WorkBuddy') setConfirmWorkBuddy(true);
+            else void reconnect(details);
+          }}>{t('home.openNamedAgent', { agent: details })}</Button>}
       </PopoverContent>
     </Popover>
     <WorkBuddyLaunchDialog open={confirmWorkBuddy} onOpenChange={setConfirmWorkBuddy}

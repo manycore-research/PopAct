@@ -1,28 +1,31 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { agentConnectionPrompt, projectConnectionText, type McpConnectionSettings } from './agent-connection-prompt';
 import { Button } from './components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from './components/ui/dialog';
 import { Toast } from './components/ui/toast';
 import { useLanguage } from './language';
 
-export function AgentConnectionDialog({ trigger, onCopied }: {
+export function AgentConnectionDialog({ trigger, onCopied, projectId }: {
   trigger: ReactElement;
   onCopied?: () => void;
+  projectId?: string;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [config, setConfig] = useState<string | null>('');
-  const prompt = config ? t('home.connectionPrompt', { config }) : '';
+  const [connection, setConnection] = useState<McpConnectionSettings | null>();
+  const prompt = connection ? agentConnectionPrompt(t, connection, projectId) : '';
+  const hint = projectId ? projectConnectionText(t, 'agent.projectConnectionHint') : t('home.connectAgentHint');
 
   useEffect(() => {
     if (!open) return;
     let active = true;
-    window.studio.getMcpConnection().then(connection => {
-      if (active) setConfig(JSON.stringify({ popact: connection }, null, 2));
+    window.studio.getMcpConnection().then(settings => {
+      if (active) setConnection(settings);
     }).catch(() => {
-      if (active) setConfig(null);
+      if (active) setConnection(null);
     });
     return () => { active = false; };
   }, [open]);
@@ -34,6 +37,7 @@ export function AgentConnectionDialog({ trigger, onCopied }: {
   }, [copied]);
 
   async function copyPrompt() {
+    if (!prompt) return;
     try {
       await navigator.clipboard.writeText(prompt);
     } catch {
@@ -51,14 +55,14 @@ export function AgentConnectionDialog({ trigger, onCopied }: {
       setCopyError(false);
       if (next) {
         setCopied(false);
-        setConfig('');
+        setConnection(undefined);
       }
     }}>
       <DialogTrigger render={trigger} />
       <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-xl">
         <div className="grid gap-2 pr-8">
           <DialogTitle>{t('home.connectAgent')}</DialogTitle>
-          <DialogDescription>{t('home.connectAgentHint')}</DialogDescription>
+          <DialogDescription>{hint}</DialogDescription>
         </div>
         {prompt && (
           <pre
@@ -66,7 +70,7 @@ export function AgentConnectionDialog({ trigger, onCopied }: {
             className="min-h-0 overflow-y-auto overscroll-contain rounded-xl bg-muted p-4 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere select-text [scrollbar-color:var(--ring)_transparent] [scrollbar-width:thin]"
           >{prompt}</pre>
         )}
-        {config === null && <p role="alert" className="text-destructive">{t('home.connectionConfigFailed')}</p>}
+        {connection === null && <p role="alert" className="text-destructive">{t('home.connectionConfigFailed')}</p>}
         {copyError && <p role="alert" className="text-destructive">{t('home.copyPromptFailed')}</p>}
         <DialogFooter>
           <Button disabled={!prompt} onClick={() => void copyPrompt()}>{t('home.copyPrompt')}</Button>

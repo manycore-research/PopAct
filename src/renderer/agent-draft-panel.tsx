@@ -368,6 +368,7 @@ export const AgentDraftPanel = memo(function AgentDraftPanel({ project, pickScen
     </section>
   );
   return <div ref={container} onKeyDownCapture={candidateKey} className="relative z-[51] flex min-w-0">
-    <AgentConnectionBar connections={connections} draftAgent={activeAgent} draftId={draftId} selectDraft={selectDraft} draft={draft} />
+    <AgentConnectionBar projectId={project.projectId} connections={connections} draftAgent={activeAgent}
+      draftId={draftId} selectDraft={selectDraft} draft={draft} />
   </div>;
 });
