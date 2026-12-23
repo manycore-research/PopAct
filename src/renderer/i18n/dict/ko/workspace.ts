@@ -584,7 +584,7 @@ export default {
   "projects.sceneGenerated": "장면 생성 완료",
   "projects.search": "프로젝트 검색",
   "projects.sort": "프로젝트 정렬",
-  "projects.recentFirst": "최근 수정",
+  "projects.recentFirst": "최근 업데이트",
   "projects.name": "프로젝트 이름",
   "projects.loading": "로컬 프로젝트를 불러오는 중…",
   "projects.loadFailed": "프로젝트 목록을 불러올 수 없습니다.",

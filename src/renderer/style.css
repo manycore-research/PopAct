@@ -189,7 +189,7 @@ li:has(> .workspace-card-action:enabled:is(:hover, :focus-visible)) .workspace-c
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min-width)), 1fr));
   gap: var(--card-gap);
 }
-.workspace-card-more { position: absolute; right: 10px; bottom: 10px; z-index: 1; }
+.workspace-card-more { position: absolute; right: 12px; bottom: 12px; z-index: 1; }
 .workspace-card-info:has(.workspace-card-more) { padding-right: 44px; }
 @media (hover: hover) {
   .workspace-card-grid > li:not(:hover, :focus-within) .workspace-card-more:not([aria-expanded="true"]) {

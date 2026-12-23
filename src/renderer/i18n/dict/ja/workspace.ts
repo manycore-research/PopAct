@@ -584,7 +584,7 @@ export default {
   "projects.sceneGenerated": "シーン生成済み",
   "projects.search": "プロジェクトを検索",
   "projects.sort": "並べ替え",
-  "projects.recentFirst": "更新日時",
+  "projects.recentFirst": "最終更新",
   "projects.name": "プロジェクト名",
   "projects.loading": "ローカルプロジェクトを読み込み中…",
   "projects.loadFailed": "一覧を読み込めませんでした。",
