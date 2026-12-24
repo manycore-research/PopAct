@@ -4,6 +4,8 @@ const { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlin
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { test } = require('node:test');
+const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 const { installerFilename } = require('../scripts/update-feed.cjs');
 
 test('local builds and packages use public sites and reject test endpoints', t => {
@@ -52,7 +54,7 @@ test('local builds and packages use public sites and reject test endpoints', t =
   }), /Expected --env prod/);
 });
 
-test('a production build writes its desktop configuration and bundles outside development output', t => {
+test('a production build writes its desktop configuration and bundles outside development output', async t => {
   const root = resolve(__dirname, '..');
   const checkout = mkdtempSync(join(tmpdir(), 'studio-build-'));
   t.after(() => rmSync(checkout, { recursive: true, force: true }));
@@ -105,4 +107,19 @@ test('a production build writes its desktop configuration and bundles outside de
     require('./scripts/asset-worker.config.cjs').output.path
   ])`], options);
   assert.deepEqual(JSON.parse(paths), [join(output, 'renderer'), join(output, 'node/desktop')]);
+
+  // Verify that the packaged entry point works when the development launcher is omitted.
+  rmSync(join(output, 'node/desktop/dev-electron.js'));
+  const client = new Client({ name: 'package-test', version: '1' });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [join(output, 'node/mcp/main.js')],
+      env: { STUDIO_USER_DATA: checkout }
+    }));
+    const { tools } = await client.listTools();
+    assert.ok(tools.some(tool => tool.name === 'list_projects'), 'The packaged MCP must expose list_projects over stdio');
+  } finally {
+    await client.close();
+  }
 });
