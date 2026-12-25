@@ -2,7 +2,6 @@ import { workbenchTools } from '../runtime/workbench-tools';
 import { launchDetails, mcpConnection, windowRoutes, type McpConnection, type WindowCaller, type WindowTool } from '../runtime/window-activation';
 import { agentDisplayName } from '../runtime/agent-connections';
 import { originatingChat } from '../runtime/project-agent-chat';
-import { developmentElectron } from '../desktop/dev-electron';
 import { maxDecalPngBytes, modeledScene } from '../shared/modeling';
 import { retrySceneEdit } from './retry-scene-edit';
 import { blenderMappingInput, blenderModelingWorkflow, mapBlenderModel } from '../shared/blender-model-mapping';
@@ -141,6 +140,7 @@ async function desktopCommand(): Promise<{ executable: string; args: string[] }>
   const executable = await readFile(join(electronDir, 'path.txt'), 'utf8').catch(() => {
     throw new Error('Electron development binary missing. Run node node_modules/electron/install.js in the checkout.');
   });
+  const { developmentElectron } = await import('../desktop/dev-electron');
   const path = await developmentElectron(root, join(electronDir, 'dist', executable.trim()));
   return { executable: path, args: [root] };
 }
