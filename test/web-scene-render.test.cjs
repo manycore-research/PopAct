@@ -204,3 +204,47 @@ test('delta frames restore earlier poses and keep author mutations out of the ba
   assert.deepEqual(actions, [null, 50, null, null]);
   assert.deepEqual(sizes, [[320, 180], [160, 90]]);
 });
+
+test('a page samples edited trails and contact at arbitrary times after two retimings and reverse seeks', async () => {
+  const { webDocument } = require('../dist/node/web-sdk');
+  const { WebSession } = require('../dist/node/shared/web-session');
+  const { webScene } = require('../dist/node/shared/web-scene');
+  const listeners = {};
+  const messages = [];
+  const parent = { postMessage: reply => session.receive(reply) };
+  const window = { parent, addEventListener: (name, listener) => { listeners[name] = listener; } };
+  const document = { fonts: { ready: Promise.resolve() } };
+  const session = new WebSession('history', message => {
+    messages.push(message);
+    listeners.message({ source: parent, data: structuredClone(message) });
+  });
+  const sandbox = webDocument('', 'seekable').slice('<script>'.length, -'</script>'.length);
+  vm.runInNewContext(sandbox, { window, document, requestAnimationFrame: fn => fn() });
+  const project = { revision: 1, webScene: webScene.parse({ sourceHash: 'f'.repeat(64), version: 1,
+    width: 640, height: 480, durationMs: 1200, camera: 'page', objects: [
+      { objectId: 'boat', name: 'Boat' },
+      { objectId: 'gate', name: 'Gate', position: [2, 0, 0] }
+    ] }) };
+  const key = (time, x) => ({ time, position: [x, 0, 0], rotation: [0, 0, 0] });
+  let result;
+  window.PopAct.register({ poseHistory: true, renderAt(time) {
+    const at = t => window.PopAct.samplePose('boat', t).position[0];
+    const previous = window.PopAct.samplePose('boat', 0);
+    previous.position[0] = 999;
+    result = { trail: [at(0), at(400), at(time)], touching: at(time) === window.PopAct.samplePose('gate', time).position[0] };
+  } });
+  listeners.load();
+  await session.request('scene.init', 'scene.ready');
+  for (const [revision, contactTime] of [[1, 400], [2, 800], [2, 1000]]) {
+    const edited = { ...project, revision, cinematography: { cameras: [], shots: [], objects: [
+      { id: 'boat', pathMode: 'linear', keys: [key(0, 0), key(contactTime, 2), key(1200, 5)] }
+    ] } };
+    for (const time of [contactTime, 150, contactTime]) {
+      await session.render(webFrame(edited, time), undefined, edited);
+      const x = t => webFrame(edited, t).objects[0].position[0];
+      assert.deepEqual(result, { trail: [0, x(400), x(time)], touching: time === contactTime });
+    }
+  }
+  assert.equal(messages.filter(message => message.poseHistory).length, 3, 'refresh once per edit, including a same-revision track preview');
+  session.close();
+});

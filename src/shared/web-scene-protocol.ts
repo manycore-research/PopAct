@@ -31,6 +31,7 @@ export const webReply = z.strictObject({
   previewType: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/).optional(),
   previewCamera: z.boolean().optional(),
   previewResize: z.boolean().optional(),
+  poseHistory: z.literal(true).optional(),
   labelAnchors: z.array(z.tuple([z.string().max(128), z.number(), z.number()])).max(4096).optional(),
   previewBox: z.tuple([point, point]).optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional()

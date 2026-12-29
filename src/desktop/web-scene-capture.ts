@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BrowserWindow, type Rectangle } from 'electron';
 import type { StudioProject } from '../shared/project';
 import { videoFrameSize, type VideoFrameRequest } from '../shared/video-export';
+import { poseHistory } from '../shared/web-pose-history';
 import { webFrame } from '../shared/web-frame';
 import { webFrameMessage } from '../shared/web-frame-message';
 import { webReply, type WebFrame } from '../shared/web-scene-protocol';
@@ -52,6 +53,7 @@ export async function openWebCapture(project: StudioProject, signal: AbortSignal
   }
   signal.addEventListener('abort', close, { once: true });
   let requestId = 0;
+  let includeHistory = false;
   let renderedFrame: WebFrame | undefined;
   async function request(type: string, expected: string, fields = {}) {
     const data = JSON.stringify({ version: 1, type, ...fields, session, requestId: ++requestId });
@@ -60,8 +62,9 @@ export async function openWebCapture(project: StudioProject, signal: AbortSignal
       contents.executeJavaScriptInIsolatedWorld(1001, [{ code }]), 30000, signal));
     if (reply.session !== session || reply.requestId !== requestId || reply.type !== expected)
       throw new Error(reply.message || 'Web capture failed.');
+    return reply;
   }
-  async function capture(id: string, revision: number, input: VideoFrameRequest): Promise<CapturedViewportFrame> {
+  async function captureImage(id: string, revision: number, input: VideoFrameRequest) {
     if (id !== project.projectId || revision !== project.revision) throw new Error('Stale snapshot.');
     const size = videoFrameSize(input, width, height);
     if (Math.max(size.width, size.height) > 8192) throw new Error('Web output too large.');
@@ -74,16 +77,36 @@ export async function openWebCapture(project: StudioProject, signal: AbortSignal
     const rendered = image.getSize(1);
     const output = rendered.width === size.width && rendered.height === size.height ? image : image.resize(size);
     const resizeMs = performance.now() - resizeStart;
+    return { output, size, timing: { sampleMs, renderMs, readbackMs, resizeMs } };
+  }
+  async function captureBitmap(id: string, revision: number, input: VideoFrameRequest) {
+    const { output, size, timing } = await captureImage(id, revision, input);
+    const start = performance.now();
+    // Electron exposes top-down, premultiplied BGRA on the supported little-endian targets.
+    const bitmap = output.toBitmap({ scaleFactor: 1 });
+    if (bitmap.length !== size.width * size.height * 4) throw new Error('Unexpected Web bitmap size.');
+    for (let i = 3; i < bitmap.length; i += 4) {
+      const alpha = bitmap[i];
+      if (alpha === 255 || alpha === 0) continue;
+      for (let c = i - 3; c < i; c++) bitmap[c] = Math.min(255, Math.round(bitmap[c] * 255 / alpha));
+    }
+    return { bitmap, ...size, timing: { ...timing, bitmapReadyMs: performance.now() - start } };
+  }
+  async function capture(id: string, revision: number, input: VideoFrameRequest): Promise<CapturedViewportFrame> {
+    const { output, size, timing } = await captureImage(id, revision, input);
     const pngStart = performance.now();
     const png = output.toPNG({ scaleFactor: 1 });
     const pngReadyMs = performance.now() - pngStart;
     if (png.readUInt32BE(16) !== size.width || png.readUInt32BE(20) !== size.height)
       throw new Error('Unexpected Web frame size.');
-    return { png, ...size, renderedAt: Date.now(), timing: { sampleMs, renderMs, readbackMs, resizeMs, pngReadyMs } };
+    return { png, ...size, renderedAt: Date.now(), timing: { ...timing, pngReadyMs } };
   }
   async function drawAndCapture(frame: WebFrame, crop?: Rectangle) {
     const renderStart = performance.now();
-    await request('frame.render', 'frame.ready', webFrameMessage(frame, renderedFrame));
+    await request('frame.render', 'frame.ready', {
+      ...webFrameMessage(frame, renderedFrame),
+      ...(includeHistory && !renderedFrame && { poseHistory: poseHistory(project) })
+    });
     renderedFrame = frame;
     const renderMs = performance.now() - renderStart;
     const readbackStart = performance.now();
@@ -96,8 +119,9 @@ export async function openWebCapture(project: StudioProject, signal: AbortSignal
   }
   try {
     await withinRenderDeadline(viewport.loadURL(url), 30000, signal);
-    await request('scene.init', 'scene.ready');
-    return { capture, captureFrame, close };
+    const ready = await request('scene.init', 'scene.ready');
+    includeHistory = ready.poseHistory === true;
+    return { capture, captureBitmap, captureFrame, close };
   } catch (error) {
     close();
     throw error;

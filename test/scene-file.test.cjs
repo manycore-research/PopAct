@@ -181,3 +181,21 @@ test('disabled depth of field preserves camera and shot settings across both fil
   original.cinematography.shots[0].focusPull.end = pull.start;
   assert.equal(cinematography.safeParse(original.cinematography).success, false);
 });
+
+test('equivalent external transforms preserve authored camera turns, poles and absent up across ten reloads', () => {
+  const { decodeScene } = require('../dist/node/runtime/scene-file');
+  for (const pitch of [9, 90, -90]) {
+    const project = characterAnimation();
+    const view = { target: [0, 0, 0], distance: 22.2, yaw: 693, pitch, fov: 28 };
+    project.cinematography.cameras[0].view = view;
+    let saved = encodeScene(project);
+    for (let round = 0; round < 10; round++) {
+      const camera = Object.values(saved.objects).find(o => o.type === 'CAMERA');
+      camera.rotationQuaternion = camera.rotationQuaternion.map((v, i) => -v + (i === 0 ? 1e-16 : 0));
+      camera.location[1] += Number.EPSILON;
+      const restored = decodeScene(JSON.parse(JSON.stringify(saved)));
+      assert.deepEqual(restored.cinematography.cameras[0].view, view, 'preserve orbit on reload ' + round);
+      saved = encodeScene(restored);
+    }
+  }
+});

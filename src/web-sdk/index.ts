@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { createPoseSampler } from './pose-sampler';
 import { createContentLayer } from './content-layer';
 import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
 import type { WebFrameMessage } from '../shared/web-frame-message';
@@ -41,6 +44,7 @@ interface ThreeAPI {
   Vector3: new (x: number, y: number, z: number) => { project(camera: unknown): { x: number; y: number } };
 }
 interface WebAdapter {
+  poseHistory?: boolean;
   target?(id: string, frame: WebFrame): number[] | undefined;
   pick?(x: number, y: number): string | null;
   bounds?(id: string): Bounds | undefined;
@@ -54,11 +58,12 @@ interface WebAdapter {
 
 // This function is injected before author scripts in an opaque-origin sandbox.
 // Keep all runtime dependencies inside it so the same SDK works offline.
-export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof createContentLayer) {
+export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof createContentLayer, makeSampler?: typeof createPoseSampler) {
   let adapter: WebAdapter | undefined;
   let session = '';
   let tick = -1;
   let revision = -1;
+  let samplePose: ReturnType<typeof createPoseSampler> | undefined;
   let failed = '';
   let objectState: WebFrame['objects'] = [];
   let objectRevision: number | undefined;
@@ -257,6 +262,10 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
     bindCamera(apply: CameraBinding) {
       cameraBinding = apply;
     },
+    samplePose(objectId: string, timeMs: number) {
+      if (!samplePose) throw new Error('Register poseHistory: true and sample during rendering.');
+      return samplePose(objectId, timeMs);
+    },
     bindObject,
     bindAction(objectId: string, actionId: string, apply: (typeof actions extends Map<string, infer T> ? T : never)) {
       actions.set(JSON.stringify([objectId, actionId]), apply);
@@ -359,10 +368,15 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         if (!adapter && mode !== 'preview') throw new Error('Missing PopAct.register().');
         await adapter?.ready?.();
         await document.fonts.ready;
-        send(id, 'scene.ready', adapter?.resizePreview ? { previewResize: true } : {});
+        send(id, 'scene.ready', { ...(adapter?.resizePreview && { previewResize: true }),
+          ...(adapter?.poseHistory && { poseHistory: true }) });
       } else if (input.type === 'scene.pick') {
         send(id, 'scene.picked', { objectId: pickPoint(input.x, input.y) });
       } else if (input.type === 'frame.render') {
+        if (input.poseHistory && makeSampler) {
+          samplePose = makeSampler(input.poseHistory);
+          tick = -1;
+        }
         const frame = frameFromMessage(input);
         const contentObjects = frame.objects.filter((object): object is Extract<typeof object, { position: unknown }> => !!object.content);
         // Existing pages can iterate every declared object and look up their own nodes by ID.
@@ -462,8 +476,13 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
   });
 }
 
+let samplerScript: string | undefined;
+
 export function webDocument(source: string, mode: WebScene['mode']) {
-  const script = '<script>(' + installWebSDK.toString() + ')(' + JSON.stringify(mode) + ',' + createContentLayer.toString() + ')</script>';
+  samplerScript ??= readFileSync(join(__dirname, '../runtime/web-pose-sampler.js'), 'utf8');
+  const script = '<script>(()=>{' + samplerScript.replace(/<\/script/gi, '<\\/script') + '\n;(' +
+    installWebSDK.toString() + ')(' + JSON.stringify(mode) + ',' + createContentLayer.toString() +
+    ',createWebPoseSampler)})()</script>';
   const resources = source.match(/<script type="application\/json" id="popact-resources">[^<]*<\/script>$/)?.[0] ?? '';
   const body = resources ? source.slice(0, -resources.length) : source;
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? '';

@@ -51,6 +51,12 @@ async function smoke() {
       assert.deepEqual(pixel(100, 100), [0, 255, 0]);
       assert.deepEqual(pixel(500, 100), [0, 0, 255]);
       assert.deepEqual(pixel(300, 400), [time === 8500 ? 255 : 0, 0, 0]);
+      const { bitmap } = await viewport.captureBitmap('fixture', 1, { sceneTimeMs: time, resolution: 480 });
+      for (const [x, y] of [[100, 100], [500, 100], [300, 400]]) {
+        const offset = 4 * (x + y * info.width);
+        const [b, g, r, a] = bitmap.subarray(offset, offset + 4);
+        assert.deepEqual([r, g, b, a], [...pixel(x, y), 255], 'video pixels match the same still and orientation');
+      }
     }
     console.log('Web capture OK');
   } finally { viewport.close(); }
@@ -80,10 +86,12 @@ async function smoke() {
   assert.equal(result.state, 'completed', result.error);
   assert.equal(result.frames, 450);
   assert.ok(result.timing, 'the first completed status includes its final timing');
-  for (const stage of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'pngReadyMs']) {
+  for (const stage of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'bitmapReadyMs']) {
     const timing = result.timing.perFrame[stage];
     assert.ok(timing && timing.p95 >= timing.p50, 'expected capture timings for ' + stage);
   }
+  assert.equal(result.timing.pngBytes, 0, 'Web video bypasses PNG encoding');
+  assert.equal(result.timing.bitmapBytes, 1440 * 1080 * 4 * result.frames, 'every BGRA frame reaches the encoder');
   const media = await galleryVideoMetadata(result.path, 450);
   assert.equal(media.durationMs, 15000);
   assert.equal(media.resolution, 1080);

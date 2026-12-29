@@ -102,11 +102,17 @@ export function cameraTransform(view: CameraView) {
 // opening our own snapshot. External transform edits take effect at its focus distance.
 export function cameraViewFromTransform(authored: CameraView, location: Vector3, rotation: number[]): CameraView {
   const position = vector(location, 'load');
-  if (!Array.isArray(rotation) || rotation.length !== 4 || !rotation.every(Number.isFinite) || Math.hypot(...rotation) < 1e-10)
+  const length = Array.isArray(rotation) && rotation.length === 4 ? Math.hypot(...rotation) : NaN;
+  if (!Number.isFinite(length) || length < 1e-10 || !rotation.every(Number.isFinite))
     throw new Error('Invalid camera quaternion');
   const previous = cameraTransform(authored);
-  if (rotation.every((n, i) => n === previous.rotationQuaternion[i])) {
-    if (location.every((n, i) => n === previous.location[i])) return authored;
+  // Equivalent quaternions can have opposite signs. Compare normalized components
+  // to retain small intentional rotations as well as the authored orbit at poles.
+  const dot = rotation.reduce((sum, value, i) => sum + value * previous.rotationQuaternion[i], 0);
+  const signedLength = dot < 0 ? -length : length;
+  if (rotation.every((value, i) => Math.abs(value / signedLength - previous.rotationQuaternion[i]) <= 1e-12)) {
+    if (location.every((value, i) => Math.abs(value - previous.location[i]) <=
+      8 * Number.EPSILON * Math.max(1, Math.abs(value), Math.abs(previous.location[i])))) return authored;
     const oldPosition = eye(authored);
     const target = authored.target.map((n, i) => n + (position[i] - oldPosition[i])) as Vector3;
     return { ...authored, target };

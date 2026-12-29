@@ -134,6 +134,7 @@ export interface VideoRenderTiming {
   readbackMs?: number;
   sampleMs?: number;
   resizeMs?: number;
+  bitmapReadyMs?: number;
   pngSubmitMs: number;
   // Snapshot submission to PNG bytes ready, including time concurrent with restoration.
   pngReadyMs: number;
@@ -151,6 +152,7 @@ export interface VideoFramePng {
 export interface VideoTimingSummary {
   frames: number;
   pngBytes: number;
+  bitmapBytes?: number;
   totalMs: number;
   // Includes capture and encoding, which overlap. The tail starts when stdin finishes.
   encoderPipelineMs: number;
