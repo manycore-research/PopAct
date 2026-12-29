@@ -122,12 +122,12 @@ export function mergeWebSource(current: StudioProject, incoming: StudioProject) 
   if (!old && (current.boxes.length || current.modeling?.objects.length || current.island || current.assetInstances?.length))
     throw new Error('Import Web content into an empty or Web project.');
   const objects = new Map(fresh.objects.map(o => [o.objectId, o]));
-  if (old && (fresh.camera !== old.camera || fresh.mode === 'preview' && old.mode !== 'preview'))
+  if (old && ((fresh.camera !== old.camera && fresh.cameraSpace !== '2d') || fresh.mode === 'preview' && old.mode !== 'preview'))
     throw new Error('Incompatible Web camera or timeline.');
   for (const item of old?.objects ?? []) {
     if (item.content) continue;
     const next = objects.get(item.objectId);
-    if (!next || next.parentId !== item.parentId || (item.transform && !next.transform))
+    if (!next || !!next.canvas !== !!item.canvas || next.parentId !== item.parentId || (item.transform && !next.transform))
       throw new Error('Missing Web binding: ' + item.objectId);
     if (item.actions.some(a => !next.actions.some(b => a.id === b.id && a.channel === b.channel)))
       throw new Error('Missing Web action binding: ' + item.objectId);

@@ -30,6 +30,8 @@ export default {
   "web.key": "Añadir clave",
   "web.start": "Inicio (ms)",
   "web.trim": "Intervalo de origen",
+  "web.canvasCamera": "Cámara 2D",
+  "web.canvasLayer": "Orden de capas",
   "web.visible": "Visible",
   "web.position": "Posición",
   "web.rotation": "Rotación",

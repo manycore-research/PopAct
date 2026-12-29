@@ -23,7 +23,8 @@ frame.onload = async () => {
   try {
     await session.request('scene.init', 'scene.ready');
     if (scene.mode === 'preview') {
-      if (scene.objects.some(object => object.content)) await session.render(webFrame(project, 0));
+      const hasBindings = scene.cameraSpace === '2d' || scene.objects.some(object => object.canvas || object.content);
+      if (hasBindings) await session.render(webFrame(project, 0));
       return;
     }
     const start = performance.now();

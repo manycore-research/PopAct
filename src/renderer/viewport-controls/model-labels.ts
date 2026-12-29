@@ -2,18 +2,18 @@ import type { Entity } from 'playcanvas';
 import type { ProjectedLabel } from './label-visibility';
 import './model-labels.css';
 
-export interface ModelLabelActions {
-  selected(): Entity | undefined;
-  isSelected?(entity: Entity): boolean;
-  select(entity: Entity): void;
+export interface ModelLabelActions<T = Entity> {
+  selected(): T | undefined;
+  isSelected?(entity: T): boolean;
+  select(entity: T): void;
 }
 
-export function modelLabels(canvas: HTMLCanvasElement, actions: ModelLabelActions) {
+export function modelLabels<T>(canvas: HTMLCanvasElement, actions: ModelLabelActions<T>) {
   const layer = document.createElement('div');
   layer.className = 'model-label-layer';
   canvas.after(layer);
-  const buttons = new Map<Entity, HTMLButtonElement>();
-  function add(entity: Entity) {
+  const buttons = new Map<T, HTMLButtonElement>();
+  function add(entity: T) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'model-name-label';
@@ -30,8 +30,8 @@ export function modelLabels(canvas: HTMLCanvasElement, actions: ModelLabelAction
     contains(target: Element) {
       return layer.contains(target) && !target.closest('[inert]');
     },
-    render(visible: Set<ProjectedLabel & { entity: Entity; name: string }>, interactive: boolean) {
-      const shown = new Set<Entity>();
+    render(visible: Set<ProjectedLabel & { entity: T; name: string }>, interactive: boolean) {
+      const shown = new Set<T>();
       layer.toggleAttribute('inert', !interactive);
       for (const model of visible) {
         shown.add(model.entity);

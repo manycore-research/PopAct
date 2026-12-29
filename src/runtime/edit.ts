@@ -1,3 +1,4 @@
+import { canvasTimeline } from '../shared/web-canvas';
 import { addWebObjects, webChanges } from '../shared/web-scene';
 import { cameraPlan } from './template-camera-input';
 import { projectAspectPresets, type ProjectAspect } from '../shared/shot-aspect';
@@ -167,6 +168,7 @@ const timelineName = z.string().trim().min(1)
   .refine(name => name.length <= 100 || limitTimelineName(name) === name, 'Invalid timeline name length.');
 
 const sequenceEdit = z.strictObject({
+  canvas: canvasTimeline.optional(),
   objectOrder: z.array(id).refine(ids => new Set(ids).size === ids.length, 'Duplicate object row.').optional(),
   objects:z.array(objectTrack).max(512).refine(list=>new Set(list.map(t=>JSON.stringify([t.id,t.part]))).size===list.length,'Duplicate object track.').optional(),
   cameras: z.array(z.strictObject({ ...cameraBindings, depthOfField: depthOfField.optional(), id, colorSlot: z.number().int().min(0).max(7).optional(), name: timelineName, view: cameraView, aspect: aspect.optional(), pending: z.array(pending).max(256).optional(), hidden: z.boolean().optional() })).max(64),

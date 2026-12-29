@@ -39,16 +39,21 @@ export function withAddedWebObjects(scene: WebScene, additions: WebObject[]) {
 export function applyWebOverrides(scene: WebScene, overrides: readonly WebObjectOverride[]) {
   if (!overrides.length) return scene;
   const objects = new Map(scene.objects.map(object => [object.objectId, object]));
-  for (const { objectId, properties: patches, ...fields } of overrides) {
+  for (const { objectId, properties: patches, canvas, ...fields } of overrides) {
     const object = objects.get(objectId);
     if (!object) throw new Error('Unknown Web binding: ' + objectId);
+    if ((canvas && (!object.canvas || !object.transform)) ||
+        (object.canvas && (fields.position || fields.rotation || fields.scale)))
+      throw new Error('Transform does not match Web object space: ' + objectId);
     const properties = new Map(object.properties.map(property => [property.id, property]));
     for (const { id, value } of patches ?? []) {
       const property = properties.get(id);
       if (!property) throw new Error('Unknown Web property: ' + id);
       properties.set(id, { ...property, value });
     }
-    objects.set(objectId, { ...object, ...fields, properties: [...properties.values()] });
+    const updated = object.canvas ? { ...object, visible: fields.visible ?? object.visible, canvas: { ...object.canvas, ...canvas } }
+      : { ...object, ...fields };
+    objects.set(objectId, { ...updated, properties: [...properties.values()] });
   }
   return webScene.parse({ ...scene, objects: [...objects.values()] });
 }
@@ -60,8 +65,14 @@ export function changedWebFields(scene: WebScene, defaults: Pick<WebScene, 'obje
     if (object.content) continue;
     const original = base.get(object.objectId);
     const patch: WebObjectOverride = { objectId: object.objectId };
-    for (const field of ['position', 'rotation', 'scale'] as const) {
-      if (!isDeepStrictEqual(object[field], original?.[field])) patch[field] = object[field];
+    if (object.canvas && original?.canvas) {
+      const changed = Object.entries(object.canvas).filter(([field, value]) =>
+        !isDeepStrictEqual(value, original.canvas[field as keyof typeof original.canvas]));
+      if (changed.length) patch.canvas = Object.fromEntries(changed);
+    } else if (!object.canvas && !original?.canvas) {
+      for (const field of ['position', 'rotation', 'scale'] as const) {
+        if (!isDeepStrictEqual(object[field], original?.[field])) patch[field] = object[field];
+      }
     }
     if (object.visible !== original?.visible) patch.visible = object.visible;
     const values = new Map(original?.properties.map(property => [property.id, property.value]));

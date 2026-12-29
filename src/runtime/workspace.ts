@@ -550,7 +550,7 @@ export class Workspace {
     return this.run(async () => {
       if (this.current?.projectId !== id)
         throw new StudioError('project_conflict', 'Read the active scene before changing its view.');
-      if (this.current.webScene && this.current.webScene.camera !== 'studio')
+      if (this.current.webScene && (this.current.webScene.camera !== 'studio' || this.current.webScene.cameraSpace === '2d'))
         throw new StudioError('invalid_input', 'View presets require a studio Web camera.');
       this.requestedTimeline = undefined;
       this.requestedView = { preset, ...(framing && { framing }), sequence: ++this.viewSequence };

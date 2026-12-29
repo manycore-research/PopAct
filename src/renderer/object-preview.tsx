@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { CameraPort } from './shot-preview';
-import { dragPreview, initialPreviewPose, zoomPreview, type ObjectPreviewPose } from './object-preview-pose';
+import { dragPreview, initialPreviewPose, wheelPixels, zoomPreview, type ObjectPreviewPose } from './object-preview-pose';
 import { useLanguage } from './language';
 
 export const ObjectPreviewContext = createContext<CameraPort['inspectObject']>(undefined);
@@ -14,10 +14,7 @@ export function bindPreviewInput(canvas: HTMLCanvasElement, update: (pose: Objec
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     event.stopPropagation();
-    const { deltaMode, deltaY } = event;
-    const pixels = deltaY * (deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
-      : deltaMode === WheelEvent.DOM_DELTA_PAGE ? canvas.clientHeight : 1);
-    const next = zoomPreview(pose, pixels);
+    const next = zoomPreview(pose, wheelPixels(event, canvas.clientHeight));
     if (next === pose) return;
     pose = next;
     update(pose);

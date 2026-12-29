@@ -1,5 +1,6 @@
 // Studio's on-disk scene data blocks. Coordinates are Z-up, in scene units.
 // Rotations are XZY Euler components in degrees; timeline times are milliseconds.
+// Canvas timeline coordinates stay in top-left-origin viewport pixels.
 // PART.scale sizes the render shape only. Its tip anchor drives attached children.
 import type { CameraView, IslandScene, Vector3 } from './project';
 import type { ModelAction, ModelGeometry, ModelObject, ModelPart, ModelScene } from './modeling';
@@ -22,7 +23,7 @@ export type Scene = {
   collection: string;
   environment: { kind: 'boxes' } | ({ kind: 'island' } & Omit<IslandScene, 'objects'>)
     | ({ kind: 'modeling' } & Omit<ModelScene, 'objects'>);
-  timeline?: { objectOrder?: string[]; gazeVersion?: 1; shots: Cinematography['shots']; tracks?: Cinematography['objects'] };
+  timeline?: { canvas?: Cinematography['canvas']; objectOrder?: string[]; gazeVersion?: 1; shots: Cinematography['shots']; tracks?: Cinematography['objects'] };
 };
 export interface SceneFile {
   schemaVersion: 2; projectId: string; name: string; revision: number;

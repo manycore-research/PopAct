@@ -105,6 +105,10 @@ export interface ProjectSummary extends Pick<StudioProject, 'projectId' | 'name'
 export type SceneObjectSource = Pick<StudioProject, 'modeling' | 'island' | 'boxes' | 'assetInstances' | 'webScene'>;
 
 export type SceneObject = ModelObject | SceneBox | IslandObject | AssetInstance | import('./web-scene').WebObject;
+export type SpatialObject = Exclude<SceneObject, { canvas: import('./web-canvas').CanvasObject }>;
+export function isSpatialObject(object: SceneObject): object is SpatialObject {
+  return !('canvas' in object && object.canvas);
+}
 
 export function sceneObjects(project: SceneObjectSource): SceneObject[] {
   if (project.webScene) return [...project.webScene.objects];

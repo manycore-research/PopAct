@@ -7,7 +7,7 @@ export type ModelMarker = Pick<ComponentProps<typeof TimelineMotionKey>,
 };
 
 export function TimelineModelKeys({ markers, owner, scale, locked, snapTime, className }: {
-  markers: ModelMarker[]; owner: string; scale: number; locked: boolean; className?: string; snapTime(ms: number): number;
+  markers: ModelMarker[]; owner?: string; scale: number; locked: boolean; className?: string; snapTime(ms: number): number;
 }) {
   const [draft, setDraft] = useState<{ id: string; time: number }>();
   // Leave a standalone key at the cut, between the outgoing and incoming handles.

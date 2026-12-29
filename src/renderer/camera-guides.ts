@@ -54,7 +54,9 @@ export interface CameraGuide {
 
 export function cameraGuides(
   app: AppBase, editor: Entity, subjects: () => Iterable<Entity>, objectId: (entity: Entity) => string | undefined,
-  modelControls: { gizmos: Gizmo[]; clearHover(): void }, modelActions?: ModelLabelActions, visibleSubjects = subjects
+  modelControls: { gizmos: Gizmo[]; clearHover(): void }, modelActions?: ModelLabelActions, visibleSubjects = subjects,
+  pageLabels?: { read(): { entity: string; name: string; selected: boolean; x: number; y: number }[];
+    select(id: string): void; show(visible: boolean): void }
 ) {
   const root = new Entity('Camera guides', app);
   app.root.addChild(root);
@@ -62,7 +64,11 @@ export function cameraGuides(
   const transform = cameraGuideTransform(app, editor);
   const gizmos = [...modelControls.gizmos, ...transform.gizmos];
   const canvas = app.graphicsDevice.canvas as HTMLCanvasElement;
-  const labels = cameraGuideLabels(canvas, pressLabel, modelActions);
+  const labels = cameraGuideLabels(canvas, pressLabel, modelActions && {
+    selected: modelActions.selected,
+    isSelected: entity => typeof entity !== 'string' && !!modelActions.isSelected?.(entity),
+    select: entity => typeof entity === 'string' ? pageLabels?.select(entity) : modelActions.select(entity)
+  });
   const pickSurface = cameraSurfacePicker(subjects);
   const events = new AbortController();
   let current: CameraGuide[] = [];
@@ -124,7 +130,8 @@ export function cameraGuides(
       overlayProjection.copy(projection);
     }
     stationRects.clear();
-    if (namesVisible) {
+    if (namesVisible && pageLabels) labels.models(pageLabels.read(), !placement);
+    else if (namesVisible) {
       const models = [];
       const selected = modelActions?.selected();
       for (const subject of visibleSubjects()) {
@@ -484,6 +491,7 @@ export function cameraGuides(
     },
     showNames(visible: boolean) {
       namesVisible = visible;
+      pageLabels?.show(visible);
       if (!visible) {
         if (pressed?.fromLabel) cancel();
         labels.clearNames();

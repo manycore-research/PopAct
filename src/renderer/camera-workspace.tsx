@@ -9,6 +9,7 @@ import { movementTrack } from '../shared/skeletal-trajectory';
 import './camera-workspace.css';
 import { SceneGenerationGuard } from './scene-generation-overlay';
 import { WebDelivery } from './web-delivery';
+import { WebCanvasInspector } from './web-canvas-inspector';
 import { WebProperties } from './web-inspector';
 import { ProjectHeader } from './project-header';
 import { ProjectMenu, useProjectMenuActions } from './project-menu';
@@ -36,7 +37,7 @@ import type { CharacterPreview } from './character-preview';
 import { CharacterInspector } from './character-inspector';
 import { movementSegments } from '../shared/character-trajectory';
 import { characterActionMime, CharacterClipTiming, finishClipTiming } from './character-action-controls';
-import { objectGroup, selectedCharacterId } from '../shared/project';
+import { isSpatialObject, objectGroup, selectedCharacterId } from '../shared/project';
 import { PropInspector } from './object-motion-inspector';
 import { characterPanelTarget, insertCharacterAction } from '../shared/character-motion-edit';
 import { ObjectTimelineRows, withObjectTrack } from './object-timeline-rows';
@@ -347,6 +348,13 @@ export function CameraWorkspace({ project, port, children }: {
     }
   };
   const timelineActions = { selectTrajectory, applyAction, clearKeySelection: state.clearKeySelection,
+    saveCanvas: (canvas: NonNullable<Cinematography['canvas']>) => void save({ ...sequence, canvas }),
+    selectCanvasCamera(ms: number) {
+      void window.studio.selectObject(project.projectId, null).then(() => {
+        selectTrajectory(undefined);
+        state.seekPlayhead(ms);
+      }).catch(() => setFailed(true));
+    },
     reorder: (objectOrder: string[]) => void save({ ...sequence, objectOrder }),
     clear: (id: string) => setClearTarget({ kind: 'object', id }),
     focus: viewportCommands.focusObject,
@@ -370,7 +378,7 @@ export function CameraWorkspace({ project, port, children }: {
     if (result) timelineActions.save(withObjectTrack(objectTracks, result.track), () =>
       selectTrajectory({ id, clipId: result.clip.id, time: result.clip.startMs }));
   }
-  const inspectorProps = inspectedObject && { object: inspectedObject, tracks: objectTracks, target: trajectoryTarget,
+  const inspectorProps = inspectedObject && isSpatialObject(inspectedObject) && { object: inspectedObject, tracks: objectTracks, target: trajectoryTarget,
     time, locked: locked || !port, select: selectTrajectory, seek: state.seekObjectTime, save: timelineActions.save };
   const inspectorLockReason: Message | undefined = state.blockingSave ? 'inspector.saving'
     : playing ? 'inspector.playing'
@@ -430,7 +438,7 @@ export function CameraWorkspace({ project, port, children }: {
         <ObjectToolbar key={JSON.stringify(project.selectedObjectIds ?? project.selectedObjectId ?? null)} port={port} editor={editor}
           count={project.selectedObjectIds?.length ?? (project.selectedObjectId ? 1 : 0)} light={selectedLight}
           asset={selectedItem?.objectId && (!selectedBinding || selectedBinding.assetId) ? { name: selectedItem.name, save: () => saveSelectionAsset(project, selectedItem, time, targets) } : undefined}
-          transformId={selectedBinding?.transform && selectedBinding.visible && project.webScene?.camera === 'studio'
+          transformId={selectedBinding?.transform && !selectedBinding.canvas && project.webScene?.cameraSpace !== '2d' && selectedBinding.visible && project.webScene?.camera === 'studio'
             ? selectedBinding.objectId : selectedCharacterId(project)}
           boundName={selectedBinding?.name} remove={viewportCommands.deleteSceneSelection}
           visible={!framingCamera && !trajectoryTarget && !placing && !selection.size &&
@@ -469,7 +477,7 @@ export function CameraWorkspace({ project, port, children }: {
         {port && !generating && visibleLayout !== 'shooting' && <EditorControls port={port} disabled={locked}
           placing={!!placing}
           onPlacementClick={placing ? () => finishPlacement() : undefined}
-          addCamera={edits.addCamera} cameraLimitReached={cameras.length >= maxEditorCameras} addingDisabled={!!guideDraft || project.webScene?.camera === 'page'}
+          addCamera={edits.addCamera} cameraLimitReached={cameras.length >= maxEditorCameras} addingDisabled={!!guideDraft || project.webScene?.cameraSpace === '2d' || project.webScene?.camera === 'page'}
           addLight={edits.supportsLights ? edits.addLight : undefined} lightLimitReached={edits.lightLimitReached}
           importModel={action => projectActions.chooseAction(action, true)} importBusy={projectActions.busy}
           names={showNames} toggleNames={() => setShowNames(!showNames)}
@@ -503,6 +511,10 @@ export function CameraWorkspace({ project, port, children }: {
       {visibleLayout === 'shooting' ? null
       : selectedItem && 'role' in selectedItem && selectedItem.role === 'surroundings' ?
         <ObjectTransformInspector key={selectedItem.objectId} object={selectedItem} locked={locked} edit={edits.editSelectedTransform}/>
+      : project.webScene && (binding?.canvas || (!inspectedObject && project.webScene.cameraSpace === '2d' && project.webScene.camera !== 'page' && project.webScene.mode !== 'preview')) ?
+        <WebCanvasInspector scene={project.webScene} object={binding} timeline={sequence.canvas} time={time}
+          locked={locked || !port || !!(binding && objectTracks.find(track => track.id === binding.objectId)?.hidden)}
+          save={canvas => void save({ ...sequence, canvas })} seek={state.seekPlayhead} change={edits.editBinding}/>
       : !project.selectedObjectIds && inspectorProps ?
         (character ? <CharacterInspector key={character.objectId} {...inspectorProps} model={character} models={characters} canLocate={!!port && !saving && !busy && !generating} preview={setCharacterDraft} revision={project.revision}
           edit={edits.editModel} previewRest={setRestPreviewId}/>
@@ -519,7 +531,7 @@ export function CameraWorkspace({ project, port, children }: {
       : !inspectedObject && selectedLight && softboxes ?
         <InspectorLockReason.Provider value={inspectorLockReason ?? (previewLight ? 'inspector.adjustingLight' : undefined)}>
           <SoftboxInspector key={selectedLight.objectId} intervalStart={inspectorInterval !== undefined ? inspectorInterval : lightSelection?.clips?.filter(c => c.id === selectedLight.objectId).at(-1)?.startMs} box={previewLight ?? selectedLight} time={time} targets={targets}
-            objects={inspectorObjects} lights={softboxes} locked={locked || !!previewLight || !port}
+            objects={inspectorObjects.filter(isSpatialObject)} lights={softboxes} locked={locked || !!previewLight || !port}
             seek={(ms, channel, interval) => selectLightKey(ms, selectedLight.objectId, ms, undefined, channel, interval)}
             save={next => void saveLights(softboxes.map(box => box === selectedLight ? next : box), selectedLight.objectId)}/>
         </InspectorLockReason.Provider>
@@ -533,7 +545,7 @@ export function CameraWorkspace({ project, port, children }: {
             depthOfField={inspectorCamera.depthOfField} fraction={fraction} changeShotOptics={updateShot}
             changeLens={depthOfField => void edits.saveInspector({ ...sequence, cameras: cameras.map(camera =>
               camera.id === inspectorCamera.id ? { ...camera, depthOfField } : camera) })}
-            objects={inspectorObjects}
+            objects={inspectorObjects.filter(isSpatialObject)}
             preview={view=>setInspectorPreview(view?{id:inspectorCamera.id,revision:project.revision,time,view}:undefined)}
             change={(v,p,axis)=>editInspector(p,v,false,axis)} toggle={p=>editInspector(p,inspectorView,true)} keyTimes={inspectorTimes} seek={seekInspector}
             canAddPath={shots.length<256 && (!range || time===range.end)} addPath={addInspectorPath}/>
@@ -639,6 +651,12 @@ export function CameraWorkspace({ project, port, children }: {
               return;
             }
             if (clearTarget.kind === 'object') {
+              if (sequence.canvas?.objects?.some(track => track.id === clearTarget.id)) {
+                const canvas = { ...sequence.canvas, objects: sequence.canvas.objects.filter(track => track.id !== clearTarget.id) };
+                void save({ ...sequence, canvas, objects: objectTracks.filter(track => track.id !== clearTarget.id) },
+                  () => selectTrajectory({ id: clearTarget.id }));
+                return;
+              }
               if (!objectTracks.some(track => track.id === clearTarget.id)) return;
               timelineActions.save(objectTracks.filter(track => track.id !== clearTarget.id), () => selectTrajectory({ id: clearTarget.id }));
               return;

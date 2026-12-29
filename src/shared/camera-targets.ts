@@ -5,8 +5,8 @@ import { activeObjectTracks, objectFrames, objectPose, type ObjectTrack } from '
 import { Mat4, Quat, Vec3 as Vec, tuple } from './spatial-math';
 import { chairSlats } from './beach-chair';
 import { partSurface, partTip } from './model-geometry';
-import type { SceneObject as Subject, StudioProject, Vector3 } from './project';
-import { sceneObjects } from './project';
+import type { SpatialObject as Subject, SceneObject, StudioProject, Vector3 } from './project';
+import { isSpatialObject, sceneObjects } from './project';
 import { assetFrame, type ProjectResource } from './project-assets';
 
 export interface TargetBounds {
@@ -96,9 +96,9 @@ export function sceneTargets(scene: StudioProject): TargetLookup {
   return objectTargets(sceneObjects(scene), scene.assetResources, scene.cinematography?.objects);
 }
 
-export function objectTargets(subjects: Subject[], assets: ProjectResource[] | undefined, objectTracks: ObjectTrack[] = []): TargetLookup {
+export function objectTargets(subjects: SceneObject[], assets: ProjectResource[] | undefined, objectTracks: ObjectTrack[] = []): TargetLookup {
   const tracks = activeObjectTracks(objectTracks);
-  const objects = new Map(subjects.map(o => [o.objectId, o]));
+  const objects = new Map(subjects.filter(isSpatialObject).map(o => [o.objectId, o]));
   const resources = new Map(assets?.map(resource => [resource.resourceId, resource]));
   const cache = new Map<string, TargetBounds>();
   const rootPose = (id: string, time: number) => {

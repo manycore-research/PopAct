@@ -1,3 +1,5 @@
+import { WebCanvasKeys } from './web-canvas-keys';
+import type { CanvasTimeline } from '../shared/web-canvas';
 import { ObjectKeyRow } from './object-key-rows';
 import { TimelineTrackMenu } from './timeline-track-menu';
 import { TimelineGap } from './timeline-gap-lane';
@@ -10,7 +12,7 @@ import { clipGaps, newClipSpan, clickTime, type TimelineSpan } from '../shared/t
 import { reorderTrack, trackDrag } from './timeline-track-order';
 import { Fragment, memo, useContext, useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { TimelineClearIcon, TimelineDisclosureIcon, TimelineVisibilityIcon } from './timeline-icons';
-import { objectGroup, sceneObjects, type DisplayedProject } from '../shared/project';
+import { isSpatialObject, objectGroup, sceneObjects, type DisplayedProject } from '../shared/project';
 import { movementSegments, trajectoryPresets } from '../shared/character-trajectory';
 import { movementTrack } from '../shared/skeletal-trajectory';
 import { objectPose, type ActionClip, type ObjectTrack } from '../shared/object-animation';
@@ -26,6 +28,8 @@ import { useLanguage } from './language';
 
 export type TimelineObject = ReturnType<typeof sceneObjects>[number];
 export interface ObjectTrackActions {
+  saveCanvas(timeline: CanvasTimeline): void;
+  selectCanvasCamera(time: number): void;
   clearKeySelection(): void;
   reorder(ids: string[]): void;
   clear(id: string): void;
@@ -89,7 +93,14 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
   }, [trajectoryTarget, selectedGroup]);
 
   const actionOwners = project.webScene?.objects ?? (project.modeling?.objects ?? []).filter(model => objectGroup(model) === 'characters');
-  return <>{([project.webScene ? 'actionObjects' : 'characters', 'props'] as const).map(group => {
+  const canvas = project.cinematography?.canvas;
+  const scene = project.webScene;
+  const showCamera = scene?.cameraSpace === '2d' && scene.camera !== 'page' && scene.mode !== 'preview';
+  return <>{showCamera && row(<button className="timeline-name" onClick={() => actions.current.selectCanvasCamera(time)}>
+    {t('web.canvasCamera')}</button>, <WebCanvasKeys keys={canvas?.camera ?? []} time={time} endMs={scene.durationMs}
+    label={t('web.canvasCamera')} scale={scale} locked={locked} snapTime={snapTime}
+    select={ms => actions.current.selectCanvasCamera(ms)} write={camera => actions.current.saveCanvas({ ...canvas, camera })}/>)}
+    {([project.webScene ? 'actionObjects' : 'characters', 'props'] as const).map(group => {
     const members = objects.filter(object => groupFor(object) === group);
     if (!members.length) return null;
     const isCharacter = group === 'characters';
@@ -107,6 +118,7 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
         const id = object.objectId!;
         const root = roots.get(id);
         const binding = 'transform' in object ? object : undefined;
+        const spatialMotion = isSpatialObject(object) && binding?.transform !== false;
         const model = 'parts' in object ? object : undefined;
         const templates = 'actions' in object ? object.actions ?? [] : [];
         const evaluated = root && movementTrack(root, model);
@@ -165,7 +177,7 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
           return span ? retimeCharacterSegment(segment, span.startMs, span.durationMs) : segment;
         }) : segments;
         const toggle = (time: number, preferred?: string, removing = false) => {
-          if (binding?.transform === false) return;
+          if (!spatialMotion) return;
           const pickedClip = clips.find(clip => clip.id === preferred);
           const outgoing = pickedClip && time === pickedClip.startMs + pickedClip.durationMs;
           const target = segments.find(path => path.id === preferred && time >= path.startMs && time <= path.startMs + path.durationMs)
@@ -188,7 +200,8 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
         };
         const occupied = binding ? segments : [...clips, ...segments];
         const pending = root?.pendingPositionKeys?.map(key => key.time);
-        const canAdd = binding?.transform !== false && !locked && segments.length < 256;
+        const canvasTrack = binding?.canvas && canvas?.objects?.find(track => track.id === id);
+        const canAdd = spatialMotion && !locked && segments.length < 256;
         const limit = project.webScene?.durationMs ?? Infinity;
         const motionSpan = newClipSpan(time, occupied, pending, 3000, limit);
         function insert(span: TimelineSpan) {
@@ -208,7 +221,7 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
         return <Fragment key={id}>
           {row(<>
             <TimelineTrackAction action="focus" disabled={locked} onClick={() => actions.current.focus(id)} />
-            <TimelineButton disabled={locked || binding?.transform === false} tooltip={t(active ? 'timeline.collapseTrack' : 'timeline.expandTrack')} aria-expanded={active}
+            <TimelineButton disabled={locked || !spatialMotion} tooltip={t(active ? 'timeline.collapseTrack' : 'timeline.expandTrack')} aria-expanded={active}
               onClick={() => { select({}); setExpanded(old => active ? old.filter(item => item !== id) : [...old, id]); }}>
               <TimelineDisclosureIcon expanded={active} />
             </TimelineButton>
@@ -234,6 +247,11 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
                   onClick={() => actions.current.setVisible(id, !binding.visible)} />
               : <TimelineTrackAction action="delete" disabled={locked} onClick={() => actions.current.remove(id)} />}
           </>, <div className="timeline-drop-lane" data-channels={lanes.length > 1 || undefined}>
+            {canvasTrack && <WebCanvasKeys keys={canvasTrack.keys} time={time} endMs={scene!.durationMs}
+              label={object.name} owner={id} scale={scale} locked={locked || !!root?.hidden} snapTime={snapTime}
+              select={ms => actions.current.selectTrajectory({ id, time: ms }, ms)}
+              write={keys => actions.current.saveCanvas({ ...canvas, objects: canvas?.objects?.map(track =>
+                track === canvasTrack ? { ...track, keys } : track) })}/>}
             {lanes.map(lane => laneContent('action:' + (lane[0].webChannel ?? ''), lane.map(clip =>
               clipButton(clip, { id, clipId: clip.id }, clipName(clip), 'character-action-clip'))))}
             {laneContent('motion', separatePaths.map(path => clipButton(path, { id, segmentId: path.id },
@@ -241,7 +259,7 @@ const ObjectTrackList = memo(function ObjectTrackList({ time, trajectoryTarget, 
             {canAdd && clipGaps(occupied, pending).filter(span => span.startMs + span.durationMs <= limit).map(span => <TimelineGap key={span.startMs} start={span.startMs}
               end={span.startMs + span.durationMs} scale={scale} fill={() => insert(span)}/>)}
           </div>, 'timeline-camera' + (root?.hidden ? ' muted' : '') + (rowSelected ? ' selected' : '') + (stacked ? ' character-stacked-clips' : ''))}
-          {active && binding?.transform !== false && <CharacterMotionRow muted={root?.hidden} recordPose={!isCharacter} highlighted={segmentId => {
+          {active && spatialMotion && <CharacterMotionRow muted={root?.hidden} recordPose={!isCharacter} highlighted={segmentId => {
             const ref = separatePaths.some(s => s.id === segmentId) ? { id, segmentId } : { id, clipId: segmentId };
             return showSelection && (groupEdit?.selection.has(objectKey(ref)) ?? selection.some(candidate => sameCharacterClip(candidate, ref)));
           }} owner={id} endMs={endMs} snapTime={snapTime} move={(marker, ms) => {

@@ -196,6 +196,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
       const type = { 'scene.init': 'scene.ready', 'frame.render': 'frame.ready', 'scene.pick': 'scene.picked' }[request.type];
       const data = { session, version, requestId, type, objectId: 'lamp' };
       if (type === 'scene.ready') data.previewResize = true;
+      if (request.frame?.showObjectNames) data.labelAnchors = [['lamp', 0.25, 0.5]];
       if (request.frame?.previewObjectId && request.frame.camera === 'page') data.bounds = pageBounds;
       if (request.frame?.previewObjectId) data.previewType = request.frame.previewObjectId === 'lamp' ? 'mesh' : 'group';
       const reply = () => window.dispatchEvent(Object.assign(new Event('message'), { source: this, data }));
@@ -368,6 +369,63 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   chair.dispose();
   assert.equal(inspector.layer.removed, true);
   assert.equal(viewport.snapshot().objectPreview, undefined);
+  scene.webScene.cameraSpace = '2d';
+  const planarCanvas = Object.assign(new EventTarget(), canvas(800, 720), { setPointerCapture() {} });
+  const planar = createWebViewport(planarCanvas, scene.webScene, () => scene, () => editorView,
+    () => false, () => undefined, error => errors.push(error), () => {});
+
+  const { bindViewportDrag } = require('../src/renderer/viewport-controls/orbit-drag');
+  const navigation = new AbortController();
+  bindViewportDrag(planarCanvas, planar.pan, navigation.signal);
+  t.after(() => navigation.abort());
+  planar.animate(1054, []);
+  await planarCanvas.layer.children[0].onload();
+  await wait();
+  const readLabel = () => planar.labels(new Set(['lamp']))[0];
+  assert.deepEqual(readLabel(), { entity: 'lamp', name: 'Desk lamp', selected: true, x: 80, y: 360 });
+  function pointer(type, x, y) {
+    planarCanvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y }));
+  }
+  const startPan = requests.length;
+  pointer('pointerdown', 425, 185);
+  pointer('pointermove', 427, 186);
+  assert.equal(readLabel().x, 80, 'click jitter keeps the page still');
+  pointer('pointermove', 465, 160);
+  pointer('pointerup', 465, 160);
+  assert.deepEqual([planarCanvas.layer.style.left, planarCanvas.layer.style.top], ['-200px', '-25px']);
+  assert.deepEqual([readLabel().x, readLabel().y], [120, 335], 'the page and its label translate by the same screen pixels');
+  assert.equal(requests.length, startPan, 'editor navigation does not reframe the authored scene');
+  assert.equal(await planar.pick(120, 335), 'lamp');
+  assert.deepEqual([requests.at(-1).x, requests.at(-1).y], [0.25, 0.5], 'the translated object still picks at its original page position');
+  const previousWheelEvent = global.WheelEvent;
+  global.WheelEvent = { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 };
+  t.after(() => {
+    if (previousWheelEvent) global.WheelEvent = previousWheelEvent;
+    else delete global.WheelEvent;
+  });
+  function wheel(deltaY, deltaMode = 0) {
+    const event = Object.assign(new Event('wheel', { cancelable: true }), { deltaMode, deltaY, clientX: 200, clientY: 310 });
+    planarCanvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  const beforeWheel = requests.length;
+  const double = Math.log(2) / 0.002;
+  assert.equal(wheel(-double / 16, 1), true);
+  assert.equal(planarCanvas.layer.style.width, '2560px');
+  assert.deepEqual([readLabel().x, readLabel().y], [40, 360], 'the label scales around the cursor after panning');
+  assert.equal(requests.length, beforeWheel, 'wheel zoom only changes the editing surface');
+  assert.equal(await planar.pick(40, 360), 'lamp');
+  assert.deepEqual([requests.at(-1).x, requests.at(-1).y], [0.25, 0.5]);
+  await planar.pick(200, 310);
+  assert.deepEqual([requests.at(-1).x, requests.at(-1).y], [400 / 1280, 335 / 720], 'the page point under the cursor stays fixed');
+  assert.equal(wheel(double), true);
+  assert.deepEqual([readLabel().x, readLabel().y], [120, 335]);
+  planar.showNames(false);
+  await wait();
+  assert.equal(requests.at(-1).frame.showObjectNames, undefined);
+  assert.deepEqual(planar.labels(new Set()), []);
+  planar.destroy();
+  assert.equal(wheel(-100), false, 'closing the editor releases its wheel handler');
   assert.deepEqual(errors, []);
 });
 
@@ -801,4 +859,133 @@ test('only a studio-controlled Web scene gets an editable default camera when no
     await act(() => root.render(createElement(Harness, { camera })));
     assert.equal(state.cameras.length, 0);
   }
+});
+
+test('dragging a selected canvas binding writes pixels or a planar key at the playhead and cancels stale drags', async t => {
+  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const element = new EventTarget();
+  let capture;
+  element.setPointerCapture = id => { capture = id; };
+  element.hasPointerCapture = id => capture === id;
+  element.releasePointerCapture = () => { capture = undefined; };
+  const calls = [];
+  global.window = Object.assign(new EventTarget(), { studio: {
+    moveObject: async edit => { calls.push(edit); },
+    saveCinematography: async edit => { calls.push(edit); }
+  } });
+  const scene = project();
+  scene.selectedObjectId = 'caption';
+  const pose = { position: [40, 50], scale: [1, 1], rotation: 0 };
+  scene.webScene.objects = [{ objectId: 'caption', visible: true, transform: true, canvas: { ...pose, layer: 0, size: [20, 10] } }];
+  const drag = bindCanvasDrag(element, { project: () => scene, editable: () => true, time: () => 500, hit: () => 'caption',
+    pixelsPerUnit: () => 2, redraw() {}, error() { assert.fail('Valid pixel edits should be saved.'); } });
+  t.after(() => { drag.dispose(); delete global.window; });
+  function emit(type, x) {
+    element.dispatchEvent(Object.assign(new Event(type, {cancelable: true}), {
+      button: 0, pointerId: 1, isPrimary: true, clientX: x, clientY: 0, offsetX: x, offsetY: 0
+    }));
+  }
+  emit('pointerdown', 0);
+  emit('pointermove', 40);
+  assert.deepEqual(drag.pose().canvas.position, [60, 50]);
+  emit('pointerup', 40);
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.pop().webChanges, [{ objectId: 'caption', canvas: { position: [60, 50] } }]);
+  const original = { ...pose, timeMs: 0 };
+  scene.cinematography.canvas = { objects: [{ id: 'caption', keys: [original] }] };
+  emit('pointerdown', 0);
+  emit('pointerup', 40);
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.pop().cinematography.canvas.objects[0].keys, [original, { ...original, timeMs: 500, position: [60, 50] }]);
+  emit('pointerdown', 0);
+  scene.revision++;
+  emit('pointerup', 40);
+  assert.equal(calls.length, 0);
+});
+
+test('canvas rotation and scale grips pivot at the displayed selection and keep edits on its track', async t => {
+  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const element = Object.assign(new EventTarget(), {
+    setPointerCapture() {}, hasPointerCapture: () => false, getBoundingClientRect: () => ({ left: 10, top: 20 })
+  });
+  const calls = [];
+  global.window = Object.assign(new EventTarget(), { studio: {
+    moveObject: async edit => calls.push(edit), saveCinematography: async edit => calls.push(edit)
+  } });
+  const scene = project();
+  const base = { position: [5, 10], scale: [1, 2], rotation: 15, size: [40, 40], layer: 1 };
+  scene.webScene.objects = [{ objectId: 'lamp', canvas: base, visible: true, transform: true }];
+  scene.cinematography = { cameras: [], shots: [], objects: [] };
+  const drag = bindCanvasDrag(element, { project: () => scene, editable: () => true, time: () => 500,
+    hit: () => undefined, rect: () => ({ left: 30, top: 40, width: 40, height: 40 }),
+    pixelsPerUnit: () => 2, redraw() {}, error() { assert.fail(); } });
+  t.after(() => { drag.dispose(); delete global.window; });
+  function pointer(type, x, y) {
+    return Object.assign(new Event(type, {cancelable:true}), { button:0, isPrimary:true, pointerId:1, clientX:x, clientY:y });
+  }
+  drag.press(pointer('pointerdown', 80, 80), 'rotate');
+  element.dispatchEvent(pointer('pointermove', 60, 100));
+  assert.equal(drag.pose().canvas.rotation, 105);
+  element.dispatchEvent(pointer('pointerup', 60, 100));
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.pop().webChanges, [{ objectId: 'lamp', canvas: { rotation: 105 } }]);
+  const key = { timeMs: 0, position: base.position, scale: base.scale, rotation: base.rotation };
+  scene.cinematography.canvas = { objects: [{ id: 'lamp', keys: [key] }] };
+  drag.press(pointer('pointerdown', 80, 80), 'scale');
+  element.dispatchEvent(pointer('pointerup', 90, 80));
+  await new Promise(setImmediate);
+  assert.deepEqual(calls.pop().cinematography.canvas.objects[0].keys, [key, { ...key, timeMs: 500, scale: [1.5, 3] }]);
+  drag.press(pointer('pointerdown', 80, 80), 'rotate');
+  element.dispatchEvent(pointer('pointercancel', 60, 100));
+  element.dispatchEvent(pointer('pointerup', 60, 100));
+  assert.equal(calls.length, 0);
+});
+
+test('legacy planar editing measures the page axes at the current frame and preserves depth', async () => {
+  const { measureObjectPlane } = require('../src/renderer/web-object-plane');
+  const scene = project();
+  const frame = webFrame(scene, 1054), obj = frame.objects[0];
+  const plane = await measureObjectPlane(frame, obj.objectId, 1280, 720, async ({ objects }) => {
+    const [x, , z] = objects[0].position;
+    return { bounds: [(50 + 20*x - 2*z)/1280, (40 + 5*x + 10*z)/720, (90 + 20*x - 2*z)/1280, (60 + 5*x + 10*z)/720] };
+  });
+  assert.equal(plane.normal, 1);
+  const [x, y, z] = plane.translate([1, 2, 3], 36, 30);
+  assert.ok(Math.abs(x - 3) < 1e-8 && Math.abs(z - 5) < 1e-8);
+  assert.equal(y, 2);
+});
+
+test('a quick planar drag waits for the page pick and commits at release even after pointer capture ends', async t => {
+  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const scene = project(), calls = [], pans = [];
+  scene.webScene.cameraSpace = '2d';
+  const element = Object.assign(new EventTarget(), { setPointerCapture() {}, hasPointerCapture: () => false,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }) });
+  global.window = Object.assign(new EventTarget(), { studio: { saveCinematography: async edit => calls.push(edit) } });
+  let resolveHit;
+  const drag = bindCanvasDrag(element, { project: () => scene, editable: () => true, time: () => 1000,
+    hit: () => undefined, pick: () => new Promise(resolve => { resolveHit = resolve; }),
+    rect: () => ({ left: 0, top: 0, width: 100, height: 100 }), pixelsPerUnit: () => 1, pageScale: () => 2,
+    plane: async () => ({ normal: 2, winding: -1, translate: ([x,y,z], dx, dy) => [x + dx/10, y - dy/10, z] }),
+    pan: (x, y) => pans.push([x,y]), redraw() {}, error() { assert.fail('valid planar edit should save'); } });
+  t.after(() => { drag.dispose(); delete global.window; });
+  function emit(type, x, y) {
+    element.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { isPrimary: true, button: 0,
+      pointerId: 1, clientX: x, clientY: y, offsetX: x, offsetY: y }));
+  }
+  const before = webFrame(scene, 1000).objects[0].position;
+  for (const id of ['lamp', undefined]) {
+    emit('pointerdown', 30, 20);
+    emit('pointerup', 70, 40);
+    emit('lostpointercapture', 70, 40);
+    emit('pointermove', 99, 99);
+    resolveHit(id);
+    await new Promise(setImmediate);
+  }
+  assert.deepEqual(pans, [[40, 20]], 'an empty corner of the selection pans the page');
+  assert.equal(calls.length, 1);
+  const track = calls[0].cinematography.objects[0];
+  assert.deepEqual(track.keys.find(k => k.time === 1000).position, [before[0]+2, before[1]-1, before[2]]);
+  assert.deepEqual(track.clips, scene.cinematography.objects[0].clips);
+  assert.deepEqual(track.keys.filter(k => k.time !== 1000), scene.cinematography.objects[0].keys);
 });

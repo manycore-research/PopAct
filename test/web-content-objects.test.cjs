@@ -86,7 +86,11 @@ test('content mounts once, draws at the sampled time and shares picking with the
   const document = { body: new Element(), fonts: { ready: Promise.resolve() }, createElement: () => new Element() };
   const context = vm.createContext({ window, document, innerWidth: 800, innerHeight: 600, SVGSVGElement: Element,
     requestAnimationFrame: fn => fn() });
-  document.head = { append(script) { document.currentScript = script; vm.runInContext(script.textContent, context); } };
+  document.head = { append(script) {
+    if (!script.textContent) return;
+    document.currentScript = script;
+    vm.runInContext(script.textContent, context);
+  } };
   const script = webDocument('', 'seekable').slice('<script>'.length, -'</script>'.length);
   vm.runInContext(script, context);
   window.PopAct.register({
@@ -120,6 +124,12 @@ test('content mounts once, draws at the sampled time and shares picking with the
   assert.equal(layer.children[1], canvas);
   assert.match(svg.style.transform, /translate3d\(200px,-100px,0px\)/);
   assert.deepEqual(strokes, [35, 10]);
+  const framed = await send('frame.render', { frame: { ...frame, cameraSpace: '2d',
+    canvasView: { center: [200, 150], zoom: 2 }, showObjectNames: true } });
+  assert.deepEqual(Array.from(framed.bounds), [0.2, 0.2, 1, 1]);
+  assert.deepEqual(Array.from(framed.labelAnchors[0]), ['badge', 0.6, 0.2]);
+  document.elementFromPoint = (x, y) => x === 160 && y === 120 ? svg : document.body;
+  assert.equal((await send('scene.pick', { x: 0.4, y: 0.4 })).objectId, 'badge');
   await send('frame.render', { frame: { ...frame, objects: [] } });
   assert.equal(document.body.children.length, 0);
 });

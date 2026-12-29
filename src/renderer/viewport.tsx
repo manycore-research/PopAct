@@ -3,7 +3,7 @@ import { webCamera } from '../shared/web-camera';
 import { modelReference } from './agent-references';
 import { setupShotLens } from './shot-depth-of-field';
 import { objectControls } from './viewport-controls/object-controls';
-import { bindOrbitDrag } from './viewport-controls/orbit-drag';
+import { bindOrbitDrag, bindViewportDrag } from './viewport-controls/orbit-drag';
 import { contentCorners } from './viewport-controls/subject-bounds';
 import {animatedObjects} from './animated-objects';
 import { cameraGuides } from './camera-guides';
@@ -47,6 +47,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     const element = canvas.current!;
     const { project: initialProject, camera: saved } = initial.current;
     const scene = initialProject.webScene;
+    const planar = scene?.cameraSpace === '2d';
     const savedCamera = saved ?? (scene ? webCamera(initialProject, 0).view : null);
     let app: ReturnType<typeof createViewportApp>;
     try {
@@ -95,12 +96,13 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       return mesh ? owners.get(mesh) ?? entityId(mesh.node as Entity) : undefined;
     }
     function dragging(): boolean { return models.dragging; }
-    const web = scene && createWebViewport(element, scene, () => latest, readCamera, dragging, view.entity, setWebError,
+    const web: ReturnType<typeof createWebViewport> | undefined = scene && createWebViewport(element, scene, () => latest, readCamera, dragging, view.entity, setWebError,
       ratio => {
         visibleHeightRatio = ratio;
         updateEditorProjection();
         app.renderNextFrame = true;
-      });
+      }, { editable: () => models.canEdit(), error: () => setEditFailed(true), select: id => models.select(id),
+        names: { move: t('viewport.move'), rotate: t('viewport.rotate'), scale: t('scene.scale') } }, planar ? () => { app.renderNextFrame = true; } : undefined);
     const pick = (x: number, y: number) => web ? web.cached(x, y) : meshOwner(pickMesh(x, y));
     function pickModelReference(x: number, y: number) {
       if (web) return modelReference(web.cached(x, y));
@@ -122,7 +124,10 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         if (!id || latest.generating) return;
         models.select(id);
       }
-    });
+    }, subjects, planar && web ? {
+      read: () => web.labels(new Set(latest.selectedObjectIds ?? [latest.selectedObjectId])),
+      select: models.select, show: web.showNames
+    } : undefined);
     models.bindInput();
     camera.addComponent('script');
     const controls = camera.script!.create(CameraControls, { properties: {
@@ -132,7 +137,10 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         Math.max(radius * 25, savedCamera?.distance ?? 0)), focusPoint: target
     } })!;
     const orbitEvents = new AbortController();
-    bindOrbitDrag(element, { read: readCamera, apply: applyCamera }, orbitEvents.signal, event => {
+    if (planar && web) {
+      controls.enabled = false;
+      bindViewportDrag(element, web.pan, orbitEvents.signal);
+    } else bindOrbitDrag(element, { read: readCamera, apply: applyCamera }, orbitEvents.signal, event => {
       if (event.pointerType !== 'mouse') return false;
       controls.leftButton = event.shiftKey ? 'pan' : 'none';
       return !event.shiftKey;

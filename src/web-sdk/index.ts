@@ -78,7 +78,7 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
       if (objectRevision !== input.frame.revision) throw new Error('Missing Web frame baseline.');
       for (const [index, fields] of input.objectUpdates) {
         if (!objectState[index]) throw new Error('Unknown Web frame object.');
-        objectState[index] = { ...objectState[index], ...fields };
+        objectState[index] = Object.assign({ ...objectState[index] }, fields);
       }
     } else {
       objectRevision = input.frame.revision;
@@ -87,8 +87,13 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
     // Author callbacks receive a fresh frame. Their mutations must not leak into subsequent samples.
     const objects = objectState.map(object => {
       const copy = { ...object };
-      for (const key of ['position', 'rotation', 'scale', 'size'] as const) {
-        if (object[key]) copy[key] = [...object[key]];
+      if (copy.canvas) {
+        const pose = copy.canvas;
+        copy.canvas = { ...pose, position: [...pose.position], size: [...pose.size], scale: [...pose.scale] };
+      } else {
+        for (const key of ['position', 'rotation', 'scale', 'size'] as const) {
+          if (copy[key]) copy[key] = [...copy[key]];
+        }
       }
       if (object.content) copy.content = { ...object.content };
       if (object.properties) copy.properties = object.properties.map(property => ({ ...property }));
@@ -175,16 +180,80 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
     if (bindings.has(id)) throw new Error('Duplicate object binding: ' + id);
     bindings.set(id, update);
   }
-  function pickObject(x: number, y: number) {
-    return contentLayer?.pick(x, y) ?? (adapter?.pick ?? pick)?.(x, y) ?? null;
+  // Without a custom binding the SDK frames the whole authored viewport. Evaluate logical
+  // pick/bounds with the framing stylesheet disabled, including DOM-based adapters.
+  let framingStyle: HTMLStyleElement | undefined;
+  let projection: { x: number; y: number; zoom: number } | undefined;
+  function frameCanvas(view: NonNullable<WebFrame['canvasView']>) {
+    const { center, zoom } = view;
+    const x = innerWidth / 2 - center[0] * zoom;
+    const y = innerHeight / 2 - center[1] * zoom;
+    if (!x && !y && zoom === 1) {
+      if (framingStyle) framingStyle.disabled = true;
+      projection = undefined;
+      return;
+    }
+    if (!framingStyle) {
+      framingStyle = document.createElement('style');
+      document.head.append(framingStyle);
+    }
+    const css = ':root{transform-origin:0 0!important;translate:' + x + 'px ' + y + 'px!important;scale:' + zoom + '!important}';
+    if (framingStyle.textContent !== css) framingStyle.textContent = css;
+    framingStyle.disabled = false;
+    projection = { x: x / innerWidth, y: y / innerHeight, zoom };
+  }
+  function logical<T>(read: () => T) {
+    if (!projection || !framingStyle) return read();
+    framingStyle.disabled = true;
+    try { return read(); } finally { framingStyle.disabled = false; }
+  }
+  type CanvasPose = NonNullable<WebFrame['objects'][number]['canvas']>;
+  function canvasGeometry(pose: CanvasPose) {
+    const radians = pose.rotation * Math.PI / 180;
+    return { w: pose.size[0] * pose.scale[0] / 2, h: pose.size[1] * pose.scale[1] / 2,
+      cos: Math.cos(radians), sin: Math.sin(radians) };
+  }
+  function canvasBounds(pose: CanvasPose): Bounds {
+    const { w, h, cos, sin } = canvasGeometry(pose);
+    const dx = Math.abs(w * cos) + Math.abs(h * sin), dy = Math.abs(w * sin) + Math.abs(h * cos);
+    const [x, y] = pose.position;
+    return [(x - dx) / innerWidth, (y - dy) / innerHeight, (x + dx) / innerWidth, (y + dy) / innerHeight];
+  }
+  function pickCanvas(x: number, y: number) {
+    let layer = -Infinity, id: string | null = null;
+    if (canvasCameraBinding) return null;
+    for (const object of objectState) {
+      const pose = object.canvas;
+      if (!object.visible || !pose || pose.layer < layer) continue;
+      const { w, h, sin, cos } = canvasGeometry(pose);
+      const dx = x * innerWidth - pose.position[0], dy = y * innerHeight - pose.position[1];
+      if (Math.abs(dx * cos + dy * sin) <= w && Math.abs(dy * cos - dx * sin) <= h) {
+        id = object.objectId;
+        layer = pose.layer;
+      }
+    }
+    return id;
+  }
+  function pickPoint(x: number, y: number) {
+    const hit = (px: number, py: number) => {
+      const content = contentLayer?.pick(px, py);
+      if (content) return content;
+      if (adapter?.pick) return adapter.pick(px, py);
+      return pickCanvas(px, py) ?? pick?.(px, py) ?? null;
+    };
+    const p = projection;
+    return p ? logical(() => hit((x - p.x) / p.zoom, (y - p.y) / p.zoom)) : hit(x, y);
   }
   window.addEventListener('click', event => {
-    if (session && (contentLayer || adapter?.pick || pick))
-      send(0, 'scene.picked', { objectId: pickObject(event.clientX / innerWidth, event.clientY / innerHeight) });
+    if (session && (contentLayer || adapter?.pick || pick || objectState.some(o => o.canvas))) send(0, 'scene.picked', { objectId: pickPoint(event.clientX / innerWidth, event.clientY / innerHeight) });
   });
   type CameraBinding = (view: NonNullable<WebFrame['view']>, frame: WebFrame) => AsyncResult;
   let cameraBinding: CameraBinding | undefined;
+  let canvasCameraBinding: ((view: NonNullable<WebFrame['canvasView']>, frame: WebFrame) => AsyncResult) | undefined;
   const sdk = {
+    bindCanvasCamera(apply: NonNullable<typeof canvasCameraBinding>) {
+      canvasCameraBinding = apply;
+    },
     bindCamera(apply: CameraBinding) {
       cameraBinding = apply;
     },
@@ -244,6 +313,7 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
       return (id: string, node: ThreeNode) => {
         bindObject(id, object => {
           node.visible = object.visible;
+          if (object.canvas) throw new Error('Use bindObject for canvas objects.');
           if (!object.transform) return;
           node.position.set(...object.position);
           node.rotation.set(...object.rotation.map(value => value * Math.PI / 180));
@@ -291,10 +361,10 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         await document.fonts.ready;
         send(id, 'scene.ready', adapter?.resizePreview ? { previewResize: true } : {});
       } else if (input.type === 'scene.pick') {
-        send(id, 'scene.picked', { objectId: pickObject(input.x, input.y) });
+        send(id, 'scene.picked', { objectId: pickPoint(input.x, input.y) });
       } else if (input.type === 'frame.render') {
         const frame = frameFromMessage(input);
-        const contentObjects = frame.objects.filter(object => object.content);
+        const contentObjects = frame.objects.filter((object): object is Extract<typeof object, { position: unknown }> => !!object.content);
         // Existing pages can iterate every declared object and look up their own nodes by ID.
         const pageFrame = contentObjects.length ? { ...frame, objects: frame.objects.filter(object => !object.content) } : frame;
         const size: WebPreviewSize | undefined = input.previewSize;
@@ -319,7 +389,11 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         const active = new Map(frame.actions?.map(action => [JSON.stringify([action.objectId, action.actionId]), action]));
         for (const [key, apply] of actions) if (!active.has(key)) await apply(null);
         for (const [key, action] of active) await actions.get(key)?.(action);
-        if (frame.view) {
+        if (frame.canvasView) {
+          if (canvasCameraBinding) await canvasCameraBinding(frame.canvasView, pageFrame);
+          else frameCanvas(frame.canvasView);
+        }
+        if (frame.view && frame.cameraSpace !== '2d') {
           const { view, follow, lookAt } = frame;
           const target = follow && (contentObjects.find(object => object.objectId === follow.id)?.position ?? adapter?.target?.(follow.id, pageFrame));
           if (target && follow) {
@@ -356,13 +430,31 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         }
         const subject = frame.previewObjectId ?? frame.selectedId;
         const box = frame.previewObjectId ? previewBox?.(frame.previewObjectId) : undefined;
+        const contentIds = new Set(contentObjects.map(object => object.objectId));
         const content = contentObjects.find(object => object.objectId === subject);
-        const rect = content ? contentLayer?.bounds(content.objectId) :
-          subject && (adapter?.bounds ? adapter.bounds(subject) : bounds?.(subject, box));
+        const projectedBounds = (id: string, pose?: CanvasPose) => {
+          const rect = contentIds.has(id) ? contentLayer?.bounds(id) : adapter?.bounds ? adapter.bounds(id) : pose && !canvasCameraBinding ? canvasBounds(pose)
+            : bounds?.(id, id === subject ? box : undefined);
+          if (!rect || !projection) return rect;
+          const { x, y, zoom } = projection;
+          return [rect[0] * zoom + x, rect[1] * zoom + y, rect[2] * zoom + x, rect[3] * zoom + y] as Bounds;
+        };
+        const { rect, labelAnchors } = subject || frame.showObjectNames ? logical(() => {
+          const rect = subject ? projectedBounds(subject, objectState.find(o => o.objectId === subject && o.visible)?.canvas) : undefined;
+          if (!frame.showObjectNames) return { rect };
+          const labelAnchors: [string, number, number][] = [];
+          for (const object of frame.objects) {
+            if (!object.visible) continue;
+            const area = object.objectId === subject ? rect : projectedBounds(object.objectId, object.canvas);
+            if (!area || !area.every(Number.isFinite) || area[2] < 0 || area[3] < 0 || area[0] > 1 || area[1] > 1) continue;
+            labelAnchors.push([object.objectId, (area[0] + area[2]) / 2, area[1]]);
+          }
+          return { rect, labelAnchors };
+        }) : {};
         const preview = frame.previewObjectId && {
           previewType: content?.content?.type ?? previewType(frame.previewObjectId), previewCamera: !!content || !!cameraBinding
         };
-        send(id, 'frame.ready', { ...preview, ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
+        send(id, 'frame.ready', { ...preview, ...(labelAnchors && { labelAnchors }), ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
       }
     } catch (error) {
       send(id, 'scene.error', { message: errorText(error) });

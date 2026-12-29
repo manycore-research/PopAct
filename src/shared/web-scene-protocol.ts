@@ -7,11 +7,15 @@ export interface WebFrame {
   timeMs: number;
   objects: WebObject[];
   actions: { objectId: string; actionId: string; localMs: number; progress: number }[];
+  cameraSpace?: '2d' | '3d';
+  canvasView?: import('./web-canvas').CanvasView;
   view?: CameraView;
   follow?: { id: string; position: CameraView['target'] };
   lookAt?: string;
   camera: 'page' | 'studio' | 'offset';
   selectedId?: string;
+  /** Request normalized label anchors for the editing viewport. */
+  showObjectNames?: true;
   /** Only set in the inspector's isolated rendering session. */
   previewObjectId?: string;
 }
@@ -27,6 +31,7 @@ export const webReply = z.strictObject({
   previewType: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/).optional(),
   previewCamera: z.boolean().optional(),
   previewResize: z.boolean().optional(),
+  labelAnchors: z.array(z.tuple([z.string().max(128), z.number(), z.number()])).max(4096).optional(),
   previewBox: z.tuple([point, point]).optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional()
 });

@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { z } from 'zod';
 import type { StudioProject, WebCoverFrame } from '../shared/project';
-import { webManifest } from '../shared/web-scene';
+import { canvasView } from '../shared/web-canvas';
+import { webCoverBinding, webManifest } from '../shared/web-scene';
 import { cameraView } from '../runtime/edit';
 import { openWebCapture } from './web-scene-capture';
 
@@ -15,8 +16,9 @@ export const webCoverFrame = z.object({
   frame: z.object({
     revision: z.int().nonnegative(),
     timeMs: z.number().nonnegative(),
+    cameraSpace: webManifest.shape.cameraSpace, canvasView: canvasView.optional(),
     camera: webManifest.shape.camera.unwrap(),
-    objects: z.array(webManifest.shape.objects.unwrap().element.loose()).max(4096),
+    objects: z.array(webCoverBinding).max(4096),
     actions: z.array(z.object({ objectId: z.string(), actionId: z.string(), localMs: z.number(), progress: z.number() })),
     view: cameraView.loose().optional(),
     follow: z.object({ id: z.string(), position: point }).optional(),

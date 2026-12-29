@@ -121,7 +121,7 @@ export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject,
       file.cameras[id] = lens;
       object(id, { type: 'CAMERA', data: id, ...cameraTransform(c.view), orbit: { target, distance, yaw, pitch, up }, ...settings });
     }
-    scene.timeline = { gazeVersion: 1, ...(cinematography.objectOrder && { objectOrder: cinematography.objectOrder }), shots: cinematography.shots.map(s => shot(s, 'save')),
+    scene.timeline = { gazeVersion: 1, ...(cinematography.canvas && { canvas: cinematography.canvas }), ...(cinematography.objectOrder && { objectOrder: cinematography.objectOrder }), shots: cinematography.shots.map(s => shot(s, 'save')),
       tracks: cinematography.objects?.map(t => track(t, 'save')) };
   }
   return file;
@@ -268,7 +268,7 @@ export function decodeScene(value: unknown): StudioProject {
       lenses.size !== Object.keys(file.cameras).length || actions.size !== Object.keys(file.actions).length)
     throw new Error('Unlinked scene data block');
   if (scene.timeline) {
-    project.cinematography = { cameras, ...(scene.timeline.objectOrder && { objectOrder: scene.timeline.objectOrder }), shots: scene.timeline.shots.map(s => {
+    project.cinematography = { cameras, ...(scene.timeline.canvas && { canvas: scene.timeline.canvas }), ...(scene.timeline.objectOrder && { objectOrder: scene.timeline.objectOrder }), shots: scene.timeline.shots.map(s => {
       const decoded = shot(s, 'load');
       return scene.timeline?.gazeVersion ? decoded : migrateShotGaze(decoded, cameras.find(c => c.id === decoded.cameraId)?.view);
     }),

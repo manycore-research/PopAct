@@ -196,7 +196,7 @@ export function cameraWorkspaceEdits(state: CameraWorkspaceState) {
 
   function addCamera() {
     const viewport = state.editor.current;
-    if (!port || !viewport || locked || state.guideDraft || cameras.length >= maxEditorCameras) return;
+    if (project.webScene?.cameraSpace === '2d' || !port || !viewport || locked || state.guideDraft || cameras.length >= maxEditorCameras) return;
     const placement = newCameraPlacement(port.read(), { width: viewport.clientWidth, height: viewport.clientHeight });
     if (!placement) { setFailed(true); return; }
 

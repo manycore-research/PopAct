@@ -31,6 +31,7 @@ export function webObjectPreview(id: string, aspect: number) {
       return object.visible === visible ? object : { ...object, visible };
     });
     const base = { ...source, objects, previewObjectId: id, selectedId: undefined };
+    if (target.canvas || source.cameraSpace === '2d') return base;
     if (source.camera !== 'studio' && !canFrame) {
       if (!target.transform || pose === initialPreviewPose) return base;
       const [x, y, z] = target.rotation;
@@ -44,11 +45,11 @@ export function webObjectPreview(id: string, aspect: number) {
   }
 
   function measure(rendered: WebFrame, reply: WebReply) {
+    const target = rendered.objects.find(object => object.objectId === id);
+    if (!target || target.canvas || rendered.cameraSpace === '2d') return false;
     const switchCamera = rendered.camera !== 'studio' && !!reply.previewCamera;
     if (switchCamera) canFrame = true;
     if (!reply.previewBox || (rendered.camera !== 'studio' && !canFrame)) return switchCamera;
-    const target = rendered.objects.find(object => object.objectId === id);
-    if (!target) return false;
     const relative = (point: Vector3) => point.map((v, axis) => v - target.position[axis]) as Vector3;
     offsets = [relative(reply.previewBox[0]), relative(reply.previewBox[1])];
     // Animated geometry can change its local bounds across a seek. Refit once using the

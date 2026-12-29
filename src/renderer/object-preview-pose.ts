@@ -9,8 +9,18 @@ export interface ObjectPreviewPose {
 
 export const initialPreviewPose: ObjectPreviewPose = { yaw: 24, pitch: 14, zoom: 1, x: 0, y: 0 };
 
+export function wheelPixels(event: WheelEvent, viewportHeight: number) {
+  const { deltaMode, deltaY } = event;
+  return deltaY * (deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+    : deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewportHeight : 1);
+}
+
+export function wheelZoom(current: number, pixels: number) {
+  return Math.max(0.25, Math.min(8, current * Math.exp(-pixels * 0.002)));
+}
+
 export function zoomPreview(pose: ObjectPreviewPose, pixels: number): ObjectPreviewPose {
-  const zoom = Math.max(0.25, Math.min(8, pose.zoom * Math.exp(-pixels * 0.002)));
+  const zoom = wheelZoom(pose.zoom, pixels);
   return zoom === pose.zoom ? pose : { ...pose, zoom };
 }
 

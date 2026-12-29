@@ -5,8 +5,8 @@ import { characterTrajectory, horizontalFacing, movementSegments, trajectoryPres
 import { segmentAtTime, writeCharacterSegment } from '../shared/character-motion-edit';
 import { objectFrames, objectPose, setObjectKey, type MovementSegment, type ObjectPose, type ObjectTrack } from '../shared/object-animation';
 import { editPropKey, propChannelKeys, propSegmentAt, type PropChannel } from '../shared/prop-keyframes';
-import type { Vector3 } from '../shared/project';
-import { type ObjectTrackActions, type TimelineObject, withObjectTrack } from './object-timeline-rows';
+import type { SpatialObject, Vector3 } from '../shared/project';
+import { type ObjectTrackActions, withObjectTrack } from './object-timeline-rows';
 import type { TrajectorySelection } from './character-trajectory-guides';
 import { NumberField } from './camera-inspector-fields';
 import { Button } from './components/ui/button';
@@ -21,7 +21,7 @@ import { InspectorKeyActions, InspectorKeyedField, MotionPathHeading } from './i
 type Path = keyof typeof trajectoryPresets;
 
 export interface ObjectInspectorProps {
-  object: TimelineObject; tracks: ObjectTrack[]; target?: TrajectorySelection; time: number; locked: boolean;
+  object: SpatialObject; tracks: ObjectTrack[]; target?: TrajectorySelection; time: number; locked: boolean;
   save: ObjectTrackActions['save']; select: ObjectTrackActions['selectTrajectory']; seek(time: number): void;
 }
 

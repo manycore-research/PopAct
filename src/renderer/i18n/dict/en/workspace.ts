@@ -28,6 +28,8 @@ export default {
   "web.key": "Add key",
   "web.start": "Start (ms)",
   "web.trim": "Source interval",
+  "web.canvasCamera": "2D camera",
+  "web.canvasLayer": "Layer order",
   "web.visible": "Visible",
   "web.position": "Position",
   "web.rotation": "Rotation",

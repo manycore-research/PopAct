@@ -75,7 +75,7 @@ export function createContentLayer() {
       'px) matrix3d(' + matrix.join(',') + ') translate3d(' + [-x * 100, y * 100, -z * 100].map(v => v + 'px').join(',') + ')';
   }
 
-  function transform(object: WebObject, camera: string) {
+  function transform(object: Extract<WebObject, { position: unknown }>, camera: string) {
     const [x, y, z] = object.position;
     const [rx, ry, rz] = object.rotation;
     return camera + ' translate3d(' + [x * 100, -y * 100, z * 100].map(v => v + 'px').join(',') +

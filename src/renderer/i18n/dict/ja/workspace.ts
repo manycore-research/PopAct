@@ -30,6 +30,8 @@ export default {
   "web.key": "キーを追加",
   "web.start": "開始 (ms)",
   "web.trim": "ソース範囲",
+  "web.canvasCamera": "2D カメラ",
+  "web.canvasLayer": "描画順",
   "web.visible": "表示",
   "web.position": "位置",
   "web.rotation": "回転",

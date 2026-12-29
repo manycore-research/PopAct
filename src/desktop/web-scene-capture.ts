@@ -67,7 +67,7 @@ export async function openWebCapture(project: StudioProject, signal: AbortSignal
     if (Math.max(size.width, size.height) > 8192) throw new Error('Web output too large.');
     const sampleStart = performance.now();
     const frame = webFrame(project, input.sceneTimeMs ?? 0, input.webCameraId);
-    if (input.webView) frame.view = input.webView;
+    if (input.webView && frame.cameraSpace !== '2d') frame.view = input.webView;
     const sampleMs = performance.now() - sampleStart;
     const { image, renderMs, readbackMs } = await drawAndCapture(frame);
     const resizeStart = performance.now();

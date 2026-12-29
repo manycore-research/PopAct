@@ -13,7 +13,7 @@ import { validActionBindings } from '../shared/object-animation';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { validateDecalPng } from './decal-image';
-import { type IslandScene, type StudioProject, type DisplayedProject, sceneObjects, selectableObjects } from '../shared/project';
+import { type IslandScene, type StudioProject, type DisplayedProject, isSpatialObject, sceneObjects, selectableObjects } from '../shared/project';
 import { cinematography, type SceneEdit } from './edit';
 import { modelContentError, partsSchema, type ModelScene } from '../shared/modeling';
 import { storeProjectGlb } from './project-resources';
@@ -480,7 +480,7 @@ export async function prepareWorkspaceEdit(
     const objects = next.cinematography.objects.map(track => {
       if (track.part || !moved.has(track.id)) return track;
       const source = before.get(track.id), target = after.get(track.id);
-      if (!source || !target) return track;
+      if (!source || !target || !isSpatialObject(source) || !isSpatialObject(target)) return track;
       return reanchorTrajectory(track, { position: source.position, rotation: source.rotation ?? [0, 0, 0] },
         { position: target.position, rotation: target.rotation ?? [0, 0, 0] });
     });
@@ -512,6 +512,7 @@ export async function prepareWorkspaceEdit(
   }
   let cameraPlans: EditResult['cameraPlans'];
   if (edit.cameraPlans) {
+    if (next.webScene?.cameraSpace === '2d') throw new StudioError('invalid_input', 'Use canvas camera keys in a 2D scene.');
     try {
       const planned = await planCameraShots(next, edit.cameraPlans, savedPath, aspectRatio(next.projectAspect ?? defaultProjectAspect));
       next.cinematography = cinematography.parse(planned.sequence);
