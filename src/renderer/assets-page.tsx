@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty } from './components/ui/empty';
 import { changeStoredAsset, storedAssets, subscribeAssets } from './asset-storage';
-import { Tooltip } from '@base-ui/react/tooltip';
-import { PlusIcon } from 'lucide-react';
 import { AssetCard } from './asset-card';
 import type { GeneratingAsset } from '../shared/model-library';
 import { canHideGeneration, GeneratingAssetCard } from './generating-asset-card';
 import { readPreference, savePreference } from './lib/preferences';
-import { acceptedFiles, assetFormatLabel, assetFromFile, maxAssetBytes, maxAssetMiB, type AssetFormat, type LibraryAsset } from './asset-library';
+import { acceptedFiles, assetFormatLabel, modelFormatFromFilename, maxAssetBytes, maxAssetMiB, type AssetFormat, type LibraryAsset } from './asset-library';
 import { Button } from './components/ui/button';
 import { SidebarInset } from './components/ui/sidebar';
 import { useLanguage } from './language';
@@ -99,28 +97,28 @@ export default function AssetsPage() {
     setHidden(previous => new Set(previous).add(id));
   }
 
-  function chooseFile(asset: LibraryAsset | null = null) {
+  function chooseFile(asset: LibraryAsset) {
     repair.current = asset;
     fileInput.current?.click();
   }
 
-  async function importFile(file?: File) {
+  async function relinkFile(file?: File) {
     const original = repair.current;
     repair.current = null;
-    if (!file || importing) return;
+    if (!original || !file || importing) return;
     if (file.size > maxAssetBytes) return setStatus('assets.sizeLimit');
-    const asset = assetFromFile(file.name);
-    if (!asset || (original && original.format !== asset.format)) return setStatus('assets.unsupportedFormat');
+    const format = modelFormatFromFilename(file.name);
+    if (!format || original.format !== format) return setStatus('assets.unsupportedFormat');
     setImporting(true);
     setStatus('assets.importingModel');
     let cover: string;
     try {
       const { createAssetCover } = await import('./asset-renderer');
-      cover = await createAssetCover(file, asset.format);
+      cover = await createAssetCover(file, format);
     } catch { setImporting(false); setStatus('assets.invalidFile'); return; }
     try {
-      const entry = { ...(original ?? asset), cover };
-      await changeStoredAsset(entry.id, { asset: entry, file, repair: !!original });
+      const entry = { ...original, cover };
+      await changeStoredAsset(entry.id, { asset: entry, file, repair: true });
       setFormat('assets.all');
       setSearch('');
       setStatus(null);
@@ -133,33 +131,25 @@ export default function AssetsPage() {
     catch { setStatus('assets.catalogSaveFailed'); }
   }
 
-  const uploadHint = t('assets.uploadHint', { limit: maxAssetMiB });
   const batchActions = <WorkspaceBatchActions selection={selection} variant="ghost"
     visibleIds={matches.flatMap(card => card.kind === 'asset' ? [card.asset.id] : [])}
     selectedCount={selectedAssets.length} countLabel={t('assets.selectedCount', { count: selectedAssets.length })}
     disabled={loading || loadFailed || importing} hasItems={!!localAssets.length}
     onDelete={trigger => setDeleteTarget({ assets: selectedAssets, trigger })} />;
-  const uploadAction = !selectedIds && <Tooltip.Provider><Tooltip.Root>
-    <Tooltip.Trigger render={<Button className="shrink-0" disabled={loading || loadFailed || importing} />} onClick={() => chooseFile()}>
-      <PlusIcon />{t('assets.uploadModel')}
-    </Tooltip.Trigger>
-    <Tooltip.Portal><Tooltip.Positioner sideOffset={5} className="z-50"><Tooltip.Popup className="rounded-md bg-foreground px-3 py-2 text-xs text-background">{uploadHint}</Tooltip.Popup></Tooltip.Positioner></Tooltip.Portal>
-  </Tooltip.Root></Tooltip.Provider>;
-
   return <SidebarInset className="workspace-page workspace-list-page block">
     <TabsRoot value={format} onValueChange={value => {
       const next = formats.find(option => option === value);
       if (next) setFormat(next);
     }}>
       <WorkspacePageHeader title={t('navigation.assets')} description={t('assets.libraryDescription')}
-        actions={uploadAction} listActions={batchActions}
+        listActions={batchActions}
         search={{ label: t('assets.search'), value: search, onChange: setSearch }}>
         <WorkspaceTabs label={t('assets.format')} options={formats.map(option => ({
           value: option, label: option === 'assets.all' ? t(option) : assetFormatLabel(option, t)
         }))} />
       </WorkspacePageHeader>
       <input hidden type="file" ref={fileInput} accept={acceptedFiles} onChange={event => {
-        void importFile(event.target.files?.[0]);
+        void relinkFile(event.target.files?.[0]);
         event.target.value = '';
       }} />
       <TabsPanel value={format}>
@@ -177,7 +167,7 @@ export default function AssetsPage() {
                 onRelink={() => chooseFile(card.asset)} onDelete={() => void deleteAsset(card.asset.id)} />)}
           </ul> : <Empty title={t(query ? 'assets.noResults' : emptyTitles[format])}>
             {format === 'assets.all' && !query && <p className="text-sm text-muted-foreground">{t('assets.emptyLocalHint', {
-              upload: t('assets.uploadModel'), save: t('assets.saveSelection')
+              save: t('assets.saveSelection')
             })}</p>}
             {scenePreset && !query && <p className="text-sm text-muted-foreground">{t(format === 'Light' ? 'assets.saveLightHint' : 'assets.saveStudioModelHint', {
               action: t('assets.saveSelection')

@@ -55,7 +55,7 @@ export function desktopWorkbenchActions(services: Services) {
       const input = source.kind === 'library' ? await library.readAsset(source.localAssetId) : await readModelAsset(workspace, source);
       const { bytes, ...counts } = await simplifyGlb(input, options);
       if (!bytes) return counts;
-      const asset = await library.importGlb(name ?? 'Reduced model', bytes);
+      const asset = await library.storeReducedGlb(name ?? 'Reduced model', bytes);
       return { ...asset, ...counts, byteLength: bytes.byteLength };
     },
     import_camera_path: async ({ projectId, expectedRevision, requestId, path }) => {

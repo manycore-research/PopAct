@@ -81,14 +81,9 @@ const extensions: Record<ModelFormat, string[]> = {
 };
 export const acceptedFiles = Object.values(extensions).flat().map(ext => '.' + ext).join(',');
 
-export function assetFromFile(filename: string): (LibraryAsset & { format: ModelFormat }) | null {
+export function modelFormatFromFilename(filename: string) {
   const dot = filename.lastIndexOf('.');
-  if (dot < 1) return null;
+  if (dot < 0) return undefined;
   const ext = filename.slice(dot + 1).toLowerCase();
-  const format = (Object.keys(extensions) as ModelFormat[]).find(key => extensions[key].includes(ext));
-  if (!format) return null;
-  return {
-    id: crypto.randomUUID(), name: filename.slice(0, dot), description: filename, format,
-    color: format === 'Mesh' ? 'blue' : 'mint', savedAt: new Date().toISOString()
-  };
+  return (Object.keys(extensions) as ModelFormat[]).find(key => extensions[key].includes(ext));
 }

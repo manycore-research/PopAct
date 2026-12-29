@@ -139,7 +139,7 @@ test('MCP reduces a material on a placed model, saves a placeable copy and prese
   const library = new DesktopModelLibrary({
     webContents: {
       send(_channel, key, request) {
-        if (request.kind === 'import') {
+        if (request.kind === 'store-output') {
           assets.set(request.id, request.bytes);
           library.complete(key, true);
         } else {

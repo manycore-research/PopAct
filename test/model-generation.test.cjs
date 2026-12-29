@@ -31,8 +31,8 @@ async function setup(t, profile = {}, secrets) {
   const assets = new Map();
   const library = {
     exists: async id => assets.has(id),
-    importAsset: async (id, name, bytes, generation) => { assets.set(id, { name, bytes, generation }); },
-    listAssets: async () => [...assets.keys()].map(localAssetId => ({ localAssetId, type: 'glb', name: 'lamp' }))
+    storeOutput: async (id, name, bytes) => { assets.set(id, { name, bytes }); },
+    listAssets: async () => []
   };
   function reopen(profileStore = profiles) {
     const adapters = Object.entries(providerIds).map(([profile, id]) => ({ id, profile,
@@ -88,10 +88,7 @@ test('gateway text uses the pinned Tripo profile, restores one GLB and places it
   }
   assert.equal(result.localState, 'STORED');
   assert.deepEqual(Buffer.from(fixture.assets.get(result.localAssetId).bytes), glb);
-  const { generation } = fixture.assets.get(result.localAssetId);
-  assert.equal(generation.provider, 'Tripo');
-  assert.equal(generation.id, first.taskId);
-  assert.ok(Number.isFinite(generation.startedAt));
+  assert.deepEqual(await service.listAssets(), []);
   assert.equal(submissions, 1);
   assert.equal(downloads, 1);
   const restored = fixture.reopen();
@@ -101,7 +98,7 @@ test('gateway text uses the pinned Tripo profile, restores one GLB and places it
     { code: 'PROJECT_CONFLICT' });
 });
 
-test('a downloaded third-party model survives a library outage and is saved after restart without contacting the API', async t => {
+test('a downloaded third-party model survives a local storage outage and is saved after restart without contacting the API', async t => {
   const fixture = await setup(t);
   const service = fixture.reopen();
   const glb = await createTriangleGlb();
@@ -114,7 +111,7 @@ test('a downloaded third-party model survives a library outage and is saved afte
     return Response.json({ id: 'staged-lamp', status: 'completed',
       output: [{ type: '3d_generation_call', content: [{ type: 'GLB', url: origin + '/triangle.glb' }] }] });
   });
-  const unavailable = t.mock.method(fixture.library, 'importAsset', async () => { throw new Error('Library offline'); });
+  const unavailable = t.mock.method(fixture.library, 'storeOutput', async () => { throw new Error('Storage offline'); });
   const quote = await service.quote({ mode: 'text', prompt: 'lamp' });
   const task = await service.generate({ quoteId: quote.quoteId, requestId: 'staged-lamp' });
 

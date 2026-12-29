@@ -297,11 +297,11 @@ server.registerTool('list_local_models', {
   inputSchema: empty, annotations: { readOnlyHint: true }
 }, async () => result(await request('/v1/assets/models')));
 server.registerTool('import_local_model', {
-  description: `Import a self-contained local model GLB by absolute path, up to ${maxAssetMiB} MiB. Returns localAssetId and a sourceInstance for update_scene.addAssetInstances.instances that preserves the file coordinates and scale. Reimporting identical bytes reuses the asset.`,
+  description: `Add a self-contained local GLB to the asset library by absolute path, up to ${maxAssetMiB} MiB. Returns localAssetId and a sourceInstance for update_scene.addAssetInstances.instances that preserves the file coordinates and scale. Reimporting identical bytes reuses the asset.`,
   inputSchema: z.strictObject({ path: z.string().min(1).max(4096) })
 }, async args => result(await request('/v1/assets/import-model', args, 120000)));
 server.registerTool('export_local_model', {
-  description: 'Export an existing library GLB for local 3D tools. Returns its local path, size and SHA-256. Use the localAssetId from a stored generation or list_local_models.',
+  description: 'Export a locally stored GLB for local 3D tools. Returns its local path, size and SHA-256. Use the localAssetId from a generation, simplify_model or list_local_models.',
   inputSchema: z.strictObject({ localAssetId: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/) })
 }, async args => result(await request('/v1/assets/export-model', args, 60000)));
 server.registerTool('list_3d_generation_apis', {
@@ -324,7 +324,7 @@ server.registerTool('generate_3d_model', {
   inputSchema: generateModel
 }, async args => result(await request('/v1/model-generation/generate', args, 60000)));
 server.registerTool('get_3d_generation', {
-  description: 'Read an accepted task and local delivery progress. For a failed Responses task, refreshFailure reads its upstream failure category without resubmitting. After the file has entered the PopAct library, use its localAssetId to place instances in the intended project.',
+  description: 'Read an accepted task and local delivery progress. For a failed Responses task, refreshFailure reads its upstream failure category without resubmitting. Once localState is STORED, place the result directly in the intended project with its localAssetId.',
   inputSchema: inspectGeneration, annotations: { readOnlyHint: true }
 }, async args => result(await request('/v1/model-generation/task', args, 30000)));
 server.registerTool('retry_3d_download', {

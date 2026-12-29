@@ -71,6 +71,21 @@ export async function storedFile(id: string): Promise<File | undefined> {
   });
 }
 
+// Generated and simplified GLBs stay addressable by ID without creating a catalog entry.
+export async function storeModelOutput(id: string, file: File): Promise<void> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('files', 'readwrite');
+    const files = tx.objectStore('files');
+    const lookup = files.getKey(id);
+    lookup.onsuccess = () => {
+      if (lookup.result === undefined) files.add(file, id);
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Model output transaction aborted'));
+  });
+}
+
 // Read-modify-write in one transaction so imports, repairs, renames and deletes cannot overwrite each other.
 export async function changeStoredAsset(id: string, replacement?: { asset: LibraryAsset; file: File; repair: boolean }): Promise<void> {
   const db = await openDatabase();
@@ -108,7 +123,7 @@ export async function changeStoredAsset(id: string, replacement?: { asset: Libra
 }
 
 // Apply metadata only to the same file revision, even if the asynchronous read outlives a repair.
-export async function updateAssetMetadata(asset: LibraryAsset, fields: Partial<Pick<LibraryAsset, 'cover' | 'sceneModelKey' | 'name'>>): Promise<boolean> {
+export async function updateAssetMetadata(asset: LibraryAsset, fields: Partial<Pick<LibraryAsset, 'cover' | 'name'>>): Promise<boolean> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const tx = db.transaction('catalog', 'readwrite');

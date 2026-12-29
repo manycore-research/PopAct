@@ -1993,50 +1993,35 @@ test('the project asset picker lists only Mesh entries backed by a GLB file', as
   assert.deepEqual(await placeableAssets(assets), [assets[0]]);
 });
 
-test('a generated GLB can be listed and read without WebGL and retrying delivery keeps one asset', async t => {
+test('generated and reduced GLBs can be read by ID while only explicit imports enter the library', async t => {
   const { modelLibrary } = require('../src/renderer/model-library.ts');
   const storage = require('../src/renderer/asset-storage.ts');
-  const saved = new Map();
-  const write = t.mock.method(storage, 'changeStoredAsset', async (id, entry) => saved.set(id, entry));
-  t.mock.method(storage, 'storedAssets', async () => Array.from(saved.values(), entry => entry.asset));
-  t.mock.method(storage, 'storedFile', async id => saved.get(id)?.file);
-  const request = { kind: 'import', id: 'api-lamp', name: 'Lamp', bytes: await createTriangleGlb(),
-    generation: { provider: 'Tripo', id: 'task-lamp' } };
-  assert.equal(await modelLibrary(request), true);
-  assert.equal(await modelLibrary(request), true);
-  assert.equal(write.mock.callCount(), 1);
-  assert.deepEqual(await modelLibrary({ kind: 'list' }), [{ localAssetId: 'api-lamp', name: 'Lamp', type: 'glb' }]);
-  assert.deepEqual(saved.get(request.id).asset.generation, request.generation);
-  assert.deepEqual(Buffer.from(await modelLibrary({ kind: 'read', id: request.id })), request.bytes);
-});
-
-test('render uploads link the matching library file or add a previewable asset under its scene name', async t => {
-  const { modelLibrary } = require('../src/renderer/model-library.ts');
-  const { fileDigest } = require('../src/renderer/imported-mesh.ts');
-  const storage = require('../src/renderer/asset-storage.ts');
+  const files = new Map();
+  const catalog = new Map();
+  t.mock.method(storage, 'storeModelOutput', async (id, file) => files.set(id, file));
+  const catalogWrite = t.mock.method(storage, 'changeStoredAsset', async (id, { asset, file }) => {
+    catalog.set(id, asset);
+    files.set(id, file);
+  });
+  t.mock.method(storage, 'storedAssets', async () => [...catalog.values()]);
+  t.mock.method(storage, 'storedFile', async id => files.get(id));
   const bytes = await createTriangleGlb();
-  const file = new File([bytes], 'fixture.glb');
-  const saved = new Map([['original', { asset: { id: 'original', name: 'Original lamp' }, file }]]);
-  t.mock.method(storage, 'storedAssets', async () => Array.from(saved.values(), entry => entry.asset));
-  t.mock.method(storage, 'storedFile', async id => saved.get(id)?.file);
-  t.mock.method(storage, 'updateAssetMetadata', async (asset, fields) => { Object.assign(asset, fields); return true; });
-  t.mock.method(storage, 'changeStoredAsset', async (id, entry) => saved.set(id, entry));
-  const model = { key: await fileDigest(file), name: 'Desk lamp', aliases: ['original'] };
-  assert.equal(await modelLibrary({ kind: 'scene-model', model }), true);
-  assert.equal(saved.get('original').asset.sceneModelKey, model.key);
-  assert.equal(saved.get('original').asset.name, 'Original lamp');
-  assert.equal(saved.size, 1);
+  for (const id of ['model-task', 'reduced-result']) {
+    const output = { kind: 'store-output', id, name: 'Lamp', bytes };
+    assert.equal(await modelLibrary(output), true);
+    assert.equal(await modelLibrary(output), true);
+    assert.equal(await modelLibrary({ kind: 'exists', id }), true);
+    assert.deepEqual(Buffer.from(await modelLibrary({ kind: 'read', id })), bytes);
+  }
+  assert.deepEqual(await modelLibrary({ kind: 'list' }), []);
+  assert.equal(catalogWrite.mock.callCount(), 0);
 
-  const newModel = { key: 'geometry-v1-' + model.key, name: 'Studio lamp', aliases: [] };
-  const request = { kind: 'scene-model', model: newModel };
-  assert.equal(await modelLibrary(request), false);
-  assert.equal(await modelLibrary({ ...request, bytes }), true);
-  assert.equal(await modelLibrary(request), true);
-  const id = 'scene-' + newModel.key;
-  assert.equal(saved.size, 2);
-  assert.equal(saved.get(id).asset.name, newModel.name);
-  assert.equal(saved.get(id).asset.source, 'scene');
-  assert.deepEqual(Buffer.from(await modelLibrary({ kind: 'read', id })), bytes);
+  const imported = { kind: 'import', id: 'glb-original', name: 'Lamp', bytes };
+  assert.equal(await modelLibrary(imported), true);
+  assert.equal(await modelLibrary(imported), true);
+  assert.equal(catalogWrite.mock.callCount(), 1);
+  assert.deepEqual(await modelLibrary({ kind: 'list' }), [{ localAssetId: imported.id, name: 'Lamp', type: 'glb' }]);
+  assert.deepEqual(Buffer.from(await modelLibrary({ kind: 'read', id: imported.id })), bytes);
 });
 
 test('a placed camera GLB can replace and tint its picked shell without changing the lens or another instance', async t => {

@@ -2,18 +2,12 @@ import type { ModelAsset } from './model-generation';
 
 export const meshIdPattern = /^[A-Za-z0-9_.-]+$/;
 
-export interface SceneModelAsset {
-  key: string;
-  name: string;
-  aliases: string[];
-}
-
 export type ModelLibraryRequest =
-  | { kind: 'scene-model'; model: SceneModelAsset; bytes?: Uint8Array }
+  | { kind: 'store-output'; id: string; name: string; bytes: Uint8Array }
   | { kind: 'list' }
   | { kind: 'render-mesh'; id: string; resourceId: string; account: string; siteKey: string; region: string }
   | { kind: 'read'; id: string } | { kind: 'exists'; id: string }
-  | { kind: 'import'; id: string; name: string; bytes: Uint8Array; generation?: AssetGeneration };
+  | { kind: 'import'; id: string; name: string; bytes: Uint8Array };
 export type ModelLibraryResult = string | boolean | ModelAsset[] | Uint8Array;
 
 export interface AssetGeneration { id: string; startedAt?: number; provider?: string; busId?: string }

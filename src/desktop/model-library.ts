@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { maxAssetBytes } from '../shared/asset-limits';
 import { ModelGenerationError, type ModelAsset } from '../shared/model-generation';
-import { meshIdPattern, type AssetGeneration, type SceneModelAsset, type ModelLibraryRequest, type ModelLibraryResult } from '../shared/model-library';
+import { meshIdPattern, type ModelLibraryRequest, type ModelLibraryResult } from '../shared/model-library';
 import { validateGlb } from './model-download';
 import { inspectProjectGlb } from '../runtime/project-resources';
 
@@ -81,27 +81,28 @@ export class DesktopModelLibrary {
       }
     } finally { await file.close(); }
     const name = basename(path, extension).slice(0, 100) || 'Model';
-    return this.importGlb(name, bytes);
+    const asset = await this.glbPlacement(name, bytes, 'glb-');
+    if (await this.request({ kind: 'import', id: asset.localAssetId, name, bytes }) !== true) throw failure('STORAGE_FAILED');
+    return asset;
   }
 
-  async importGlb(name: string, bytes: Uint8Array) {
+  async storeReducedGlb(name: string, bytes: Uint8Array) {
+    const asset = await this.glbPlacement(name, bytes, 'reduced-');
+    await this.storeOutput(asset.localAssetId, name, bytes);
+    return asset;
+  }
+
+  private async glbPlacement(name: string, bytes: Uint8Array, prefix: string) {
     validateGlb(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
     const { resourceId, min, max } = await inspectProjectGlb(bytes);
-    const localAssetId = 'glb-' + resourceId;
-    await this.importAsset(localAssetId, name, bytes);
+    const localAssetId = prefix + resourceId;
     // Undo the library's unit-length normalization when preserving authored world coordinates.
     const size = Math.max(...max.map((n, i) => n - min[i]));
     return { localAssetId, sourceInstance: { name, position: [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2],
       scale: [size, size, size] } };
   }
-  async storeSceneModel(model: SceneModelAsset, load: () => Promise<Uint8Array>) {
-    if (await this.request({ kind: 'scene-model', model }) === true) return;
-    const bytes = await load();
+  async storeOutput(localAssetId: string, name: string, bytes: Uint8Array) {
     if (bytes.byteLength > maxAssetBytes) throw failure('FILE_TOO_LARGE');
-    if (await this.request({ kind: 'scene-model', model, bytes }) !== true) throw failure('STORAGE_FAILED');
-  }
-  async importAsset(localAssetId: string, name: string, bytes: Uint8Array, generation?: AssetGeneration) {
-    if (bytes.byteLength > maxAssetBytes) throw failure('FILE_TOO_LARGE');
-    if (await this.request({ kind: 'import', id: id.parse(localAssetId), name, bytes, generation }) !== true) throw failure('STORAGE_FAILED');
+    if (await this.request({ kind: 'store-output', id: id.parse(localAssetId), name, bytes }) !== true) throw failure('STORAGE_FAILED');
   }
 }
