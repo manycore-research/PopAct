@@ -1,3 +1,6 @@
+import { readObjectPlane } from './web-object-plane';
+import { webTransformHandles, type CanvasOperation } from './web-transform-handles';
+import { bindCanvasDrag, followsCanvasPath } from './web-canvas-drag';
 import { Entity, Vec3, type AppBase } from 'playcanvas';
 import type { CameraView, DisplayedProject, Vector3, WebCoverFrame, WebSurfaceState } from '../shared/project';
 import type { WebScene } from '../shared/web-scene';
@@ -5,7 +8,7 @@ import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
 import { sameWebFrame } from '../shared/web-frame-message';
 import { webObjectFrame, withWebCamera } from '../shared/web-frame';
 import { webCamera } from '../shared/web-camera';
-import { initialPreviewPose, type ObjectPreviewPose } from './object-preview-pose';
+import { initialPreviewPose, wheelPixels, wheelZoom, type ObjectPreviewPose } from './object-preview-pose';
 import { webObjectPreview } from './web-object-preview';
 import { WebSession } from '../shared/web-session';
 import type { PreviewTile } from './shot-preview';
@@ -16,7 +19,7 @@ export function createWebAnchors(app: AppBase, project: DisplayedProject) {
   const anchors = new Map<string, Entity>();
   const center = new Vec3();
   function sync(next: DisplayedProject) {
-    const objects = next.webScene!.objects;
+    const objects = next.webScene!.objects.filter(o => !o.canvas);
     const present = new Set(objects.map(o => o.objectId));
     for (const [id, node] of anchors) {
       if (present.has(id)) continue;
@@ -67,6 +70,9 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   outline.style.cssText = 'position:absolute;border:1px solid #38bdf8;display:none';
   host.append(outline);
   let area = { left: 0, top: 0, width: 0, height: 0 };
+  const pan = { x: 0, y: 0 };
+  let editorZoom = 1;
+  let labelAnchors: { id: string; name: string; x: number; y: number }[] = [];
   let crop = '';
   let resizePreview = false;
   let previewSize: WebPreviewSize | undefined;
@@ -77,7 +83,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   function positionInspector(frame: WebFrame, pose: ObjectPreviewPose, bounds: WebSurfaceState['bounds']) {
     // Page-controlled cameras keep their authored pose. Magnify the projected object in this tile only.
     crop = '';
-    if (frame.camera !== 'studio') {
+    if (frame.cameraSpace === '2d' || frame.camera !== 'studio') {
       const [x, y, right, bottom] = bounds ?? [0, 0, 1, 1];
       // Rotating a page-controlled object changes its projected bounds, not its magnification.
       pageFit ??= Math.max(1, Math.min(32, 0.86 / Math.max(right - x, bottom - y)));
@@ -95,10 +101,10 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
     const { width: viewportWidth, height: viewportHeight } = canvas.getBoundingClientRect();
     if (!viewportWidth || !viewportHeight) return;
     const fit = onEditorCrop ? Math.max : Math.min;
-    const scale = fit(viewportWidth / scene.width, viewportHeight / scene.height);
+    const scale = fit(viewportWidth / scene.width, viewportHeight / scene.height) * editorZoom;
     const width = scene.width * scale;
     const height = scene.height * scale;
-    area = { left: (viewportWidth - width) / 2, top: (viewportHeight - height) / 2, width, height };
+    area = { left: (viewportWidth - width) / 2 + pan.x, top: (viewportHeight - height) / 2 + pan.y, width, height };
     Object.assign(host.style, {
       width: width + 'px', height: height + 'px',
       left: canvas.offsetLeft + area.left + 'px',
@@ -117,6 +123,28 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       }
     }
   }
+  const wheelTarget = canvas.parentElement ?? canvas;
+  function zoomAtPointer(event: WheelEvent) {
+    if (event.target !== canvas && !(event.target instanceof Element && event.target.closest('.model-name-label, .web-transform-handles [data-operation]'))) return;
+    if (event.defaultPrevented || !event.deltaY) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.buttons || !area.width) return;
+    const viewport = canvas.getBoundingClientRect();
+    const next = wheelZoom(editorZoom, wheelPixels(event, viewport.height));
+    if (next === editorZoom) return;
+    // Keep the same point on the page under the cursor, including after a pan.
+    const ratio = next / editorZoom;
+    const x = event.clientX - viewport.left - viewport.width / 2;
+    const y = event.clientY - viewport.top - viewport.height / 2;
+    pan.x = x + (pan.x - x) * ratio;
+    pan.y = y + (pan.y - y) * ratio;
+    editorZoom = next;
+    resize();
+  }
+  const planarEditor = onEditorCrop && scene.cameraSpace === '2d';
+  const wheelOptions = { capture: true, passive: false };
+  if (planarEditor) wheelTarget.addEventListener('wheel', zoomAtPointer, wheelOptions);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   const session = new WebSession(crypto.randomUUID(), data => page.contentWindow?.postMessage(data, '*'), 15000, undefined, fail);
@@ -175,9 +203,15 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
           host.style.opacity = '1';
           positionInspector(frame, pose, reply.bounds);
         }
+        if (reply.labelAnchors?.length) {
+          const names = new Map(frame.objects.map(o => [o.objectId, o.name]));
+          labelAnchors = reply.labelAnchors.flatMap(([id, x, y]) => {
+            const name = names.get(id);
+            return name === undefined ? [] : [{ id, name, x, y }];
+          });
+        } else labelAnchors = [];
         displayedFrame = frame;
         displayedSize = size;
-        source.onFrame?.();
         state = {
           ready: true, revision: frame.revision, timeMs: frame.timeMs,
           selectedId: frame.previewObjectId ?? frame.selectedId, bounds: reply.bounds
@@ -188,6 +222,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
           Object.assign(outline.style, { display: 'block', left: x * 100 + '%', top: y * 100 + '%',
             width: (right - x) * 100 + '%', height: (bottom - y) * 100 + '%' });
         }
+        source.onFrame?.();
       }
     } catch (error) {
       if (!closed) fail(String(error));
@@ -215,6 +250,25 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   resize();
   return {
     state: () => state,
+    frame: () => displayedFrame,
+    pageScale: () => area.width / scene.width,
+    rect(id: string) {
+      if (!state.bounds || state.selectedId !== id) return;
+      const [x, y, right, bottom] = state.bounds;
+      return { left: area.left + x * area.width, top: area.top + y * area.height,
+        width: (right - x) * area.width, height: (bottom - y) * area.height };
+    },
+    pan(dx: number, dy: number) {
+      pan.x += dx;
+      pan.y += dy;
+      resize();
+    },
+    labels(selection: Set<string | undefined>) {
+      return labelAnchors.map(({ id, name, x, y }) => ({
+        entity: id, name, selected: selection.has(id), x: area.left + x * area.width, y: area.top + y * area.height
+      }));
+    },
+    pixelsPerUnit: () => area.width / scene.width * (displayedFrame?.canvasView?.zoom ?? 1),
     coverFrame(): WebCoverFrame | undefined {
       if (!displayedFrame || closed) return;
       // The editor crops its iframe, while shooting previews can have letterboxing.
@@ -260,6 +314,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       closed = true;
       hover?.resolve();
       for (const item of clicks) item.resolve();
+      if (planarEditor) wheelTarget.removeEventListener('wheel', zoomAtPointer, wheelOptions);
       observer.disconnect();
       clearTimeout(timer);
       page.onload = null;
@@ -272,13 +327,16 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
 
 export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, project: () => DisplayedProject,
   read: () => CameraView, dragging: () => boolean, anchor: (id: string) => Entity | undefined,
-  fail: (message: string) => void, onEditorCrop: (visibleHeightRatio: number) => void) {
+  fail: (message: string) => void, onEditorCrop: (visibleHeightRatio: number) => void,
+  canvasEdit?: { editable(): boolean; error(): void; select?(id: string | null): void; names?: Record<CanvasOperation, string> }, onEditorFrame?: () => void) {
   let hit: { x: number; y: number; id?: string } | undefined;
   let layoutRevision = 0;
+  let refreshHandles = () => {};
   const editor = webSurface(canvas, scene, fail, visibleHeightRatio => {
     layoutRevision++;
     hit = undefined;
     onEditorCrop(visibleHeightRatio);
+    refreshHandles();
   });
   const surfaces = new Map<HTMLCanvasElement, ReturnType<typeof webSurface>>();
   let inspector: ReturnType<typeof webSurface> | undefined;
@@ -287,8 +345,30 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
   let poses: import('../shared/object-animation').ObjectFrame[] | undefined;
   let tiles: PreviewTile[] = [];
   let editorVisible = true;
+  let namesVisible = scene.cameraSpace === '2d';
   let queued = false;
   let closed = false;
+  const planar = scene.cameraSpace === '2d';
+  const canvasDrag = canvasEdit && (planar || scene.objects.some(o => o.canvas)) ? bindCanvasDrag(canvas, {
+    ...canvasEdit, project, time: () => time, redraw: invalidate, pixelsPerUnit: editor.pixelsPerUnit,
+    rect: editor.rect, pick, pan: planar ? editor.pan : undefined, pageScale: editor.pageScale,
+    plane(id, signal) {
+      const frame = editor.frame();
+      if (!frame || frame.revision !== project().revision || Math.round(frame.timeMs) !== Math.round(time)) return Promise.resolve(undefined);
+      return readObjectPlane(canvas, scene, frame, id, signal);
+    },
+    hit: (x, y) => hit && Math.hypot(hit.x - x, hit.y - y) < 3 ? hit.id : undefined
+  }) : undefined;
+  const handles = canvasDrag && canvasEdit?.names && webTransformHandles(canvas, canvasEdit.names, canvasDrag.press);
+  refreshHandles = () => {
+    if (!handles) return;
+    const current = project(), id = current.selectedObjectId;
+    const object = current.webScene?.objects.find(o => o.objectId === id);
+    const track = current.cinematography?.objects?.find(t => t.id === id && !t.part);
+    const enabled = editorVisible && !current.selectedObjectIds && !current.generating && canvasEdit?.editable() &&
+      object?.transform && object.visible && (planar || !!object.canvas) && !track?.hidden;
+    handles.update(enabled && id ? editor.rect(id) : undefined, !followsCanvasPath(track, time));
+  };
   function invalidate() {
     if (queued || closed) return;
     queued = true;
@@ -296,17 +376,20 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     queueMicrotask(() => {
       queued = false;
       if (closed) return;
+      refreshHandles();
       const saved = project();
       const current = previewTracks && saved.cinematography
         ? { ...saved, cinematography: { ...saved.cinematography, objects: previewTracks } }
         : saved;
       hit = undefined;
       const frame = webObjectFrame(current, time, poses);
+      const draft = canvasDrag?.pose();
+      if (draft) frame.objects = frame.objects.map(o => o.objectId === draft.objectId ? draft : o);
       if (dragging()) {
         const selected = new Set(current.selectedObjectIds ?? [current.selectedObjectId]);
         const vector = (v: Vec3): Vector3 => [v.x, v.y, v.z];
         frame.objects = frame.objects.map(object => {
-          const node = object.transform && selected.has(object.objectId) && anchor(object.objectId);
+          const node = !object.canvas && object.transform && selected.has(object.objectId) && anchor(object.objectId);
           return node ? { ...object, position: vector(node.getPosition()), rotation: vector(node.getEulerAngles()),
             scale: vector(node.getLocalScale()) } : object;
         });
@@ -314,7 +397,8 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
       if (editorVisible || inspector) {
         const offset = scene.camera === 'offset' ? webCamera(current, time) : undefined;
         const editorFrame = withWebCamera(frame, offset?.view ?? read(), offset?.binding);
-        if (editorVisible) editor.render({ ...editorFrame, selectedId: current.selectedObjectId });
+        if (editorVisible) editor.render({ ...editorFrame, selectedId: current.selectedObjectId,
+          ...(namesVisible && { showObjectNames: true as const }) }, () => { refreshHandles(); onEditorFrame?.(); });
         inspector?.render(editorFrame);
       }
       for (const [key, surface] of surfaces) {
@@ -362,7 +446,13 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
         }
       };
     },
-    invalidate, pick,
+    invalidate, pick, pan: editor.pan,
+    showNames(visible: boolean) {
+      if (namesVisible === visible) return;
+      namesVisible = visible;
+      invalidate();
+    },
+    labels: editor.labels,
     cached(x: number, y: number) {
       if (hit && Math.hypot(hit.x - x, hit.y - y) < 3) return hit.id;
       void pick(x, y, true);
@@ -377,6 +467,8 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     preview(list: PreviewTile[]) { tiles = list; invalidate(); },
     destroy() {
       closed = true;
+      handles?.destroy();
+      canvasDrag?.dispose();
       editor.destroy();
       inspector?.destroy();
       inspector = undefined;

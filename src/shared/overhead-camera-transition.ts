@@ -3,7 +3,7 @@ import { constrainCamera, sampleRange } from './camera-sequence';
 import { canPaceCameraShot } from './camera-pacing';
 import { sceneTargets, type TargetLookup } from './camera-targets';
 import { sampleShot, shotRanges, visibleShotRanges, type ShootingCamera, type Shot, type ShotKey, type ShotRange } from './cinematography';
-import { sceneObjects, type CameraView, type StudioProject, type Vector3 } from './project';
+import { isSpatialObject, sceneObjects, type CameraView, type StudioProject, type Vector3 } from './project';
 import { Vec3 } from './spatial-math';
 import { framingClearance } from './transition-framing';
 
@@ -84,7 +84,7 @@ function overheadStations(opening: CameraView, ending: CameraView) {
 function subjectCorners(project: StudioProject, target: Vector3, subjectId: string | undefined,
   targets: TargetLookup, time: number, orbitDistance: number) {
   if (subjectId) return targets.bounds?.(subjectId, time)?.corners ?? [];
-  const candidates = sceneObjects(project).filter(object =>
+  const candidates = sceneObjects(project).filter(isSpatialObject).filter(object =>
     (!('role' in object) || object.role !== 'surroundings') && distance(object.position, target) < orbitDistance
   );
   const bounds = candidates.flatMap(object => {

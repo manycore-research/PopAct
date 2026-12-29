@@ -1,10 +1,9 @@
 import { ObjectPreview } from './object-preview';
 import type { ReactNode } from 'react';
-import type { Vector3 } from '../shared/project';
+import type { SpatialObject, Vector3 } from '../shared/project';
 import { NumberField } from './camera-inspector-fields';
 import type { CameraWorkspaceEdits } from './camera-workspace-edits';
 import { useLanguage } from './language';
-import type { TimelineObject } from './object-timeline-rows';
 
 // The viewport displays Z up. Extents follow the same axis order without the direction sign.
 export const viewportAxes = [
@@ -14,7 +13,7 @@ export const viewportAxes = [
 ] as const;
 
 export function ObjectTransformInspector({ object, locked, edit, motionFields, children }: {
-  object: TimelineObject; locked: boolean; edit: CameraWorkspaceEdits['editSelectedTransform'];
+  object: SpatialObject; locked: boolean; edit: CameraWorkspaceEdits['editSelectedTransform'];
   motionFields?: ReactNode; children?: ReactNode;
 }) {
   const { t } = useLanguage();

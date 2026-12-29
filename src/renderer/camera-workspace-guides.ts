@@ -169,7 +169,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
     committed, revision, editTime, cameraId, selection, trajectoryTarget, locked, showGuides,
   }), [committed, revision, editTime, cameraId, selection, trajectoryTarget, locked, showGuides]);
 
-  const hideGuides = generating || visibleLayout === 'shooting' || (!!exportRange && !playing) || exporting;
+  const hideGuides = project.webScene?.cameraSpace === '2d' || generating || visibleLayout === 'shooting' || (!!exportRange && !playing) || exporting;
   // During playback only camera poses and film aspects depend on the playhead.
   const playbackGuidesInstalled = useRef(false);
   useLayoutEffect(() => {

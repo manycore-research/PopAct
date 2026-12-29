@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { cadPanelRecipe, type CadPanelRecipe } from '../shared/cad-panel';
 import { point3, type ModelPart, newModel } from '../shared/modeling';
-import { sceneObjects, type Vector3 } from '../shared/project';
+import { isSpatialObject, sceneObjects, type Vector3 } from '../shared/project';
 import { vector } from './scene-coordinates';
 import { buildCadPanel } from './cad-panel';
 import { cadPublish, cadPython, type CadPlan } from './cad-script';
@@ -93,7 +93,7 @@ async function execute(workspace: Workspace, input: z.infer<typeof scenePython>,
   if (input.expectedRevision !== undefined && current.revision !== input.expectedRevision) throw new Error('Scene revision changed.');
   const models: z.infer<typeof newModel>[] = [];
   const ids = new Map<string, string>();
-  const initial = sceneObjects(current).map(object => ({ objectId: object.objectId, name: object.name,
+  const initial = sceneObjects(current).filter(isSpatialObject).map(object => ({ objectId: object.objectId, name: object.name,
     position: vector(object.position, 'save') }));
   const staged: typeof initial = [];
   const panels: { model: z.infer<typeof newModel>; recipe: CadPanelRecipe }[] = [];

@@ -30,6 +30,8 @@ export default {
   "web.key": "키 추가",
   "web.start": "시작 (ms)",
   "web.trim": "원본 구간",
+  "web.canvasCamera": "2D 카메라",
+  "web.canvasLayer": "레이어 순서",
   "web.visible": "표시",
   "web.position": "위치",
   "web.rotation": "회전",

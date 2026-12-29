@@ -2,8 +2,8 @@ import { Script } from 'node:vm';
 import { webAssets } from './web-resources';
 import { applyWebOverrides } from './web-scene-state';
 import { reanchorTrajectory } from '../shared/character-trajectory';
-import { webScene, type WebContent, type WebObject, type WebObjectOverride } from '../shared/web-scene';
-import type { StudioProject } from '../shared/project';
+import { webScene, type WebContent, type WebObjectOverride } from '../shared/web-scene';
+import type { StudioProject, Vector3 } from '../shared/project';
 import type { SceneEdit } from './edit';
 
 function hasSvgRoot(source: string) {
@@ -19,7 +19,7 @@ function hasSvgRoot(source: string) {
   return /^<svg(?=[\s/>])/i.test(markup);
 }
 
-function contentSize(content: WebContent): WebObject['size'] {
+function contentSize(content: WebContent): Vector3 {
   if (content.type === 'canvas') new Script('(function(ctx, timeMs, frame){\n' + content.source + '\n})');
   if (content.type === 'svg' && !hasSvgRoot(content.source))
     throw new Error('Expected an SVG root element.');
@@ -61,13 +61,12 @@ export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
 
   const before = new Map(updated.objects.map(object => [object.objectId, object]));
   const transforms = (edit.changes ?? []).map(({ objectId, ...fields }) => {
-    if (!before.get(objectId)?.transform || Object.keys(fields).some(k => !['position', 'rotation', 'scale'].includes(k)))
+    if (before.get(objectId)?.canvas || !before.get(objectId)?.transform || Object.keys(fields).some(k => !['position', 'rotation', 'scale'].includes(k)))
       throw new Error('Unknown or unsupported Web transform.');
     const { position, rotation, scale } = fields;
     return { objectId, ...(position && { position }), ...(rotation && { rotation }), ...(scale && { scale }) };
   });
-  const appearance = (edit.webChanges ?? []).map(({ objectId, visible, properties }) =>
-    ({ objectId, ...(visible !== undefined && { visible }), ...(properties && { properties }) }));
+  const appearance = (edit.webChanges ?? []).map(({ content: _content, ...fields }) => fields);
   const patches: WebObjectOverride[] = [...transforms, ...appearance];
   project.webScene = applyWebOverrides(updated, patches);
   if (project.webOverrides) {
@@ -76,6 +75,7 @@ export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
       if (before.get(patch.objectId)?.content) continue;
       const previous = overrides.get(patch.objectId);
       const next: WebObjectOverride = { ...previous, ...patch };
+      if (patch.canvas) next.canvas = { ...previous?.canvas, ...patch.canvas };
       if (patch.properties && previous?.properties) {
         const properties = new Map(previous.properties.map(property => [property.id, property]));
         for (const property of patch.properties) properties.set(property.id, property);
@@ -93,7 +93,7 @@ export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
     const tracks = sequence.objects.map(track => {
       const from = before.get(track.id);
       const to = objects.get(track.id);
-      return moved.has(track.id) && from && to ? reanchorTrajectory(track, from, to) : track;
+      return moved.has(track.id) && from && to && !from.canvas && !to.canvas ? reanchorTrajectory(track, from, to) : track;
     });
     project.cinematography = { ...sequence, objects: tracks };
   }

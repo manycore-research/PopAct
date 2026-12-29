@@ -3,7 +3,7 @@ import {
   ScaleGizmo, TransformGizmo, Vec3, type AppBase
 } from 'playcanvas';
 import type { ReferenceTarget } from '../agent-references';
-import { sceneObjects, type CameraView, type DisplayedProject, type Vector3 } from '../../shared/project';
+import { isSpatialObject, sceneObjects, type CameraView, type DisplayedProject, type Vector3 } from '../../shared/project';
 import { canScaleLight } from '../../shared/studio-light';
 import type { Softbox } from '../../shared/softbox-motion';
 import { configureScaleHandles, dragReadout, isolateDraggedHandle, transformDelta, transformGizmos, type TransformOperation } from './transform-gizmos';
@@ -137,7 +137,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     if (project.webScene && ids.length) {
       const scene = project.webScene;
       // A partial transform would not match the selection used by the shared commit command.
-      const editable = scene.camera === 'studio' && ids.length === selection.length &&
+      const editable = scene.cameraSpace !== '2d' && scene.camera === 'studio' && ids.length === selection.length &&
         ids.every(id => scene.objects.some(o => o.objectId === id && o.transform && o.visible));
       if (!editable) ids = [];
     }
@@ -185,7 +185,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     redraw();
   }
   function modelChanges(previous: NonNullable<typeof edit>, project: DisplayedProject) {
-    const objects = new Map(sceneObjects(project).map(object => [object.objectId, object]));
+    const objects = new Map(sceneObjects(project).filter(isSpatialObject).map(object => [object.objectId, object]));
     return previous.nodes.flatMap((start, i) => {
       const objectId = previous.ids[i], object = objects.get(objectId);
       if (!object) return [];
@@ -409,6 +409,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
       refreshOutline();
     },
     gizmos: Object.values(gizmos),
+    canEdit: () => !unavailable() && !saving,
     get saving() { return saving; },
     get dragging() { return !!edit; },
     get draggingLightId() { return edit && light?.objectId; },

@@ -10,7 +10,7 @@ type Position = { x: number; y: number };
 type Rect = { left: number; top: number; width: number; height: number };
 
 export function cameraGuideLabels(canvas: HTMLCanvasElement, pressCamera: (id: string, event: PointerEvent) => void,
-  actions?: ModelLabelActions) {
+  actions?: ModelLabelActions<Entity | string>) {
   const overlay = document.createElement('canvas');
   overlay.setAttribute('aria-hidden', 'true');
   overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
@@ -20,8 +20,8 @@ export function cameraGuideLabels(canvas: HTMLCanvasElement, pressCamera: (id: s
   cameraLayer.className = 'camera-name-layer';
   overlay.after(cameraLayer);
   const cameraButtons = new Map<string, HTMLButtonElement>();
-  const modelWidths = new WeakMap<Entity, { name: string; width: number }>();
-  const visibleModels = new Set<Entity>();
+  const modelWidths = new Map<Entity | string, { name: string; width: number }>();
+  const visibleModels = new Set<Entity | string>();
   const visibleCameras = new Set<string>();
   let menu: HTMLDivElement | undefined;
   let dismiss: AbortController | undefined;
@@ -91,12 +91,14 @@ export function cameraGuideLabels(canvas: HTMLCanvasElement, pressCamera: (id: s
     },
     clearNames() {
       visibleModels.clear();
+      modelWidths.clear();
       names?.clear();
       cameraLayer.replaceChildren();
       cameraButtons.clear();
     },
-    models(models: (Position & { entity: Entity; name: string; selected: boolean })[], interactive: boolean) {
+    models(models: (Position & { entity: Entity | string; name: string; selected: boolean })[], interactive: boolean) {
       ctx.font = '600 12px system-ui';
+      if (modelWidths.size > 2 * models.length) modelWidths.clear();
       const candidates = models.map(model => {
         let measured = modelWidths.get(model.entity);
         if (measured?.name !== model.name) {

@@ -120,14 +120,15 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
       const project = await workspace.buildScene(projectId, buildId);
       const object = project.webScene?.objects.find(o => o.objectId === objectId);
       if (!object) throw new StudioError('unknown_object', 'Unknown Web object.');
-      return { revision: project.revision, object, track: project.cinematography?.objects?.find(t => t.id === objectId) };
+      const canvasTrack = project.cinematography?.canvas?.objects?.find(t => t.id === objectId);
+      return { revision: project.revision, object, ...(canvasTrack && { canvasTrack }), track: project.cinematography?.objects?.find(t => t.id === objectId) };
     },
     validate_web_scene: async ({ projectId, format }, buildId) => {
       const project = await workspace.buildScene(projectId, buildId);
       const { revision, webScene } = project;
       if (!webScene) throw new StudioError('invalid_input', 'Expected Web project.');
       const { sourceHash, camera, mode, durationMs, effects, objects } = webScene;
-      return { revision, sourceHash, camera, mode, durationMs, effects,
+      return { revision, sourceHash, camera, ...(webScene.cameraSpace && { cameraSpace: webScene.cameraSpace }), mode, durationMs, effects,
         report: format && checkDelivery(project, format), bindings: objects.length,
         actions: objects.reduce((n, o) => n + o.actions.length, 0), timeControlled: mode !== 'preview' };
     },

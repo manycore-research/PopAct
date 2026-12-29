@@ -52,14 +52,14 @@ export function isTemplateShot(shot?: Shot) {
     (shot.motion === 'hold' || shot.motion === 'push');
 }
 
-export interface Cinematography { objectOrder?: string[]; objects?:import('./object-animation').ObjectTrack[]; cameras: ShootingCamera[]; shots: Shot[] }
+export interface Cinematography { canvas?: import('./web-canvas').CanvasTimeline; objectOrder?: string[]; objects?:import('./object-animation').ObjectTrack[]; cameras: ShootingCamera[]; shots: Shot[] }
 
 export const defaultCameraId = 'camera-1';
 
 type CameraSource = Pick<StudioProject, 'cinematography' | 'webScene'>;
 
 export function usesDefaultCamera(project: CameraSource) {
-  return !project.cinematography && (!project.webScene || project.webScene.camera === 'studio');
+  return !project.cinematography && (!project.webScene || (project.webScene.camera === 'studio' && project.webScene.cameraSpace !== '2d'));
 }
 
 export function hasSceneCamera(project: CameraSource, id: string) {

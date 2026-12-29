@@ -28,6 +28,8 @@ export default {
   "web.key": "添加关键帧",
   "web.start": "开始 (ms)",
   "web.trim": "源区间",
+  "web.canvasCamera": "二维取景",
+  "web.canvasLayer": "绘制层级",
   "web.visible": "可见",
   "web.position": "位置",
   "web.rotation": "旋转",

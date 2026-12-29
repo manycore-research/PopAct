@@ -86,10 +86,10 @@ function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: str
         createHash('sha256').update(scene.webSource).digest('hex') !== scene.webScene.sourceHash)
       throw new Error('Invalid Web project source.');
     webAssets(scene);
-    const error = webBindingError(scene);
-    if (error) throw new Error(error);
     scene.webOverrides ??= recoverWebOverrides(scene.webScene, scene.webSource);
   }
+  const bindingError = webBindingError(scene);
+  if (bindingError) throw new Error(bindingError);
   const resources = new Set(scene.assetResources?.map(resource => resource.resourceId));
   if (resources.size !== (scene.assetResources?.length ?? 0) ||
       scene.assetInstances?.some(instance => !resources.has(instance.resourceId)))
