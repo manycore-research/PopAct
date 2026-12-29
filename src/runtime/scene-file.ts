@@ -7,6 +7,8 @@ import type { ModelGeometry, ModelObject, ModelPart, ModelScene } from '../share
 import type { ShootingCamera } from '../shared/cinematography';
 import { camera, cameraTransform, cameraViewFromTransform, dimensions, geometry, localId, poseKeys, ref, shot, track, vector } from './scene-coordinates';
 import type { Block, Scene, SceneFile, Surface, Table } from '../shared/scene-file';
+import { webProjectState } from '../shared/web-scene';
+import { applyWebOverrides, readWebDeclaration, recoverWebOverrides } from './web-scene-state';
 
 function table<T>(): Table<T> { return Object.create(null); }
 
@@ -73,13 +75,17 @@ function modelBlocks(model: ModelObject): ModelBlocks {
 }
 
 export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject, ModelBlocks>): SceneFile {
-  const { schemaVersion, projectId, name, revision, boxes, modeling, island, cinematography, ...extensions } = project;
+  const { schemaVersion, projectId, name, revision, boxes, modeling, island, cinematography, webScene, webOverrides, ...extensions } = project;
+  const overrides = webOverrides ?? (webScene && extensions.webSource && recoverWebOverrides(webScene, extensions.webSource));
+  const web = webScene && (overrides ? {
+    webState: { sourceHash: webScene.sourceHash, ...(overrides.length > 0 && { overrides }) }
+  } : { webScene });
   const scene: Scene = { collection: 'root', environment: environment(project) };
   const members: string[] = [];
   const file: SceneFile = {
     schemaVersion: 2, projectId, name, revision, activeScene: 'main', scenes: { main: scene },
     collections: { root: { objects: members } }, objects: table(), meshes: table(), materials: table(),
-    cameras: table(), actions: table(), ...(Object.keys(extensions).length > 0 && { extensions })
+    cameras: table(), actions: table(), ...(web || Object.keys(extensions).length > 0 ? { extensions: { ...extensions, ...web } } : {})
   };
   function object(id: string, block: Block) {
     if (Object.hasOwn(file.objects, id)) throw new Error('Duplicate scene block: ' + id);
@@ -139,8 +145,12 @@ export class ProjectEncoder {
     return '{' + fields.join(',') + '}';
   }
 
-  encode(project: StudioProject) {
+  encode(project: StudioProject, webSourceRef?: string) {
     const { objects, meshes, actions, ...header } = encodeScene(project, this.models);
+    if (webSourceRef !== undefined && header.extensions) {
+      delete header.extensions.webSource;
+      header.extensions.webSourceRef = webSourceRef;
+    }
     return JSON.stringify(header).slice(0, -1) + ',"objects":' + this.blockTable(objects)
       + ',"meshes":' + this.blockTable(meshes) + ',"actions":' + this.blockTable(actions) + '}';
   }
@@ -171,7 +181,7 @@ const envelope = z.strictObject({
 
 export function decodeScene(value: unknown): StudioProject {
   const file = envelope.parse(value) as unknown as SceneFile;
-  for (const reserved of ['boxes', 'island', 'modeling', 'cinematography', 'schemaVersion', 'projectId', 'name', 'revision']) {
+  for (const reserved of ['boxes', 'island', 'modeling', 'cinematography', 'schemaVersion', 'projectId', 'name', 'revision', 'webOverrides']) {
     if (file.extensions && Object.hasOwn(file.extensions, reserved)) throw new Error('Reserved project extension: ' + reserved);
   }
   const scene = lookup(file.scenes, file.activeScene);
@@ -182,8 +192,16 @@ export function decodeScene(value: unknown): StudioProject {
     Object.keys(file.collections).length !== 1 || Object.keys(file.scenes).length !== 1)
     throw new Error('Invalid scene collection');
   const { kind, ...settings } = scene.environment;
-  const project: StudioProject = { ...file.extensions, schemaVersion: 1, projectId: file.projectId, revision: file.revision,
+  const { webState, ...extensions } = file.extensions ?? {};
+  const project: StudioProject = { ...extensions, schemaVersion: 1, projectId: file.projectId, revision: file.revision,
     name: file.name, boxes: [] };
+  if (webState !== undefined) {
+    if (project.webScene !== undefined || typeof project.webSource !== 'string') throw new Error('Invalid stored Web project.');
+    const { sourceHash, overrides = [] } = webProjectState.parse(webState);
+    const { manifest } = readWebDeclaration(project.webSource);
+    project.webScene = applyWebOverrides({ ...manifest, sourceHash }, overrides);
+    project.webOverrides = overrides;
+  }
   if (kind === 'modeling') project.modeling = { ...settings, objects: [] } as ModelScene;
   else if (kind === 'island') project.island = { ...settings, objects: [] } as IslandScene;
   else if (kind !== 'boxes') throw new Error('Unknown scene environment');

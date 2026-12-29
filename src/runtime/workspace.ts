@@ -1,23 +1,25 @@
 import { softboxTimeRange } from '../shared/softbox-motion';
 import type { BuildOutcome, BuildProgress, SceneBuildTask } from '../shared/scene-build';
 import { objectTimelineEnd } from '../shared/object-animation';
-import { defaultCameraId, shotRanges, timelineDuration, visibleShotRanges } from '../shared/cinematography';
+import { hasSceneCamera, shotRanges, timelineDuration, visibleShotRanges } from '../shared/cinematography';
+import { mergeWebSource, readWebScene, writeWebSourceCopy } from './web-scene-import';
 import { randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { mkdir, readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assignEditorIds, createLocalProject } from './project-library';
 import { UnopenedScenes } from './unopened-scenes';
+import { summarizeProject } from './project-summary';
 import { ProjectSummaryCache } from './project-summary-cache';
 import { importProjectPackage, writeProjectPackage } from './project-package';
 import { ProjectAgentChats, type AgentChat } from './project-agent-chat';
 import {
-  summarizeProject, type ProjectSummary, type StudioProject, type DisplayedProject,
+  type ProjectSummary, type StudioProject, type DisplayedProject,
   type Framing, type TimelinePreview, type ProjectTemplate, type ViewPreset, selectableObjects
 } from '../shared/project';
 import { glbMaterialSelection } from './glb-material';
 import { createProject, projectAspectEdit, updateScene, type SceneEdit } from './edit';
-import { copyPinnedGlbs, copyProjectGlbs, pinProjectGlbs, readProjectGlb, removeProjectGlbs } from './project-resources';
+import { copyPinnedGlbs, copyProjectGlbs, pinProjectGlbs, readProjectGlb, removeProjectResources } from './project-resources';
 import { WorkspaceProjectFiles } from './workspace-project-files';
 import {
   prepareWorkspaceEdit, nextRevision, StudioError, type EditResult, type StoredProject
@@ -50,6 +52,10 @@ export class Workspace {
     if (!path || this.current?.projectId !== projectId)
       throw new StudioError('project_conflict', 'The active project changed.');
     return path;
+  }
+
+  snapshotForWebVideo(id: string, revision: number) {
+    if (this.current?.webScene) return this.snapshotForVideo(id, revision)?.scene;
   }
 
   snapshotForVideo(projectId: string, revision: number) {
@@ -327,7 +333,7 @@ export class Workspace {
         this.current = null;
         this.changed(null);
       }
-      await removeProjectGlbs(file.path);
+      await removeProjectResources(file.path);
       await this.agentChats.remove(id);
     });
   }
@@ -386,7 +392,81 @@ export class Workspace {
     return snapshot.project;
   }
 
+  webProbe?: (project: StudioProject) => Promise<void>;
+
+  async importWebSource(path: string, dryRun: boolean, name?: string) {
+    const project = await readWebScene(path, name);
+    const probe = project.webScene?.mode === 'preview' ? undefined : this.webProbe;
+    await probe?.(project);
+    if (dryRun) return { webScene: project.webScene, runtimeVerified: !!probe };
+    return this.importWebProject(project);
+  }
+
+  async getWebSource(id: string, revision: number, buildId?: string) {
+    const current = await this.run(() => this.readBuildProject(id, buildId));
+    if (current.revision !== revision)
+      throw new StudioError('revision_conflict', 'Read the latest Web scene.');
+    if (!current.webScene || current.webSource === undefined)
+      throw new StudioError('invalid_input', 'Expected Web project.');
+    const copy = await writeWebSourceCopy(current.webSource);
+    return { projectId: id, revision, sourceHash: current.webScene.sourceHash, ...copy };
+  }
+
+  async updateWebSource(id: string, revision: number, requestId: string, path: string, buildId?: string) {
+    const source = await readWebScene(path);
+    const hash = source.webScene!.sourceHash;
+    const current = await this.run(() => this.readBuildProject(id, buildId));
+    const previous = current.editReceipts?.find(r => r.requestId === requestId);
+    if (previous?.hash === hash) return previous.result;
+    if (previous || revision !== current.revision)
+      throw new StudioError('revision_conflict', 'Read the latest Web scene.');
+    const next: StoredProject = mergeWebSource(current, source);
+    next.revision = nextRevision(current);
+    await this.webProbe?.(next);
+    return this.run(async () => {
+      const latest = await this.readBuildProject(id, buildId);
+      const receipt = latest.editReceipts?.find(item => item.requestId === requestId);
+      if (receipt?.hash === hash) return receipt.result;
+      if (latest.revision !== revision) throw new StudioError('revision_conflict', 'Web scene changed during validation.');
+      const result = { projectId: id, revision: next.revision, savedPath: this.files.get(id)!.path,
+        objectIds: next.webScene!.objects.map(o => o.objectId) };
+      next.editReceipts = [...(current.editReceipts ?? []), { requestId, hash, result }];
+      await this.commit(next, [...this.past.slice(1 - historyLimit), publicScene(current)], []);
+      return result;
+    });
+  }
+
+  webDocument(hash: string) {
+    if (this.current?.webScene?.sourceHash === hash) return this.current;
+  }
+
+  webCoverDocument(id: string, sourceHash: string) {
+    return this.run(async () => {
+      const current = this.webDocument(sourceHash);
+      if (current?.projectId === id) return current;
+      // The editor may already be switching projects when its exit cover arrives.
+      const path = this.files.get(id)?.path;
+      const saved = path && await this.readIndexedProject(id, path);
+      if (saved && saved.webScene?.sourceHash === sourceHash) return saved;
+    });
+  }
+
+  importWebProject(project: StudioProject, draftTabKey?: string) {
+    return this.run(async () => {
+      const path = join(this.directory, project.projectId + '.json');
+      const file = await this.projectFiles.save(path, project).catch(async error => {
+        await removeProjectResources(path);
+        throw error;
+      });
+      await this.index(path, project, file);
+      this.displayProject(project, draftTabKey);
+      return this.projectSummary(project.projectId);
+    });
+  }
+
   importProjectFile(source: string, draftTabKey?: string) {
+    if (/\.html?$/i.test(source))
+      return readWebScene(source).then(project => this.importWebProject(project, draftTabKey));
     return this.run(async () => {
       const { project, path, file } = await importProjectPackage(source, this.directory);
       await this.index(path, project, file);
@@ -408,7 +488,7 @@ export class Workspace {
       try {
         file = await this.projectFiles.save(path, project);
       } catch (error) {
-        if (resources.length) await removeProjectGlbs(path);
+        if (resources.length || project.webScene) await removeProjectResources(path);
         throw error;
       }
       await this.index(path, project, file);
@@ -419,6 +499,13 @@ export class Workspace {
   private displayed(): DisplayedProject | null {
     if (!this.current) return null;
     const scene: DisplayedProject = publicScene(this.current);
+    delete scene.webSource;
+    delete scene.webOverrides;
+    if (scene.webScene) {
+      const { webRenderer, webRenderers } = this.projectSummary(scene.projectId);
+      scene.webRenderer = webRenderer;
+      scene.webRenderers = webRenderers;
+    }
     if (this.activeChat) scene.agent = this.activeChat.agent;
     if (this.activeChat?.agent === 'Codex') scene.hasCodexChat = true;
     if (this.generation.has(scene.projectId)) scene.generating = true;
@@ -456,13 +543,15 @@ export class Workspace {
 
   buildScene(id: string, taskId?: string) {
     return this.run(async () => this.current?.projectId === id ? this.displayed()! :
-      { ...publicScene(await this.readBuildProject(id, taskId)), generating: true });
+      { ...publicScene(await this.readBuildProject(id, taskId)), webSource: undefined, webOverrides: undefined, generating: true });
   }
 
   setView(id: string, preset: ViewPreset, framing?: Framing) {
     return this.run(async () => {
       if (this.current?.projectId !== id)
         throw new StudioError('project_conflict', 'Read the active scene before changing its view.');
+      if (this.current.webScene && this.current.webScene.camera !== 'studio')
+        throw new StudioError('invalid_input', 'View presets require a studio Web camera.');
       this.requestedTimeline = undefined;
       this.requestedView = { preset, ...(framing && { framing }), sequence: ++this.viewSequence };
       this.changed(this.displayed(), 'interaction');
@@ -478,7 +567,9 @@ export class Workspace {
       const ranges = sequence ? visibleShotRanges(shotRanges(sequence.shots), sequence.cameras) : [];
       const model = this.current.modeling;
       const lights = softboxTimeRange(model?.softboxes, sequence?.objects);
-      const duration = Math.max(timelineDuration(ranges), objectTimelineEnd(sequence?.objects), lights?.endMs ?? 0);
+      if (this.current.webScene && (this.current.webScene.mode === 'preview' || preview.timeMs > this.current.webScene.durationMs))
+        throw new StudioError('invalid_input', 'Web scene does not support this time.');
+      const duration = this.current.webScene?.durationMs ?? Math.max(timelineDuration(ranges), objectTimelineEnd(sequence?.objects), lights?.endMs ?? 0);
       if (preview.playing && (!duration || preview.timeMs > duration))
         throw new StudioError('invalid_input', 'Choose a time within the visible timeline.');
       this.requestedTimeline = { ...preview, revision, sequence: ++this.viewSequence };
@@ -492,9 +583,7 @@ export class Workspace {
       if (this.current?.projectId !== id)
         throw new StudioError('project_conflict', 'The active project changed.');
       this.assertEditable(id);
-      const cameras = this.current.cinematography?.cameras;
-      const exists = cameras ? cameras.some(camera => camera.id === cameraId) : cameraId === defaultCameraId;
-      if (!exists)
+      if (!hasSceneCamera(this.current, cameraId))
         throw new StudioError('unknown_camera', 'Unknown camera: ' + cameraId);
       this.selection = [];
       this.selectedMaterial = undefined;
@@ -651,7 +740,7 @@ export class Workspace {
     this.past = past;
     this.future = future;
     const cameraId = this.requestedCameraSelection?.id;
-    if (cameraId && !(next.cinematography?.cameras.some(camera => camera.id === cameraId) ?? (cameraId === defaultCameraId))) {
+    if (cameraId && !hasSceneCamera(next, cameraId)) {
       this.requestedCameraSelection = { id: null, sequence: ++this.viewSequence };
       this.timelineSelectionId = undefined;
     }

@@ -1,3 +1,5 @@
+import { applyWebEdit, bindWebPlacements } from './web-scene-edit';
+import { webBindingError } from '../shared/web-scene';
 import { planCameraShots } from './template-camera';
 import { canPaceCameraShot, paceCameraShot } from '../shared/camera-pacing';
 import { aspectRatio, aspectSequence, defaultProjectAspect, inheritProjectAspect } from '../shared/shot-aspect';
@@ -275,7 +277,7 @@ export async function prepareWorkspaceEdit(
 ) {
   const hash = createHash('sha256').update(JSON.stringify(edit)).digest('hex');
   const generationTaskId = edit.addAssetInstances?.generationTaskId;
-  if (generationTaskId && (edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
+  if (generationTaskId && (edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
       edit.environment || edit.cinematography || edit.shotChanges || edit.renderer))
     throw new StudioError('invalid_input', 'Place a generated model in a separate scene edit.');
   const receipt = current.editReceipts?.find(item => item.requestId === edit.requestId);
@@ -358,7 +360,7 @@ export async function prepareWorkspaceEdit(
       (edit.expectedSelectedObjectId && edit.expectedSelectedObjectId !== selectedObjectId) ||
       (edit.expectedSelectedObjectIds && !isDeepStrictEqual(edit.expectedSelectedObjectIds, selection)))
     throw new StudioError('selection_conflict', 'Selection changed. Read the active scene again.');
-  if (!edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
+  if (!edit.webChanges && !edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
     throw new StudioError('invalid_input', 'Provide changes, addObjects or environment.');
   const removed = new Set([...(edit.removeAssetInstances ?? []), ...(edit.removeObjects ?? [])]);
   if (edit.removeObjects) {
@@ -412,7 +414,12 @@ export async function prepareWorkspaceEdit(
   if (edit.cinematography) next.cinematography = current.cinematography
     ? detachEditedTransitions(current.cinematography, edit.cinematography, sceneTargets(current)) : edit.cinematography;
   const removedBindings: RemovedBindings = new Map();
-  let modified: string[] = [];
+  let modified: string[];
+  try { modified = applyWebEdit(next, edit); }
+  catch (error) {
+    throw new StudioError('invalid_input', error instanceof Error ? error.message : 'Invalid Web edit.');
+  }
+  if (next.webScene) edit.changes = undefined;
   if (edit.changes || edit.environment || edit.addObjects || edit.addModels || edit.renderer) {
     if (next.modeling) {
       next.modeling = { ...next.modeling, objects: [...next.modeling.objects] };
@@ -437,7 +444,16 @@ export async function prepareWorkspaceEdit(
   }
   if ((removed.size || removedBindings.size) && next.cinematography)
     next.cinematography = removeBindings(next.cinematography, removed, removedBindings);
-  if (edit.addAssetInstances) {
+  if (edit.addAssetInstances && next.webScene) {
+    if (!readLocalAsset) throw new StudioError('unavailable', 'The local asset library is unavailable.');
+    const bytes = await readLocalAsset(edit.addAssetInstances.localAssetId);
+    try {
+      modified.push(...bindWebPlacements(next, edit.addAssetInstances, bytes));
+    } catch (error) {
+      throw new StudioError('invalid_input', error instanceof Error ? error.message : 'Invalid Web placement.');
+    }
+  } else if (edit.addAssetInstances) {
+    if (edit.addAssetInstances.webObjectIds) throw new StudioError('invalid_input', 'Expected a Web project.');
     const { localAssetId, instances: placements } = edit.addAssetInstances;
     if (!readLocalAsset) throw new StudioError('unavailable', 'The local asset library is unavailable.');
     const resource = await storeProjectGlb(savedPath, await readLocalAsset(localAssetId));
@@ -455,7 +471,9 @@ export async function prepareWorkspaceEdit(
     next.assetResources = next.assetResources?.filter(resource => used.has(resource.resourceId));
     modified.push(...changedInstances);
   }
-  if (edit.expectedSelectedObjectIds && !edit.cinematography && next.cinematography?.objects) {
+  // Web shot patches expand into cinematography above while retaining the saved object tracks.
+  const replacesObjectTracks = edit.cinematography && !(next.webScene && edit.shotChanges);
+  if (edit.expectedSelectedObjectIds && !replacesObjectTracks && next.cinematography?.objects) {
     const before = new Map(sceneObjects(current).map(object => [object.objectId, object]));
     const after = new Map(sceneObjects(next).map(object => [object.objectId, object]));
     const moved = new Set(modified);
@@ -506,6 +524,8 @@ export async function prepareWorkspaceEdit(
     next.cinematography = connectNewOverheadShots(next, current.cinematography,
       aspectRatio(next.projectAspect ?? defaultProjectAspect));
   }
+  const bindingError = webBindingError(next);
+  if (bindingError) throw new StudioError('invalid_input', bindingError);
   const sceneChanged = !isDeepStrictEqual(current, next);
   if (!validActionBindings(next))
     throw new StudioError('invalid_input', 'The action clip must reference an action on its character.');

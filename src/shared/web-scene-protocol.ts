@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import type { WebObject } from './web-scene';
+import type { CameraView } from './project';
+
+export interface WebFrame {
+  revision: number;
+  timeMs: number;
+  objects: WebObject[];
+  actions: { objectId: string; actionId: string; localMs: number; progress: number }[];
+  view?: CameraView;
+  follow?: { id: string; position: CameraView['target'] };
+  lookAt?: string;
+  camera: 'page' | 'studio' | 'offset';
+  selectedId?: string;
+  /** Only set in the inspector's isolated rendering session. */
+  previewObjectId?: string;
+}
+
+export type WebPreviewSize = { width: number; height: number };
+
+const point = z.tuple([z.number(), z.number(), z.number()]);
+
+export const webReply = z.strictObject({
+  version: z.literal(1), session: z.string().min(1), requestId: z.int().nonnegative(),
+  type: z.enum(['scene.ready', 'frame.ready', 'scene.picked', 'scene.error']),
+  objectId: z.string().max(128).nullable().optional(), message: z.string().max(500).optional(),
+  previewType: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/).optional(),
+  previewCamera: z.boolean().optional(),
+  previewResize: z.boolean().optional(),
+  previewBox: z.tuple([point, point]).optional(),
+  bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional()
+});
+export type WebReply = z.infer<typeof webReply>;

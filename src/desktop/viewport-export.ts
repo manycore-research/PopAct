@@ -3,7 +3,16 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ViewportCapture } from '../shared/project';
 
-import type { VideoFrameRequest } from '../shared/video-export';
+import type { VideoFrameRequest, VideoRenderTiming } from '../shared/video-export';
+
+export interface CapturedViewportFrame {
+  png: Buffer;
+  width: number;
+  height: number;
+  renderedAt: number;
+  particleLayer?: Buffer;
+  timing?: Partial<VideoRenderTiming> & { unpackMs?: number };
+}
 
 export class ViewportExporter {
   private pending = new Map<string, (result?: ViewportCapture, failure?: string) => void>();
@@ -15,7 +24,7 @@ export class ViewportExporter {
     for (const id of [...this.pending.keys()]) this.complete(id, undefined, failure);
   }
 
-  async capture(projectId: string, revision: number, shot?: VideoFrameRequest) {
+  async capture(projectId: string, revision: number, shot?: VideoFrameRequest): Promise<CapturedViewportFrame> {
     const id = randomUUID();
     const frame = await new Promise<ViewportCapture>((resolve, reject) => {
       this.pending.set(id, (result, failure) => {
@@ -46,7 +55,7 @@ export class ViewportExporter {
     return this.save(projectId, revision, await this.capture(projectId, revision));
   }
 
-  async save(projectId: string, revision: number, frame: Awaited<ReturnType<ViewportExporter['capture']>>) {
+  async save(projectId: string, revision: number, frame: CapturedViewportFrame) {
     const { png, renderedAt, width, height } = frame;
     const id = randomUUID();
     await mkdir(this.directory,{recursive:true});

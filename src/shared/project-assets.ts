@@ -15,7 +15,11 @@ const transform = z.strictObject({
   scale: instanceScale.default([1, 1, 1])
 });
 export const addAssetInstances = z.strictObject({ localAssetId, generationTaskId: z.string().min(1).max(256).optional(),
-  instances: z.array(transform).min(1).max(128) });
+  instances: z.array(transform).min(1).max(128),
+  webObjectIds: z.array(z.string().min(1).max(128)).min(1).max(128).optional()
+    .describe('For Web scenes, bind each placement to an existing object with the same offline GLB, in instance order.')
+}).refine(({ instances, webObjectIds }) => !webObjectIds || (webObjectIds.length === instances.length &&
+  new Set(webObjectIds).size === webObjectIds.length), 'Expected one unique Web object per placement.');
 export const assetInstance = transform.extend({ rotation: point3, scale: instanceScale, objectId: z.string().min(1), resourceId, localAssetId,
   cloudMaterials: savedCloudMaterials.optional() }).refine(instance =>
   !instance.cloudMaterials?.some(item => item.resourceId !== instance.resourceId), 'Cloud material mapping belongs to a different GLB');

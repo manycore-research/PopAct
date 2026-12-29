@@ -4,12 +4,14 @@ import { mkdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { ProjectSummary } from '../shared/project';
+import { webRenderer, webRendererList } from '../shared/web-scene';
 import { writeAtomicText } from './project-library';
 import { scanProjects } from './scan-projects';
 
 const summarySchema = z.object({
   projectId: z.string().regex(/^[a-zA-Z0-9_-]+$/), name: z.string(), revision: z.int().nonnegative(),
-  objectCount: z.int().nonnegative(), updatedAt: z.int()
+  objectCount: z.int().nonnegative(), updatedAt: z.int(),
+  webRenderer: webRenderer.optional(), webRenderers: webRendererList.optional()
 });
 
 function fingerprint(file: Stats) {
@@ -21,7 +23,7 @@ function fingerprint(file: Stats) {
 export class ProjectSummaryCache {
   private directory: string;
   constructor(library: string) {
-    this.directory = join(library, '.project-summaries-v1');
+    this.directory = join(library, '.project-summaries-v3');
   }
 
   private entry(path: string) {

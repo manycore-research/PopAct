@@ -1,3 +1,4 @@
+import { ProjectTypeLabel } from './project-type-label';
 import { useLanguage } from './language';
 import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../shared/project';
@@ -69,7 +70,11 @@ const ProjectCard = memo(function ProjectCard({ project, name, updatedLabel, sel
     <div className="workspace-card-info mt-2 px-1">
       {selected === undefined ? <InlineProjectName project={project} placement="card" />
         : <span title={name} className="line-clamp-2 text-sm font-bold wrap-break-word">{name}</span>}
-      <p className="pointer-events-none text-xs text-muted-foreground">{t('projects.partCount', { count: project.objectCount })}</p>
+      <p className="pointer-events-none text-xs text-muted-foreground">
+        {t('projects.partCount', { count: project.objectCount })}
+        <span aria-hidden="true"> · </span>
+        <ProjectTypeLabel project={project} />
+      </p>
       <time className="pointer-events-none text-xs tabular-nums text-muted-foreground" dateTime={new Date(project.updatedAt).toISOString()}>{updatedLabel}</time>
       {selected === undefined && <WorkspaceCardMenu name={name} actions={[
         { label: t('render.gallery'), icon: ImageIcon, onSelect: () => onGallery(project.projectId) },

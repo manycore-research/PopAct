@@ -1,0 +1,364 @@
+import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
+import type { WebFrameMessage } from '../shared/web-frame-message';
+import type { WebScene } from '../shared/web-scene';
+
+type AsyncResult = void | Promise<void>;
+type Bounds = [number, number, number, number];
+type Binding = (object: WebFrame['objects'][number], frame: WebFrame) => AsyncResult;
+interface ThreeNode {
+  type?: string;
+  isLight?: boolean;
+  isScene?: boolean;
+  children: ThreeNode[];
+  layers: { mask: number };
+  visible: boolean;
+  parent?: ThreeNode;
+  position: { set(...args: number[]): void };
+  updateMatrixWorld(): void;
+  rotation: { set(...args: number[]): void };
+  scale: { set(...args: number[]): void };
+}
+interface ThreeScene extends ThreeNode {
+  background: unknown;
+  environment: unknown;
+  fog: unknown;
+  onBeforeRender(...args: unknown[]): void;
+  add(...nodes: ThreeNode[]): void;
+  remove(...nodes: ThreeNode[]): void;
+}
+interface ThreeAPI {
+  Color: new (color: number) => unknown;
+  AmbientLight: new (color: number, intensity: number) => ThreeNode;
+  DirectionalLight: new (color: number, intensity: number) => ThreeNode;
+  Raycaster: new () => {
+    setFromCamera(point: { x: number; y: number }, camera: unknown): void;
+    intersectObjects(nodes: ThreeNode[], recursive: boolean): { object?: ThreeNode }[];
+  };
+  Box3: new () => { setFromObject(node: ThreeNode): {
+    min: Record<string, number>; max: Record<string, number>; isEmpty(): boolean
+  } };
+  Vector3: new (x: number, y: number, z: number) => { project(camera: unknown): { x: number; y: number } };
+}
+interface WebAdapter {
+  target?(id: string, frame: WebFrame): number[] | undefined;
+  pick?(x: number, y: number): string | null;
+  bounds?(id: string): Bounds | undefined;
+  reset?(): AsyncResult;
+  step?(timeMs: number, deltaMs: number): AsyncResult;
+  ready?(): AsyncResult;
+  resizePreview?(width: number, height: number): AsyncResult;
+  renderAt(timeMs: number, frame: WebFrame): AsyncResult;
+  dispose?(): void;
+}
+
+// This function is injected before author scripts in an opaque-origin sandbox.
+// Keep all runtime dependencies inside it so the same SDK works offline.
+export function installWebSDK(mode: WebScene['mode']) {
+  let adapter: WebAdapter | undefined;
+  let session = '';
+  let tick = -1;
+  let revision = -1;
+  let failed = '';
+  let objectState: WebFrame['objects'] = [];
+  let objectRevision: number | undefined;
+  let previewSize: WebPreviewSize | undefined;
+  let resources: Map<string, string> | undefined;
+  const ready = new Promise<void>(resolve => window.addEventListener('load', () => resolve(), { once: true }));
+  const errorText = (error: unknown) => String(error).slice(0, 500);
+  function send(requestId: number, type: string, fields = {}) {
+    window.parent.postMessage({ version: 1, session, requestId, type, ...fields }, '*');
+  }
+  function fail(error: unknown) {
+    failed = errorText(error);
+    if (session) send(0, 'scene.error', { message: failed });
+  }
+  function frameFromMessage(input: WebFrameMessage): WebFrame {
+    if ('objectUpdates' in input) {
+      if (objectRevision !== input.frame.revision) throw new Error('Missing Web frame baseline.');
+      for (const [index, fields] of input.objectUpdates) {
+        if (!objectState[index]) throw new Error('Unknown Web frame object.');
+        objectState[index] = { ...objectState[index], ...fields };
+      }
+    } else {
+      objectRevision = input.frame.revision;
+      objectState = input.frame.objects;
+    }
+    // Author callbacks receive a fresh frame. Their mutations must not leak into subsequent samples.
+    const objects = objectState.map(object => {
+      const copy = { ...object };
+      for (const key of ['position', 'rotation', 'scale', 'size'] as const) {
+        if (object[key]) copy[key] = [...object[key]];
+      }
+      if (object.properties) copy.properties = object.properties.map(property => ({ ...property }));
+      if (object.actions) copy.actions = object.actions.map(action => ({ ...action }));
+      return copy;
+    });
+    return { ...input.frame, objects };
+  }
+  window.addEventListener('error', event => fail(event.message || 'Resource load failed'), true);
+  window.addEventListener('unhandledrejection', event => fail(event.reason));
+  window.addEventListener('webglcontextlost', () => fail('WebGL context lost'), true);
+  window.addEventListener('pagehide', () => adapter?.dispose?.(), { once: true });
+  const actions = new Map<string, (action: WebFrame['actions'][number] | null) => AsyncResult>();
+  const bindings = new Map<string, Binding>();
+  const nodes = new Map<string, ThreeNode>();
+  const ids = new Map<ThreeNode, string>();
+  let pick: WebAdapter['pick'];
+  let bounds: ((id: string, box?: number[][]) => Bounds | undefined) | undefined;
+  let previewBox: ((id: string) => number[][] | undefined) | undefined;
+  let isolate: ReturnType<typeof threePreview> | undefined;
+  function threePreview(THREE: ThreeAPI) {
+    let lights: ThreeNode[] | undefined;
+    return (node: ThreeNode) => {
+      let root = node;
+      while (root.parent && !root.isScene) root = root.parent;
+      if (!root.isScene) return;
+      const scene = root as ThreeScene;
+      const before = scene.onBeforeRender;
+      const hidden: ThreeNode[] = [];
+      const masks = new Map<ThreeNode, number>();
+      let saved: Pick<ThreeScene, 'background' | 'environment' | 'fog'> | undefined;
+      // Wait for renderAt to animate the scene, including any updates to fog and sky.
+      scene.onBeforeRender = function (...args) {
+        before.apply(this, args);
+        if (saved) return;
+        saved = { background: scene.background, environment: scene.environment, fog: scene.fog };
+        scene.background = new THREE.Color(0xf4f4f5);
+        scene.environment = null;
+        scene.fog = null;
+        // Keep parent transforms, but exclude their own geometry and unbound siblings.
+        for (let child = node; child !== scene && child.parent; child = child.parent) {
+          const parent = child.parent;
+          if (parent !== scene) {
+            masks.set(parent, parent.layers.mask);
+            parent.layers.mask = 0;
+          }
+          for (const other of parent.children) {
+            if (other === child || !other.visible) continue;
+            hidden.push(other);
+            other.visible = false;
+          }
+        }
+        if (!lights) {
+          const key = new THREE.DirectionalLight(0xffffff, 2);
+          key.position.set(4, 6, 5);
+          // Three updates world matrices before invoking the scene hook.
+          key.updateMatrixWorld();
+          lights = [new THREE.AmbientLight(0xffffff, 1.8), key];
+        }
+        scene.add(...lights);
+      };
+      return () => {
+        scene.onBeforeRender = before;
+        if (!saved) return;
+        if (lights) scene.remove(...lights);
+        Object.assign(scene, saved);
+        for (const other of hidden) other.visible = true;
+        for (const [parent, mask] of masks) parent.layers.mask = mask;
+      };
+    };
+  }
+
+  function previewType(id: string) {
+    const node = nodes.get(id);
+    if (!node) return 'custom';
+    if (node.isLight) return 'light';
+    return node.type && /^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/.test(node.type) ? node.type.toLowerCase() : 'object3d';
+  }
+  function bindObject(id: string, update: Binding) {
+    if (bindings.has(id)) throw new Error('Duplicate object binding: ' + id);
+    bindings.set(id, update);
+  }
+  window.addEventListener('click', event => {
+    const hit = adapter?.pick ?? pick;
+    if (session && hit) send(0, 'scene.picked', { objectId: hit(event.clientX / innerWidth, event.clientY / innerHeight) });
+  });
+  type CameraBinding = (view: NonNullable<WebFrame['view']>, frame: WebFrame) => AsyncResult;
+  let cameraBinding: CameraBinding | undefined;
+  const sdk = {
+    bindCamera(apply: CameraBinding) {
+      cameraBinding = apply;
+    },
+    bindObject,
+    bindAction(objectId: string, actionId: string, apply: (typeof actions extends Map<string, infer T> ? T : never)) {
+      actions.set(JSON.stringify([objectId, actionId]), apply);
+    },
+    three(THREE: ThreeAPI, camera: {
+      position: ThreeNode['position']; fov: number; lookAt(...point: number[]): void; updateProjectionMatrix(): void;
+      up?: ThreeNode['position'];
+    }) {
+      isolate = threePreview(THREE);
+      cameraBinding = (view, frame) => {
+        if (frame.camera !== 'studio') return;
+        const yaw = view.yaw * Math.PI / 180;
+        const pitch = view.pitch * Math.PI / 180;
+        const radius = view.distance * Math.cos(pitch);
+        const [x, y, z] = view.target;
+        camera.position.set(x + radius * Math.sin(yaw), y + view.distance * Math.sin(pitch), z + radius * Math.cos(yaw));
+        camera.up?.set(...(view.up ?? [0, 1, 0]));
+        camera.lookAt(...view.target);
+        camera.fov = view.fov ?? 45;
+        camera.updateProjectionMatrix();
+      };
+      const ray = new THREE.Raycaster();
+      pick = (x, y) => {
+        ray.setFromCamera({ x: x * 2 - 1, y: 1 - y * 2 }, camera);
+        for (const hit of ray.intersectObjects([...nodes.values()], true)) {
+          let id: string | undefined;
+          let node = hit.object;
+          for (; node?.visible; node = node.parent) id ??= ids.get(node);
+          if (!node && id) return id;
+        }
+        return null;
+      };
+      previewBox = id => {
+        const node = nodes.get(id);
+        if (!node) return;
+        const box = new THREE.Box3().setFromObject(node);
+        if (box.isEmpty()) return;
+        return [box.min, box.max].map(p => [p.x, p.y, p.z]);
+      };
+      bounds = (id, box = previewBox?.(id)) => {
+        if (!nodes.get(id)?.visible) return;
+        if (!box) return;
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (const [x] of box) for (const [, y] of box) {
+          for (const [, , z] of box) {
+            const point = new THREE.Vector3(x, y, z).project(camera);
+            xs.push((point.x + 1) / 2);
+            ys.push((1 - point.y) / 2);
+          }
+        }
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      };
+      return (id: string, node: ThreeNode) => {
+        bindObject(id, object => {
+          node.visible = object.visible;
+          if (!object.transform) return;
+          node.position.set(...object.position);
+          node.rotation.set(...object.rotation.map(value => value * Math.PI / 180));
+          node.scale.set(...object.scale);
+        });
+        nodes.set(id, node);
+        ids.set(node, id);
+      };
+    },
+    version: 1,
+    gsap(timeline: { pause(): void; seek(seconds: number): void }) {
+      timeline.pause();
+      return (timeMs: number) => timeline.seek(timeMs / 1000);
+    },
+    mixer(mixer: { setTime(seconds: number): void }) {
+      return (timeMs: number) => mixer.setTime(timeMs / 1000);
+    },
+    register(value: WebAdapter) {
+      if (adapter || typeof value?.renderAt !== 'function') throw new Error('Expected one renderAt adapter.');
+      adapter = value;
+    },
+    resource(path: string) {
+      if (!resources) {
+        const data = document.getElementById('popact-resources')?.textContent;
+        resources = new Map<string, string>(JSON.parse(data || '[]'));
+      }
+      const url = resources.get(path);
+      if (!url) throw new Error('Missing resource: ' + path);
+      return url;
+    }
+  };
+  Object.defineProperty(window, 'PopAct', { value: sdk });
+  window.addEventListener('message', async event => {
+    const input = event.data;
+    if (event.source !== window.parent || input?.version !== 1 || !input.session) return;
+    if (!session && input.type === 'scene.init') session = input.session;
+    if (input.session !== session) return;
+    const id = input.requestId;
+    try {
+      await ready;
+      if (failed) throw new Error(failed);
+      if (input.type === 'scene.init') {
+        if (!adapter && mode !== 'preview') throw new Error('Missing PopAct.register().');
+        await adapter?.ready?.();
+        await document.fonts.ready;
+        send(id, 'scene.ready', adapter?.resizePreview ? { previewResize: true } : {});
+      } else if (input.type === 'scene.pick') {
+        const hit = adapter?.pick ?? pick;
+        send(id, 'scene.picked', { objectId: hit?.(input.x, input.y) ?? null });
+      } else if (input.type === 'frame.render') {
+        const frame = frameFromMessage(input);
+        const size: WebPreviewSize | undefined = input.previewSize;
+        if (size && adapter?.resizePreview && (size.width !== previewSize?.width || size.height !== previewSize?.height)) {
+          await adapter.resizePreview(size.width, size.height);
+          previewSize = size;
+        }
+        if (mode === 'sequential') {
+          if (!adapter?.step || !adapter.reset) throw new Error('Sequential scenes require reset and step.');
+          const target = Math.floor(frame.timeMs * 60 / 1000);
+          if (tick < 0 || target < tick || frame.revision !== revision) {
+            await adapter.reset();
+            revision = frame.revision;
+            tick = 0;
+          }
+          while (tick < target) await adapter.step(++tick * 1000 / 60, 1000 / 60);
+        }
+        for (const object of frame.objects) {
+          const pending = bindings.get(object.objectId)?.(object, frame);
+          if (pending) await pending;
+        }
+        const active = new Map(frame.actions?.map(action => [JSON.stringify([action.objectId, action.actionId]), action]));
+        for (const [key, apply] of actions) if (!active.has(key)) await apply(null);
+        for (const [key, action] of active) await actions.get(key)?.(action);
+        if (frame.view) {
+          const { view, follow, lookAt } = frame;
+          const target = follow && adapter?.target?.(follow.id, frame);
+          if (target && follow) {
+            for (let i = 0; i < 3; i++) view.target[i] += target[i] - follow.position[i];
+          }
+          const aim = lookAt && adapter?.target?.(lookAt, frame);
+          if (aim) {
+            const yaw = view.yaw * Math.PI / 180;
+            const pitch = view.pitch * Math.PI / 180;
+            const radius = view.distance * Math.cos(pitch);
+            const x = view.target[0] + radius * Math.sin(yaw) - aim[0];
+            const y = view.target[1] + view.distance * Math.sin(pitch) - aim[1];
+            const z = view.target[2] + radius * Math.cos(yaw) - aim[2];
+            view.target = [aim[0], aim[1], aim[2]];
+            view.distance = Math.hypot(x, y, z);
+            view.yaw = Math.atan2(x, z) * 180 / Math.PI;
+            view.pitch = Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI;
+          }
+          await cameraBinding?.(view, frame);
+        }
+        const node = frame.previewObjectId && nodes.get(frame.previewObjectId);
+        const restore = node ? isolate?.(node) : undefined;
+        try {
+          await adapter?.renderAt(frame.timeMs, frame);
+        } finally {
+          restore?.();
+        }
+        await document.fonts.ready;
+        // Live views already follow the host display clock. Only capture needs a painted frame before acknowledging.
+        if (input.realtime !== true && !frame.previewObjectId) {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }
+        const subject = frame.previewObjectId ?? frame.selectedId;
+        const box = frame.previewObjectId ? previewBox?.(frame.previewObjectId) : undefined;
+        const rect = subject && (adapter?.bounds ? adapter.bounds(subject) : bounds?.(subject, box));
+        const preview = frame.previewObjectId && {
+          previewType: previewType(frame.previewObjectId), previewCamera: !!cameraBinding
+        };
+        send(id, 'frame.ready', { ...preview, ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
+      }
+    } catch (error) {
+      send(id, 'scene.error', { message: errorText(error) });
+    }
+  });
+}
+
+export function webDocument(source: string, mode: WebScene['mode']) {
+  const script = '<script>(' + installWebSDK.toString() + ')(' + JSON.stringify(mode) + ')</script>';
+  const resources = source.match(/<script type="application\/json" id="popact-resources">[^<]*<\/script>$/)?.[0] ?? '';
+  const body = resources ? source.slice(0, -resources.length) : source;
+  const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? '';
+  return doctype + script + resources + body.slice(doctype.length);
+}

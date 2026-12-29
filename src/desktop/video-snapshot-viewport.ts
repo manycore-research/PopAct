@@ -1,3 +1,4 @@
+import { openWebCapture } from './web-scene-capture';
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { join } from 'node:path';
 import { readProjectGlb } from '../runtime/project-resources';
@@ -8,6 +9,7 @@ import { ViewportExporter } from './viewport-export';
 export async function openVideoSnapshot(url: string, scene: StudioProject, source: string | undefined,
   signal: AbortSignal) {
   signal.throwIfAborted();
+  if (scene.webScene) return openWebCapture(scene, signal);
   const viewport = new BrowserWindow({
     show: false, width: 960, height: 540, skipTaskbar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,

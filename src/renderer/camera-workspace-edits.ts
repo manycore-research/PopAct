@@ -15,7 +15,7 @@ import { refreshBakedKeyframes } from '../shared/camera-samples';
 import { changeFollow, editStationPose, isStationHold, stationLocalView, translateView } from '../shared/station-edit';
 import { planFramingKey } from '../shared/framing-key-edit';
 import { cameraNameTaken, limitTimelineName, type TimelineNameTarget } from '../shared/timeline-names';
-import type { CameraView } from '../shared/project';
+import type { CameraView, StudioBridge } from '../shared/project';
 import { editPending, pendingAt, pendingView, recordPending } from '../shared/pending-camera-keys';
 import { bakeShot, constrainCamera, resolvedGaze, sampleRange } from '../shared/camera-sequence';
 import { resizeClip, removeClips, retime } from '../shared/clip-edit';
@@ -71,11 +71,20 @@ export function cameraWorkspaceEdits(state: CameraWorkspaceState) {
     });
   }
 
-  function editSelectedTransform(change: NonNullable<Parameters<typeof window.studio.moveObject>[0]['changes']>[number]) {
+  type ObjectEdit = Parameters<StudioBridge['moveObject']>[0];
+  function editSelectedTransform(change: NonNullable<ObjectEdit['changes']>[number]) {
+    return editObject(change.objectId, { changes: [change] });
+  }
+
+  function editBinding(change: NonNullable<ObjectEdit['webChanges']>[number], requireSelection = true) {
+    return editObject(requireSelection ? change.objectId : undefined, { webChanges: [change] });
+  }
+
+  function editObject(selectedId: string | undefined, patch: Pick<ObjectEdit, 'changes' | 'webChanges'>) {
     if (locked) return;
     return commitEdit(async () => {
       await window.studio.moveObject({ projectId: project.projectId, expectedRevision: project.revision,
-        expectedSelectedObjectIds: [change.objectId], requestId: crypto.randomUUID(), changes: [change] });
+        expectedSelectedObjectIds: selectedId ? [selectedId] : undefined, requestId: crypto.randomUUID(), ...patch });
     });
   }
 
@@ -87,7 +96,7 @@ export function cameraWorkspaceEdits(state: CameraWorkspaceState) {
     });
   }
 
-  const supportsLights = !!project.modeling || (!project.island && project.boxes.length === 0);
+  const supportsLights = !!project.modeling || (!project.webScene && !project.island && project.boxes.length === 0);
   const boxes = project.modeling?.softboxes ?? [];
   const lightLimitReached = boxes.length >= maxStudioLights;
 
@@ -448,7 +457,7 @@ export function cameraWorkspaceEdits(state: CameraWorkspaceState) {
   }
 
   return {
-    applyGuide, commitEdit, editModel, editSelectedTransform, saveLights, save, saveInspector, changeAspect, restore, addCamera, addLight, supportsLights, lightLimitReached, appendShot, freeShot, saveStation, updateShot,
+    applyGuide, commitEdit, editModel, editSelectedTransform, editBinding, saveLights, save, saveInspector, changeAspect, restore, addCamera, addLight, supportsLights, lightLimitReached, appendShot, freeShot, saveStation, updateShot,
     deleteShots, setRate, changeTiming, captureLane, moveKey,
     inspectorCamera, inspectorTrack, inspectorView, inspectorLocked, bindings, changeBindings,
     inspectorTimes, seekInspector, editInspector, addInspectorPath, saveFraming, renameTimelineItem,

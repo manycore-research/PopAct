@@ -1,9 +1,13 @@
 import { TimelineMoreIcon } from './timeline-icons';
 import { useState } from 'react';
-import type { ModelObject } from '../shared/modeling';
 import type { ActionClip, MovementSegment, ObjectTrack } from '../shared/object-animation';
-import { characterBaseDuration, characterRate, retimeCharacterClips, type CharacterClipRef } from '../shared/character-clip-timing';
+import { characterBaseDuration, characterRate, retimeCharacterClips, type ActionOwner, type CharacterClipRef } from '../shared/character-clip-timing';
 import type { PreviewCharacter } from './character-preview';
+import { movementSegments } from '../shared/character-trajectory';
+import { movementTrack } from '../shared/skeletal-trajectory';
+import { propChannelKeys } from '../shared/prop-keyframes';
+import type { ModelObject } from '../shared/modeling';
+import type { ObjectInspectorProps } from './object-motion-inspector';
 import type { ObjectTrackActions } from './object-timeline-rows';
 import { Button } from './components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './components/ui/popover';
@@ -15,17 +19,19 @@ import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 export const characterActionMime = 'application/x-studio-character-action';
 
 export function CharacterMotionLibrary({ models, selectedId, locked, tracks, apply }: {
-  models: ModelObject[]; selectedId?: string; locked: boolean; tracks: ObjectTrack[]; apply(id: string, actionId: string): void;
+  models: ActionOwner[]; selectedId?: string; locked: boolean; tracks: ObjectTrack[];
+  apply(id: string, actionId: string): void;
 }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string>();
   const available = models.filter(model => model.actions?.length);
   if (!available.length) return null;
-  const owner = available.find(model => model.objectId === (chosen ?? selectedId)) ?? available[0];
+  const owner = available.find(model => model.objectId === (open && chosen ? chosen : selectedId)) ?? available[0];
   const root = tracks.find(track => track.id === owner.objectId && !track.part);
   const disabled = locked || (root?.clips?.length ?? 0) >= 256;
-  const label = t('character.motionLibrary');
+  const isCharacter = 'characterBinding' in owner && !!owner.characterBinding;
+  const label = t(isCharacter ? 'character.motionLibrary' : 'animation.motionLibrary');
   return <Popover open={open} onOpenChange={value => { setOpen(value); if (value) setChosen(undefined); }}>
     <ViewportTooltip label={label}>
       <PopoverTrigger render={<button type="button" className="timeline-row-action" disabled={locked} aria-label={label} />}>
@@ -34,7 +40,7 @@ export function CharacterMotionLibrary({ models, selectedId, locked, tracks, app
     </ViewportTooltip>
     <PopoverContent side="top" align="start" className="w-56 gap-2 rounded-lg p-3">
       <strong>{label}</strong>
-      <InspectorSelectField layout="control" label={t('character.roleName')} value={owner.objectId} onChange={setChosen}
+      <InspectorSelectField layout="control" label={t(isCharacter ? 'character.roleName' : 'animation.objectName')} value={owner.objectId} onChange={setChosen}
         options={available.map(model => ({ value: model.objectId, label: model.name }))} />
       <div className="grid max-h-60 gap-1 overflow-auto">
         {owner.actions?.map(action => <Button key={action.id} size="xs" variant="ghost" className="justify-start"
@@ -49,8 +55,24 @@ export function CharacterMotionLibrary({ models, selectedId, locked, tracks, app
   </Popover>;
 }
 
-export function CharacterClipTiming({ model, models, root, segments, segment, clip, tracks, locked, save, members, time, finish, preview }: {
-  model: ModelObject; models: ModelObject[]; root: ObjectTrack; segments: MovementSegment[]; segment?: MovementSegment;
+// Preserve the selected key by index when the clip is stretched or its neighbours move.
+export function finishClipTiming({ target, seek, select }: ObjectInspectorProps, segment?: MovementSegment, model?: ModelObject) {
+  return (cursor: number, tracks: ObjectTrack[]) => {
+    if (!segment || !target?.segmentId || target.time === undefined || target.whole) {
+      seek(cursor);
+      return;
+    }
+    const root = tracks.find(track => track.id === target.id && !track.part);
+    const changed = root && movementSegments(movementTrack(root, model)).find(s => s.id === segment.id);
+    const channel = target.channel ?? 'position';
+    const index = propChannelKeys(segment, channel).findIndex(k => k.time === target.time);
+    const key = changed && propChannelKeys(changed, channel)[index];
+    select({ ...target, time: key?.time, whole: !key }, cursor);
+  };
+}
+
+export function CharacterClipTiming({ model, models, root, segments, segment, clip, tracks, locked, save, members, time, finish, preview, webDurationMs }: {
+  model: ActionOwner; models: ActionOwner[]; webDurationMs?: number; root: ObjectTrack; segments: MovementSegment[]; segment?: MovementSegment;
   clip?: ActionClip; tracks: ObjectTrack[]; locked: boolean;
   members?: CharacterClipRef[]; time: number; finish(time: number, tracks: ObjectTrack[]): void; preview: PreviewCharacter;
 } & Pick<ObjectTrackActions, 'save'>) {
@@ -63,23 +85,24 @@ export function CharacterClipTiming({ model, models, root, segments, segment, cl
   const coupled = !!segment && (!clip || (segment.id === clip.id && segment.startMs === clip.startMs && segment.durationMs === clip.durationMs));
   const path = coupled ? segment : undefined;
   const nextPath = path && segments.find(p => p.startMs > path.startMs);
-  const nextClip = clip && root.clips?.find(c => c.startMs > clip.startMs);
+  const nextClip = clip && root.clips?.find(c => c.webChannel === clip.webChannel && c.startMs > clip.startMs);
   const pending = root.pendingPositionKeys ?? [];
-  const stop = Math.min(nextPath?.startMs ?? Infinity, nextClip?.startMs ?? Infinity,
+  const stop = Math.min(webDurationMs ?? Infinity, nextPath?.startMs ?? Infinity, nextClip?.startMs ?? Infinity,
     (pending.find(k => k.time > item.startMs)?.time ?? Infinity) - 1);
   const maxMs = Math.min(600000, stop - item.startMs);
   const minMs = Math.max(1, (path?.keys.length ?? 0) - 1, (path?.rotationKeys?.length ?? 0) - 1);
   const ref = clip ? { id: root.id, clipId: clip.id } : { id: root.id, segmentId: segment!.id };
   const selected = members?.length ? members : [ref];
-  const rate = characterRate(tracks, ref) ?? 1;
-  const mixed = selected.some(member => Math.abs((characterRate(tracks, member) ?? 1) - rate) > .0005);
+  const fittedSources = webDurationMs === undefined ? undefined : models;
+  const rate = characterRate(tracks, ref, fittedSources) ?? 1;
+  const mixed = selected.some(member => Math.abs((characterRate(tracks, member, fittedSources) ?? 1) - rate) > .0005);
   const multiple = selected.length > 1;
   const base = characterBaseDuration(item, model);
   function update(timing?: number | { durationMs: number }, draft = false) {
     if (timing === undefined) { preview(); setDraftTiming(undefined); return; }
     if (locked) return;
     const refs = typeof timing === 'number' ? selected : [ref];
-    const result = retimeCharacterClips(tracks, refs, timing, time, models);
+    const result = retimeCharacterClips(tracks, refs, timing, time, models, webDurationMs);
     setRejected(!result);
     if (!result) { preview(); setDraftTiming(undefined); return; }
     if (draft) {

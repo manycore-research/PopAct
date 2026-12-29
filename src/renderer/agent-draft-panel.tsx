@@ -45,9 +45,9 @@ export const AgentDraftPanel = memo(function AgentDraftPanel({ project, pickScen
   const composing = useRef(false);
   const draftVersion = useRef(0);
   const sendRequest = useRef<symbol>(undefined);
-  const { modeling, island, boxes, assetInstances, cinematography } = project;
-  const choices = useMemo(() => sceneReferences({ modeling, island, boxes, assetInstances, cinematography }, t),
-    [modeling, island, boxes, assetInstances, cinematography, t]);
+  const { modeling, island, boxes, assetInstances, webScene, cinematography } = project;
+  const choices = useMemo(() => sceneReferences({ modeling, island, boxes, assetInstances, webScene, cinematography }, t),
+    [modeling, island, boxes, assetInstances, webScene, cinematography, t]);
   const results = useMemo(() => {
     const term = query?.toLocaleLowerCase() ?? '';
     return choices.filter(r => r.name.toLocaleLowerCase().includes(term));

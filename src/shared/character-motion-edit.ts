@@ -167,11 +167,14 @@ export function retimeCharacterSegment(segment: MovementSegment, startMs: number
 }
 
 
-export function insertCharacterAction(root: ObjectTrack, action: { id: string; durationMs: number }, time: number, id: string) {
+type ActionSource = { id: string; durationMs: number; channel?: string };
+
+export function availableActionStart(root: ObjectTrack, action: ActionSource, time: number) {
   const clips = root.clips ?? [];
   if (clips.length >= 256) return;
   const occupied = [
-    ...clips.map(c => ({ start: c.startMs, end: c.startMs + c.durationMs, point: false })),
+    ...clips.filter(c => c.webChannel === action.channel)
+      .map(c => ({ start: c.startMs, end: c.startMs + c.durationMs, point: false })),
     ...(root.pendingPositionKeys ?? []).map(k => ({ start: k.time, end: k.time + 1, point: true }))
   ].sort((a, b) => a.start - b.start);
   let startMs = Math.max(0, Math.round(time));
@@ -180,7 +183,15 @@ export function insertCharacterAction(root: ObjectTrack, action: { id: string; d
     if (end < span.start) break;
     if (end > span.start || span.point) startMs = Math.max(startMs, span.end);
   }
-  const clip = { id, actionId: action.id, startMs, durationMs: action.durationMs, playbackRate: 1 };
+  return startMs;
+}
+
+export function insertCharacterAction(root: ObjectTrack, action: ActionSource, time: number, id: string) {
+  const startMs = availableActionStart(root, action, time);
+  if (startMs === undefined) return;
+  const clips = root.clips ?? [];
+  const clip = { id, actionId: action.id, startMs, durationMs: action.durationMs, playbackRate: 1,
+    ...(action.channel !== undefined && { webChannel: action.channel }) };
   return { track: { ...root, clips: placeActionClip(clips, clip) }, clip };
 }
 

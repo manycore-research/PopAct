@@ -2,7 +2,8 @@ import { startMediaRequest } from '../shared/media-generation';
 import { StudioError } from './workspace-edit';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { exportModelAsset, exportViewport, projectId } from './edit';
+import { deliveryFormats } from '../shared/web-delivery';
+import { reportToken, exportModelAsset, exportViewport, projectId } from './edit';
 import { buildOutcome } from '../shared/scene-build';
 import { skillName } from '../shared/skills';
 
@@ -22,7 +23,19 @@ export const workbenchTools = {
   get_popact_status: tool(empty, 'Read desktop readiness and aggregate agent session counts without launching or focusing PopAct.', true),
   restore_project: tool(project.extend({ expectedRevision: revision, direction: z.enum(['undo', 'redo']) }), 'Undo or redo one entry in the active project history at the supplied revision.'),
   list_build_tasks: tool(z.strictObject({ projectId: projectId.optional(), status: z.union([z.literal('active'), buildOutcome]).optional() }), 'List scene build tasks, progress and outcomes, optionally by project and status.', true),
+  import_html_scene: tool(z.strictObject({
+    path: file, name: z.string().trim().min(1).max(100).optional(), dryRun: z.boolean().default(false)
+  }), 'Validate local HTML and offline dependencies. Set dryRun to check only. Otherwise open a new Web project.'),
+  get_web_source: tool(project.extend({ expectedRevision: revision }),
+    'Read editable HTML and dependencies for changes to the page implementation or SDK bindings. Use the revision from get_active_scene. Returns the local HTML path, dependency directory and source hash for update_web_source.', true),
+  inspect_web_object: tool(project.extend({ objectId: z.string().min(1).max(128) }),
+    'Read a Web binding, actions, properties and motion track by stable ID.', true),
+  validate_web_scene: tool(project.extend({ format: z.enum(deliveryFormats).optional() }), 'Check Web source, binding references and playback capabilities.', true),
+  update_web_source: tool(project.extend({ path: file, expectedRevision: revision, requestId: z.string().min(1).max(128) }),
+    'Bind local HTML to an empty project or publish compatible changes to Web geometry, effects or SDK bindings. Preserves saved transforms, properties and timeline. Use update_scene to change those saved values or tracks. Rejects stale revisions and broken references.'),
   import_project_file: tool(z.strictObject({ path: file }), 'Import a local .o3studio package into the library and open its new project.'),
+  export_web_player: tool(exportViewport.extend({ acceptReport: reportToken, format: z.enum(['html', 'zip']) }),
+    'Export a self-contained Web player with saved timeline and parameters.'),
   export_project_file: tool(exportViewport, 'Save an editable .o3studio project package to a new file in PopAct exports. Returns the path.'),
   simplify_model: tool(z.strictObject({
     source: z.discriminatedUnion('kind', [
@@ -39,7 +52,7 @@ export const workbenchTools = {
   get_editor_state: tool(empty, 'Read the live editor playhead, layout, playback and selected cameras, shots, objects and material. Returns null outside a project.', true),
   select_camera: tool(project.extend({ cameraId: z.string().min(1), timelineSelectionId: z.string().min(1).optional() }), 'Select a camera in the active editor.'),
   import_camera_path: tool(project.extend({ expectedRevision: revision, requestId: z.string().min(1).max(128), path: file }), 'Append a local PopAct camera trajectory JSON as a camera and a shot at the end of the active timeline.'),
-  export_blender_project: tool(exportViewport, 'Export an editable .blend project using a local installation of Blender 4.4 or later. Poll get_blender_export for the output path.'),
+  export_blender_project: tool(exportViewport.extend({ acceptReport: reportToken }), 'Export an editable .blend project using a local installation of Blender 4.4 or later. Poll get_blender_export for the output path.'),
   get_blender_export: tool(project, 'Read the active .blend export and last receipt for the project.', true),
   cancel_blender_export: tool(z.strictObject({ jobId: z.uuid() }), 'Cancel the specified active .blend export.'),
   list_3d_generations: tool(z.strictObject({ projectId: projectId.optional() }), 'List model generation history, including completed downloads and IDs for get_3d_generation.', true),

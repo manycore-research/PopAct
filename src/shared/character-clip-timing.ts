@@ -1,7 +1,12 @@
-import type { ModelObject } from './modeling';
 import { movementSegments } from './character-trajectory';
 import { retimeCharacterSegment, writeCharacterSegment } from './character-motion-edit';
 import type { ActionClip, MovementSegment, ObjectTrack } from './object-animation';
+
+export interface ActionOwner {
+  objectId: string;
+  name: string;
+  actions?: { id: string; name: string; durationMs: number }[];
+}
 
 export interface CharacterClipRef {
   id: string;
@@ -22,29 +27,42 @@ export function independentMovementSegments(paths: MovementSegment[], clips: Act
   return paths.filter(path => !clips.some(clip => coupled(clip, path)));
 }
 
-export function characterRate(tracks: ObjectTrack[], ref: CharacterClipRef) {
+export function characterRate(tracks: ObjectTrack[], ref: CharacterClipRef, fittedSources?: ActionOwner[]) {
   const root = tracks.find(track => !track.part && track.id === ref.id);
   if (!root) return;
   if (ref.clipId) {
     const clip = root.clips?.find(item => item.id === ref.clipId);
-    if (clip) return clip.playbackRate ?? 1;
+    if (clip) {
+      if (clip.playbackRate !== undefined || !fittedSources) return clip.playbackRate ?? 1;
+      return characterBaseDuration(clip, fittedSources.find(owner => owner.objectId === ref.id)) / clip.durationMs;
+    }
   } else {
     const path = movementSegments(root).find(item => item.id === ref.segmentId);
     if (path) return (path.baseDurationMs ?? path.durationMs) / path.durationMs;
   }
 }
 
-export function characterBaseDuration(item: ActionClip | MovementSegment, model?: ModelObject) {
+export function characterBaseDuration(item: ActionClip | MovementSegment, model?: ActionOwner) {
   if (!('actionId' in item)) return item.baseDurationMs ?? item.durationMs;
   const source = model?.actions?.find(action => action.id === item.actionId);
   return source ? source.durationMs * ((item.sourceWindow?.end ?? 1) - (item.sourceWindow?.start ?? 0))
     : item.durationMs * (item.playbackRate ?? 1);
 }
 
+export function actionLanes(clips: ActionClip[]) {
+  const lanes = new Map<string | undefined, ActionClip[]>();
+  for (const clip of clips) {
+    const lane = lanes.get(clip.webChannel);
+    if (lane) lane.push(clip);
+    else lanes.set(clip.webChannel, [clip]);
+  }
+  return [...lanes.values()];
+}
+
 // Each lane retains its gaps between consecutive selected clips. An unselected
 // clip anchors the next run. Validate every lane before returning the transaction.
 export function retimeCharacterClips(tracks: ObjectTrack[], refs: CharacterClipRef[], timing: number | { durationMs: number }, time: number,
-  models: ModelObject[] = []) {
+  models: ActionOwner[] = [], webDurationMs?: number) {
   if (!refs.length) return;
   if (typeof timing === 'number' && (!Number.isFinite(timing) || timing < .5 || timing > 2)) return;
   if (typeof timing !== 'number' && refs.length !== 1) return;
@@ -62,7 +80,10 @@ export function retimeCharacterClips(tracks: ObjectTrack[], refs: CharacterClipR
     const separate = independentMovementSegments(paths, actions);
     const stacked = separate.some(path => actions.some(action =>
       path.startMs < action.startMs + action.durationMs && action.startMs < path.startMs + path.durationMs));
-    const lanes = stacked ? [actions, separate] : [[...actions, ...separate].sort((a,b) => a.startMs - b.startMs)];
+    // Web actions can overlap paths and other channels, but not another clip on the same channel.
+    const lanes = webDurationMs !== undefined
+      ? [separate, ...actionLanes(actions)]
+      : stacked ? [actions, separate] : [[...actions, ...separate].sort((a,b) => a.startMs - b.startMs)];
     for (const lane of lanes) {
       let offset = 0;
       for (const item of lane) {
@@ -87,7 +108,7 @@ export function retimeCharacterClips(tracks: ObjectTrack[], refs: CharacterClipR
         const span = changes.get(item) ?? item;
         if (!Number.isSafeInteger(span.durationMs) || span.durationMs < 1 || span.durationMs > 600000 || span.startMs < end) return;
         end = span.startMs + span.durationMs;
-        if (!Number.isSafeInteger(end)) return;
+        if (!Number.isSafeInteger(end) || (changes.has(item) && end > (webDurationMs ?? Infinity))) return;
         if (changes.has(item) && root.pendingPositionKeys?.some(key => key.time >= span.startMs && key.time <= end)) return;
       }
     }
@@ -97,8 +118,9 @@ export function retimeCharacterClips(tracks: ObjectTrack[], refs: CharacterClipR
       if (span.durationMs < Math.max(path.keys.length - 1, (path.rotationKeys?.length ?? 0) - 1)) return;
       next = writeCharacterSegment(next, retimeCharacterSegment(path, span.startMs, span.durationMs));
     }
-    result[index] = { ...next, clips: root.clips?.map(clip => changes.has(clip)
-      ? { ...clip, ...changes.get(clip), playbackRate: typeof timing === 'number' ? timing : characterBaseDuration(clip, model) / timing.durationMs } : clip) };
+    const clips = root.clips?.map(clip => changes.has(clip)
+      ? { ...clip, ...changes.get(clip), playbackRate: typeof timing === 'number' ? timing : characterBaseDuration(clip, model) / timing.durationMs } : clip);
+    result[index] = { ...next, clips: clips?.sort((a, b) => a.startMs - b.startMs) };
   }
   if (mapped.size !== refs.length) return;
   const focus = [...refs].reverse().map(ref => mapped.get(ref)!).find(({ before }) => before.startMs <= time && time <= before.startMs + before.durationMs);

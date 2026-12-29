@@ -7,6 +7,8 @@ metadata:
 
 # Scene Build Draft
 
+For HTML, procedural visuals and custom shading, read `studio-web-scene`. Apply the native geometry steps below only to native components.
+
 Use progress and delivery terms that reflect the actual work, such as “local modeling,” “local lighting adjustments,” and “PopAct local export.” Export PopAct previews and stills with `export_viewport`. Describe the overall workflow as local 3D production. Label .blend storyboard links “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
 ## Deliver an editable PopAct product project

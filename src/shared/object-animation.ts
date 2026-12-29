@@ -13,6 +13,7 @@ export interface ObjectKey extends ObjectPose {
   time: number;
 }
 export interface ActionClip {
+  webChannel?: string;
   channels?: ModelAction['channels'];
   extractMovement?: boolean;
   id: string;
@@ -202,6 +203,11 @@ export function objectTimelineEnd(tracks: readonly ObjectTrack[] = []) {
 export function validActionBindings(scene: StudioProject) {
   return (scene.cinematography?.objects ?? []).every(track => {
     if (!track.clips?.length) return true;
+    if (scene.webScene) {
+      const binding = scene.webScene.objects.find(o => o.objectId === track.id);
+      return track.clips.every(clip => !clip.channels && binding?.actions.some(a => a.id === clip.actionId));
+    }
+    if (track.clips.some(clip => clip.webChannel)) return false;
     const actions = scene.modeling?.objects.find(model => model.objectId === track.id)?.actions;
     return track.clips.every(clip => {
       const source = actions?.find(action => action.id === clip.actionId);
@@ -217,6 +223,7 @@ export function placeActionClip(clips: ActionClip[], item: ActionClip) {
   const others = clips.filter(c => c.id !== item.id);
   let startMs = Math.max(0, Math.round(item.startMs));
   for (const clip of others) {
+    if (clip.webChannel !== item.webChannel) continue;
     if (startMs + item.durationMs <= clip.startMs) break;
     startMs = Math.max(startMs, clip.startMs + clip.durationMs);
   }

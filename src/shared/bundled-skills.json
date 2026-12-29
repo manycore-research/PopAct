@@ -1,5 +1,7 @@
 [
+  "studio-production-routing",
   "studio-scene-build",
+  "studio-web-scene",
   "studio-camera-motion",
   "product-video-orchestration"
 ]

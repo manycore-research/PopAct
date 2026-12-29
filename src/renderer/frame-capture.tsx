@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWebDelivery } from './web-delivery';
 import type { FrameInput } from '../shared/frame-render';
 import { videoFrameSize } from '../shared/video-export';
 import type { PreviewCamera } from './shooting-preview';
@@ -16,6 +17,7 @@ export function FrameCapture({ projectId, revision, sampleTime, sampleObjects, c
   const { t } = useLanguage();
   const current = useRef<symbol | null>(null);
   const [busy, setBusy] = useState(false);
+  const web = useWebDelivery();
   const unavailable = disabled || camera.noFrame;
   useEffect(() => () => { current.current = null; }, []);
 
@@ -37,6 +39,11 @@ export function FrameCapture({ projectId, revision, sampleTime, sampleObjects, c
       const size = { width: Math.max(2, 2 * Math.round(native.width * scale / 2)),
         height: Math.max(2, 2 * Math.round(native.height * scale / 2)) };
       const input = { projectId, revision, sampleTime, cameraId: camera.id, cameraName: camera.name, view, objects, ...size };
+      if (web) {
+        await window.studio.captureWebFrame(input);
+        saved = true;
+        return;
+      }
       token = window.studio.freezeFrame(input);
       const image = (async () => port.exportPng(projectId, revision, view, { ...options, size }))();
       const [id, result] = await Promise.all([token, image]);
@@ -56,7 +63,7 @@ export function FrameCapture({ projectId, revision, sampleTime, sampleObjects, c
 
   return <ViewportTooltip label={t('preview.captureFrame')}>
     <Button type="button" variant="ghost" size="icon-xs" className="size-7 disabled:pointer-events-auto"
-      disabled={unavailable || busy} aria-busy={busy} aria-label={t('preview.captureFrame')} onClick={save}>
+      disabled={unavailable || busy} aria-busy={busy} aria-label={t('preview.captureFrame')} onClick={() => web ? web.review('png', save) : void save()}>
       <PreviewCaptureIcon />
     </Button>
   </ViewportTooltip>;

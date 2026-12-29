@@ -1,0 +1,97 @@
+// CLI-only Electron regression. Uses a private, offscreen render target and no editor session.
+const { app, protocol } = require('electron');
+const assert = require('node:assert/strict');
+const { mkdtempSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { TimelineVideoExporter } = require('../../dist/node/desktop/timeline-video');
+const { galleryVideoMetadata } = require('../../dist/node/desktop/cloud-video-file');
+const { openWebCapture } = require('../../dist/node/desktop/web-scene-capture');
+const { captureWebCover, webCoverFrame } = require('../../dist/node/desktop/web-project-cover');
+const { webFrame } = require('../../dist/node/shared/web-frame');
+const { webScene } = require('../../dist/node/shared/web-scene');
+const sharp = require('sharp');
+const dir = mkdtempSync(join(tmpdir(), 'web-capture-smoke-'));
+app.setPath('userData', dir);
+app.dock?.hide();
+app.on('window-all-closed', () => {});
+protocol.registerSchemesAsPrivileged([{ scheme: 'studio-web', privileges: { standard: true, secure: true } }]);
+const scene = {
+  projectId: 'fixture', revision: 1,
+  webScene: webScene.parse({ version: 1, width: 640, height: 480, durationMs: 15000, sourceHash: 'f'.repeat(64) }),
+  webSource: `<!doctype html><style>body{margin:0;background:#000}div{display:flex}</style>
+    <div><canvas width="320" height="240"></canvas><canvas width="320" height="240"></canvas></div>
+    <script>
+      const [a,b] = document.querySelectorAll('canvas');
+      const ctx = a.getContext('2d');
+      const gl = b.getContext('webgl2');
+      if (!gl || window.require || window.studio) throw Error('Invalid Web runtime.');
+      PopAct.register({async renderAt(ms, frame) {
+        document.body.style.background = ms === 8500 ? '#ff0000' : '#000000';
+        ctx.fillStyle = frame.selectedId ? '#ff00ff' : '#00ff00';
+        ctx.fillRect(0,0,320,240);
+        gl.clearColor(0,0,1,1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }});
+    </script>`
+};
+
+async function smoke() {
+  const viewport = await openWebCapture(scene, AbortSignal.timeout(45000));
+  try {
+    for (const time of [8500, 3000, 8500]) {
+      const { png } = await viewport.capture('fixture', 1, { sceneTimeMs: time, resolution: 480 });
+      const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      assert.equal(info.width, 640);
+      assert.equal(info.height, 480);
+      function pixel(x, y) {
+        const start = 3 * (x + y * info.width);
+        return [...data.subarray(start, start + 3)];
+      }
+      assert.deepEqual(pixel(100, 100), [0, 255, 0]);
+      assert.deepEqual(pixel(500, 100), [0, 0, 255]);
+      assert.deepEqual(pixel(300, 400), [time === 8500 ? 255 : 0, 0, 0]);
+    }
+    console.log('Web capture OK');
+  } finally { viewport.close(); }
+  const exitFrame = { ...webFrame(scene, 8500), selectedId: 'editor-selection' };
+  const cover = webCoverFrame.parse({ sourceHash: scene.webScene.sourceHash,
+    frame: exitFrame, crop: { left: 0.25, top: 0, right: 0.75, bottom: 1 } });
+  const image = await captureWebCover(scene, cover);
+  const { data, info } = await sharp(Buffer.from(image.split(',')[1], 'base64')).removeAlpha().raw()
+    .toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [213, 320], 'the cover preserves the visible editor crop');
+  function coverPixel(x, y) {
+    const start = 3 * (x + y * info.width);
+    return [...data.subarray(start, start + 3)];
+  }
+  assert.ok(coverPixel(10, 10)[1] > 245, 'the capture keeps the canvas and excludes editor selection');
+  assert.ok(coverPixel(200, 10)[2] > 245, 'the capture keeps the WebGL canvas');
+  assert.ok(coverPixel(100, 250)[0] > 245, 'the cover uses the exit frame time');
+  console.log('Web exit cover OK');
+  const movies = new TimelineVideoExporter(dir, async () => scene, () => {
+    throw new Error('Unexpected editor capture.');
+  }, () => {});
+  const job = await movies.startSnapshot({ projectId: scene.projectId, revision: 1, fps: 30, format: 'mp4', resolution: 1080 }, {
+    scene, open: signal => openWebCapture(scene, signal)
+  }, false);
+  while (movies.status(job.id).state === 'rendering') await new Promise(resolve => setTimeout(resolve, 100));
+  const result = movies.status(job.id);
+  assert.equal(result.state, 'completed', result.error);
+  assert.equal(result.frames, 450);
+  assert.ok(result.timing, 'the first completed status includes its final timing');
+  for (const stage of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'pngReadyMs']) {
+    const timing = result.timing.perFrame[stage];
+    assert.ok(timing && timing.p95 >= timing.p50, 'expected capture timings for ' + stage);
+  }
+  const media = await galleryVideoMetadata(result.path, 450);
+  assert.equal(media.durationMs, 15000);
+  assert.equal(media.resolution, 1080);
+  console.log('Encoded', result.frames, 'frames', media);
+}
+
+app.whenReady().then(smoke).then(() => app.exit(0), error => {
+  console.error(error);
+  app.exit(1);
+});
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));

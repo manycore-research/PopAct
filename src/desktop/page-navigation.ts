@@ -2,6 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { PageRequest, StudioPage } from '../shared/navigation';
 import { StudioError } from '../runtime/workspace';
 
+// The dev server reloads the entry page when an HMR update is no longer available.
+export function isDevelopmentReload(devUrl: URL | undefined, event: Electron.WebContentsWillNavigateEventParams) {
+  if (!devUrl || !event.isMainFrame || event.url !== devUrl.href) return false;
+  if (!event.frame || event.frame.url !== devUrl.href) return false;
+  return !event.initiator || event.initiator === event.frame;
+}
+
 export class PageNavigation {
   private pending?: { request: PageRequest; finish: (error?: Error) => void };
 

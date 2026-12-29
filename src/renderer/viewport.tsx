@@ -1,3 +1,5 @@
+import { createWebAnchors, createWebViewport } from './web-viewport';
+import { webCamera } from '../shared/web-camera';
 import { modelReference } from './agent-references';
 import { setupShotLens } from './shot-depth-of-field';
 import { objectControls } from './viewport-controls/object-controls';
@@ -13,7 +15,8 @@ import { createViewportApp, trackViewportSize } from './playcanvas-app';
 import { encodeCover } from './cover-image';
 import { useExitCover } from './use-exit-cover';
 import { useLanguage } from './language';
-import { Alert, AlertDescription } from './components/ui/alert';
+import { Alert, AlertAction, AlertDescription } from './components/ui/alert';
+import { Button } from './components/ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { createBoxScene } from './box-scene';
 import type { CameraView, DisplayedProject, ViewPreset, Vector3 } from '../shared/project';
@@ -32,6 +35,8 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
   const sync = useRef<((scene: DisplayedProject) => void) | null>(null);
   const updateLighting = useRef<((enabled: boolean) => void) | null>(null);
   const [lightingEnabled, setLightingEnabled] = useState(true);
+  const [webError, setWebError] = useState('');
+  const [attempt, retry] = useState(0);
   const [failed, setFailed] = useState(false);
   const [editFailed, setEditFailed] = useState(false);
   const [assetFailed, setAssetFailed] = useState(false);
@@ -40,16 +45,18 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
   }, [assetFailed, onCaptureError]);
   useEffect(() => {
     const element = canvas.current!;
+    const { project: initialProject, camera: saved } = initial.current;
+    const scene = initialProject.webScene;
+    const savedCamera = saved ?? (scene ? webCamera(initialProject, 0).view : null);
     let app: ReturnType<typeof createViewportApp>;
     try {
-      app = createViewportApp(element, true);
+      app = createViewportApp(element, true, false, !!scene);
     } catch {
       onCaptureError?.('Could not initialize the video viewport.');
       setFailed(true);
       return;
     }
-    const { project: initialProject, camera: savedCamera } = initial.current;
-    const view = createBoxScene(app, initialProject);
+    const view = scene ? createWebAnchors(app, initialProject) : createBoxScene(app, initialProject);
     const { radius, center } = view;
     let latest = initialProject;
     const roots = new Map<string, Entity>();
@@ -59,8 +66,10 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     const camera = new Entity('Orbit camera', app);
     camera.addComponent('camera', { fov: savedCamera?.fov ?? 38, nearClip: savedCamera?.near ?? radius / 100,
       farClip: savedCamera?.far ?? radius * 100,
-      clearColor: new Color().fromString('#edf0f0') });
+      clearColor: scene ? new Color(0, 0, 0, 0) : new Color().fromString('#edf0f0') });
     app.root.addChild(camera);
+    let editorFov = camera.camera!.fov;
+    let visibleHeightRatio = 1;
     const target = savedCamera ? new Vec3(...savedCamera.target) : center.clone();
     const aspect = Math.max(1, element.clientWidth) / Math.max(1, element.clientHeight);
     const direction = new Vec3(...directions.front).mulScalar(radius * 3.2 / Math.min(1, aspect));
@@ -72,6 +81,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     camera.setPosition(direction.add(target));
     camera.lookAt(target);
     const entityId = (entity: Entity) =>
+      latest.webScene?.objects.find(o => view.entity(o.objectId) === entity)?.objectId ??
       latest.boxes.find(box => box.objectId && view.entity(box.objectId) === entity)?.objectId ??
       latest.assetInstances?.find(instance => roots.get(instance.objectId) === entity)?.objectId;
     const picker = new Picker(app, 1, 1);
@@ -84,17 +94,25 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     function meshOwner(mesh?: MeshInstance) {
       return mesh ? owners.get(mesh) ?? entityId(mesh.node as Entity) : undefined;
     }
-    const pick = (x: number, y: number) => meshOwner(pickMesh(x, y));
+    function dragging(): boolean { return models.dragging; }
+    const web = scene && createWebViewport(element, scene, () => latest, readCamera, dragging, view.entity, setWebError,
+      ratio => {
+        visibleHeightRatio = ratio;
+        updateEditorProjection();
+        app.renderNextFrame = true;
+      });
+    const pick = (x: number, y: number) => web ? web.cached(x, y) : meshOwner(pickMesh(x, y));
     function pickModelReference(x: number, y: number) {
+      if (web) return modelReference(web.cached(x, y));
       const mesh = pickMesh(x, y);
       const id = meshOwner(mesh);
       return modelReference(id, id ? placed.partAt(id, mesh) : undefined);
     }
     const models = objectControls(app, camera, element, {
-      project: () => latest, entity: id => view.entity(id) ?? roots.get(id), subjects, pick,
+      project: () => latest, entity: id => view.entity(id) ?? roots.get(id), subjects, pick, pickAsync: web?.pick,
       materialAt: (id, x, y) => placed.partAt(id, pickMesh(x, y)),
       materialSurface: selection => selection && placed.surface(selection.objectId, selection.part),
-      view: readCamera, focus: applyCamera, invalidate: () => preview.invalidate(), error: () => setEditFailed(true)
+      view: readCamera, focus: applyCamera, invalidate: () => { preview.invalidate(); web?.invalidate(); }, error: () => setEditFailed(true)
     });
     const guides = cameraGuides(app, camera, subjects, entityId, models, {
       selected: () => latest.selectedObjectId ? view.entity(latest.selectedObjectId) ?? roots.get(latest.selectedObjectId) : undefined,
@@ -122,9 +140,9 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     let revision = initialProject.revision;
     let renderedAt = 0;
     app.on('postrender', () => { if (!renderedAt) renderedAt = Date.now(); });
-    setupShotLens(app, camera);
+    if (!scene) setupShotLens(app, camera);
     const clean = <T,>(render: () => T) => models.clean(() => guides.clean(render));
-    const preview = createShotPreview(app, camera, clean);
+    const preview = createShotPreview(app, camera, clean, id => view.entity(id) ?? roots.get(id));
     const placed = placedAssets(app, {
       add(id, root) { roots.set(id, root); },
       loaded(id, root) {
@@ -150,6 +168,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         renderedAt = 0;
       }
       models.sync();
+      web?.invalidate();
       const request = project.requestedView;
       if (!request || request.sequence === sequence) return;
       sequence = request.sequence;
@@ -161,7 +180,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       app.renderNextFrame = true;
     };
     updateLighting.current = enabled => {
-      view.setLighting(initialProject.projectId === 'product-demo' && enabled);
+      if ('setLighting' in view) view.setLighting(initialProject.projectId === 'product-demo' && enabled);
       preview.invalidate();
     };
     // Input updates keep running while the static scene redraws only on camera or scene changes.
@@ -171,16 +190,22 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       const pose = camera.getWorldTransform();
       if (!previousPose.equals(pose)) {
         previousPose.copy(pose);
+        web?.invalidate();
         app.renderNextFrame = true;
       }
     });
     trackViewportSize(app, element, 2);
     app.start();
+    function updateEditorProjection() {
+      // The overlay camera projects into the visible crop of the iframe's frame.
+      const halfFov = editorFov * Math.PI / 360;
+      camera.camera!.fov = Math.atan(Math.tan(halfFov) * visibleHeightRatio) * 360 / Math.PI;
+    }
     function readCamera(): CameraView {
       const focus = controls.focusPoint.clone();
       const offset = new Vec3().sub2(camera.getPosition(), focus);
       return {
-        fov: camera.camera!.fov, near: camera.camera!.nearClip, far: camera.camera!.farClip,
+        fov: web ? editorFov : camera.camera!.fov, near: camera.camera!.nearClip, far: camera.camera!.farClip,
         target: [focus.x, focus.y, focus.z], distance: offset.length(),
         yaw: Math.atan2(offset.x, offset.z) * 180 / Math.PI,
         pitch: Math.atan2(offset.y, Math.hypot(offset.x, offset.z)) * 180 / Math.PI
@@ -188,13 +213,23 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     }
     function applyCamera(pose: CameraView) {
       positionCamera(camera, pose);
-      camera.camera!.fov = pose.fov ?? camera.camera!.fov;
+      if (web) {
+        editorFov = pose.fov ?? editorFov;
+        updateEditorProjection();
+      } else {
+        camera.camera!.fov = pose.fov ?? camera.camera!.fov;
+      }
       controls.zoomRange = new Vec2(Math.min(controls.zoomRange.x, pose.distance), Math.max(controls.zoomRange.y, pose.distance));
       controls.focusPoint = new Vec3(...pose.target);
       camera.camera!.farClip = Math.max(camera.camera!.farClip, pose.far ?? 0, pose.distance * 2);
       app.renderNextFrame = true;
     }
     onCameraReady({
+      webViewport: web?.snapshot,
+      pickModelAsync: web && ((x, y) => {
+        const bounds = element.getBoundingClientRect();
+        return web.pick(x - bounds.left, y - bounds.top);
+      }),
       referenceParts: placed.referenceParts,
       pickReference: (target, x, y, explicit) => latest.generating ? undefined : guides.pickReference(target, x, y, explicit, pickModelReference),
       interacting: () => guides.interacting() || models.interacting(),
@@ -203,7 +238,13 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         models.pathEditing(nodes.some(n => n.trajectory === 'character' && n.active && n.interactive));
         guides.update(nodes);
       },
-      animate(frames) { actors.apply(frames); models.animate(); preview.invalidate(); app.renderNextFrame = true; },
+      animate(frames, timeMs, showEditor, draftTracks) {
+        actors.apply(frames);
+        models.animate();
+        web?.animate(timeMs, frames, showEditor, draftTracks);
+        preview.invalidate();
+        app.renderNextFrame = true;
+      },
       read: readCamera,
       contentPoints: () => contentCorners(subjects()),
       objectPoints(id) {
@@ -213,24 +254,35 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       updateGuideViews: guides.updateViews,
       showNames: guides.showNames,
       onOrientationChange: guides.onOrientationChange,
-      captureReady: () => !!renderedAt && placed.ready,
+      captureReady: () => web ? web.snapshot().editor.ready : !!renderedAt && placed.ready,
       exportPng(id, expectedRevision, pose, frame) {
-        if (!renderedAt || !placed.ready || id !== initialProject.projectId || revision !== expectedRevision) return;
+        if (web || !renderedAt || !placed.ready || id !== initialProject.projectId || revision !== expectedRevision) return;
         return actors.withFrames(frame?.objects,()=>capturePng(app, camera, renderedAt, pose, frame, clean));
       },
       apply: applyCamera,
-      preview: preview.setTiles
+      inspectObject: web?.inspectObject ?? preview.inspectObject,
+      preview: web?.preview ?? preview.setTiles
     });
-    capture.current = () => clean(() => {
-      app.render();
-      return { image: encodeCover(element), camera: readCamera() };
-    });
+    capture.current = () => {
+      const camera = readCamera();
+      if (web) {
+        const frame = web.coverFrame();
+        return frame && { web: frame, camera };
+      }
+      const tile = preview.coverCanvas();
+      if (tile) return { image: encodeCover(tile), camera };
+      return clean(() => {
+        app.render();
+        return { image: encodeCover(element), camera };
+      });
+    };
     return () => {
       onCameraReady(null);
       capture.current = null;
       sync.current = null;
       updateLighting.current = null;
       orbitEvents.abort();
+      web?.destroy();
       models.destroy();
       picker.destroy();
       placed.destroy();
@@ -238,11 +290,13 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       view.destroy();
       app.destroy();
     };
-  }, [capture, onCameraReady]);
-  useEffect(() => { sync.current?.(project); }, [project]);
+  }, [capture, onCameraReady, attempt]);
+  useEffect(() => { sync.current?.(project); }, [project, attempt]);
   useEffect(() => { updateLighting.current?.(lightingEnabled); }, [lightingEnabled]);
   return <div className="relative flex min-h-0 flex-1 items-center justify-center bg-muted" aria-label={t('viewport.title')}>
-    <canvas ref={canvas} tabIndex={-1} className="absolute inset-0 size-full touch-none" hidden={failed} />
+    {project.webScene ? <div className="absolute inset-0 overflow-hidden">
+      <canvas ref={canvas} tabIndex={-1} className="absolute inset-0 size-full touch-none" hidden={failed}/>
+    </div> : <canvas ref={canvas} tabIndex={-1} className="absolute inset-0 size-full touch-none" hidden={failed} />}
     {project.projectId === 'product-demo' && !failed && <label className="absolute right-3 top-3 z-10 flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-card-foreground shadow-sm">
       {t('projects.speakerLighting')}
       <input type="checkbox" role="switch" className="peer sr-only" checked={lightingEnabled} onChange={event => setLightingEnabled(event.target.checked)} />
@@ -250,6 +304,15 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         <span className={`size-4 rounded-full bg-white shadow-sm transition-transform ${lightingEnabled ? 'translate-x-4' : ''}`} />
       </span>
     </label>}
+    {webError && <div className="absolute bottom-10 mx-4 max-w-md">
+      <Alert variant="destructive">
+        <AlertDescription className="break-words">{webError}</AlertDescription>
+        <AlertAction><Button variant="outline" size="xs" onClick={() => {
+          setWebError('');
+          retry(n => n + 1);
+        }}>{t('common.retry')}</Button></AlertAction>
+      </Alert>
+    </div>}
     {editFailed && <button role="alert" className="absolute bottom-10 rounded bg-card p-2 text-sm" onClick={() => setEditFailed(false)}>{t('scene.editNotSaved')}</button>}
     {assetFailed && <Alert variant="destructive" className="mx-4 max-w-md">
       <AlertDescription>{t('assets.previewFailed')}</AlertDescription>

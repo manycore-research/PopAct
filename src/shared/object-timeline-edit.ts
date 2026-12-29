@@ -2,11 +2,24 @@ import { independentMovementSegments, type CharacterClipRef } from './character-
 import { retimeCharacterSegment, writeCharacterSegment } from './character-motion-edit';
 import { movementSegments } from './character-trajectory';
 import type { ModelObject } from './modeling';
-import type { ObjectTrack } from './object-animation';
+import type { ActionClip, ObjectTrack } from './object-animation';
 import { movementTrack } from './skeletal-trajectory';
 import { spanBounds, type SpanEdge, type TimelineSpan } from './timeline-span';
 
-export function objectClipEdit(tracks: ObjectTrack[], refs: CharacterClipRef[], models: ModelObject[], focus: TimelineSpan) {
+// Cropping preserves local animation time at the playhead. Edge dragging instead stretches the clip.
+export function trimActionClip(clip: ActionClip, time: number, edge: 'start' | 'end') {
+  const at = Math.round(time);
+  const duration = at - clip.startMs;
+  if (duration <= 0 || duration >= clip.durationMs) return;
+  const { start, end } = clip.sourceWindow ?? { start: 0, end: 1 };
+  const cut = start + (end - start) * duration / clip.durationMs;
+  if (cut <= start || cut >= end) return;
+  return edge === 'start'
+    ? { ...clip, startMs: at, durationMs: clip.durationMs - duration, sourceWindow: { start: cut, end } }
+    : { ...clip, durationMs: duration, sourceWindow: { start, end: cut } };
+}
+
+export function objectClipEdit(tracks: ObjectTrack[], refs: CharacterClipRef[], models: ModelObject[], focus: TimelineSpan, webDurationMs?: number) {
   let minShift = -Infinity, maxShift = Infinity, minDuration = 1;
   const edits = new Map<ObjectTrack, (next?: TimelineSpan, edge?: SpanEdge) => ObjectTrack>();
   for (const id of new Set(refs.map(ref => ref.id))) {
@@ -25,10 +38,12 @@ export function objectClipEdit(tracks: ObjectTrack[], refs: CharacterClipRef[], 
     const fixedPaths = paths.filter(item => !segments.includes(item));
     const stacked = separate.some(path => actions.some(clip => clip.startMs < path.startMs + path.durationMs && path.startMs < clip.startMs + clip.durationMs));
     for (const item of [...clips, ...segments]) {
-      const neighbors = stacked ? ('actionId' in item ? fixedActions : fixedPaths) : [...fixedActions, ...fixedPaths];
+      const neighbors = webDurationMs !== undefined
+        ? 'actionId' in item ? fixedActions.filter(c => c.webChannel === item.webChannel) : fixedPaths
+        : stacked ? ('actionId' in item ? fixedActions : fixedPaths) : [...fixedActions, ...fixedPaths];
       const limits = spanBounds(item, neighbors, root.pendingPositionKeys?.map(key => key.time));
       minShift = Math.max(minShift, limits.min - item.startMs);
-      maxShift = Math.min(maxShift, limits.max - item.startMs - item.durationMs);
+      maxShift = Math.min(maxShift, Math.min(limits.max, webDurationMs ?? Infinity) - item.startMs - item.durationMs);
       if (!('actionId' in item)) minDuration = Math.max(minDuration, item.keys.length - 1, (item.rotationKeys?.length ?? 0) - 1);
     }
     edits.set(root, (next, edge) => {
@@ -51,7 +66,7 @@ export function objectClipEdit(tracks: ObjectTrack[], refs: CharacterClipRef[], 
         if (!clips.some(item => item.id === clip.id)) return [clip];
         if (!next) return [];
         const span = timing(clip);
-        const playbackRate = edge ? (clip.playbackRate ?? 1) * clip.durationMs / span.durationMs : clip.playbackRate;
+        const playbackRate = edge && (webDurationMs === undefined || clip.playbackRate !== undefined) ? (clip.playbackRate ?? 1) * clip.durationMs / span.durationMs : clip.playbackRate;
         return [{ ...clip, ...span, playbackRate }];
       }) };
     });

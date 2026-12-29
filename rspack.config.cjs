@@ -13,7 +13,10 @@ module.exports = (_env, { mode = 'production' } = {}) => {
     target: 'web',
     entry: './src/renderer/main.tsx',
     output: {
-      path: path.join(buildDirectory(), 'renderer'), clean: true, publicPath: development ? '/' : './',
+      path: path.join(buildDirectory(), 'renderer'),
+      // A busy window can be several compilations behind when it requests its next update.
+      clean: development ? { keep: /\.hot-update\.(?:json|js|css)$/ } : true,
+      publicPath: development ? '/' : './',
       cssChunkFilename: development ? '[id].css' : '[id].[contenthash:8].css'
     },
     resolve: {

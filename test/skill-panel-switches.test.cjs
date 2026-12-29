@@ -179,6 +179,17 @@ for (const copy of ['bundled', 'imported']) {
   });
 }
 
+test('required Skill stays checked and cannot be disabled from details', async t => {
+  const { open, controls, studio } = await renderSkills(t, true, [
+    { name: 'required-skill', enabled: true, bundled: true, alwaysEnabled: true }
+  ]);
+  await open();
+  assert.equal(controls.toggle.checked, true);
+  assert.equal(controls.toggle.disabled, true);
+  await React.act(() => controls.toggle.onCheckedChange(false));
+  assert.equal(studio.setSkillEnabled.mock.callCount(), 0);
+});
+
 test('saving one Skill leaves another available in details', async t => {
   const { open, close, controls, saves, rows } = await renderSkills(t);
   await open();

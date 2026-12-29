@@ -40,7 +40,7 @@ export function timelineClips(ranges: ShotRange[], tracks: ObjectTrack[], models
 }
 
 export function timelineClipEdit(entries: TimelineClip[], keys: Set<string>, focus: TimelineClip,
-  ranges: ShotRange[], tracks: ObjectTrack[], models: ModelObject[], boxes: Softbox[]) {
+  ranges: ShotRange[], tracks: ObjectTrack[], models: ModelObject[], boxes: Softbox[], webDurationMs?: number) {
   const selected = entries.filter(entry => keys.has(entry.key));
   const shotIds = new Set(selected.flatMap(entry => entry.shot ? [entry.shot.shot.id] : []));
   const linked = linkedSelection(ranges, shotIds);
@@ -49,7 +49,7 @@ export function timelineClipEdit(entries: TimelineClip[], keys: Set<string>, foc
   const fixed = entries.filter(entry => !movingKeys.has(entry.key));
   const objects = selected.flatMap(entry => entry.object ?? []);
   const lights = selected.flatMap(entry => entry.light ?? []);
-  const objectEdit = objectClipEdit(tracks, objects, models, focus);
+  const objectEdit = objectClipEdit(tracks, objects, models, focus, webDurationMs);
   const lightEdit = lightClipEdit(boxes, lights, focus);
   if (selected.length !== keys.size || (objects.length && !objectEdit) || (lights.length && !lightEdit)) return;
   const bounds = { min: Math.max(objectEdit?.bounds.min ?? 0, lightEdit?.bounds.min ?? 0),

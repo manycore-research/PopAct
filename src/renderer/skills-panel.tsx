@@ -84,10 +84,10 @@ export default function SkillsPage() {
     finally { setBusy(false); }
   }
 
-  async function toggleSkill(name: string, enabled: boolean, copy: SkillCopy) {
+  async function toggleSkill({ name, alwaysEnabled }: InstalledSkill, enabled: boolean, copy: SkillCopy) {
     const key = copy + ':' + name;
     const pending = pendingToggles.current;
-    if (busy || pending.has(key)) return;
+    if (alwaysEnabled || busy || pending.has(key)) return;
     pending.add(key);
     setSavingSkills(new Set(pending));
     setError('');
@@ -129,7 +129,7 @@ export default function SkillsPage() {
   }
 
   function isOverridden(skill: InstalledSkill) {
-    return Boolean(skill.bundled) && importedNames.has(skill.name);
+    return Boolean(skill.bundled) && !skill.alwaysEnabled && importedNames.has(skill.name);
   }
 
   function canCopy(skill: InstalledSkill) {
@@ -214,10 +214,10 @@ export default function SkillsPage() {
       {dialog.type === 'details' && selected ? <SkillDetails
         skill={dialog.skill}
         enabled={selected.enabled}
-        disabled={busy || isSaving(selected)}
+        disabled={!!selected.alwaysEnabled || busy || isSaving(selected)}
         error={error}
         copyFeedback={copyFeedback}
-        onEnabledChange={enabled => void toggleSkill(selected.name, enabled, dialog.copy)}
+        onEnabledChange={enabled => void toggleSkill(selected, enabled, dialog.copy)}
         onCopy={canCopy(selected) ? () => void copyPrompt(dialog.skill) : undefined}
         onRemove={selected.bundled ? undefined : () => setDialog({ type: 'remove', copy: 'imported', skill: dialog.skill })}
       /> : <DialogContent className="max-h-[85dvh] overflow-auto sm:max-w-xl">

@@ -1,5 +1,11 @@
-import { BoundingBox, type Entity, type RenderComponent } from 'playcanvas';
+import { BoundingBox, type Entity, type RenderComponent, Vec3 } from 'playcanvas';
 import type { Vector3 } from '../../shared/project';
+
+const localBounds = new WeakMap<Entity, BoundingBox>();
+
+export function setSubjectSize(entity: Entity, size: Vector3) {
+  localBounds.set(entity, new BoundingBox(new Vec3(), new Vec3(...size).mulScalar(0.5)));
+}
 
 const meshes = new WeakMap<Entity, RenderComponent[]>();
 
@@ -8,6 +14,12 @@ export function refreshSubjectGeometry(entity: Entity) {
 }
 
 export function subjectBounds(entity: Entity, visibleMeshesOnly = false, forFraming = false) {
+  const local = localBounds.get(entity);
+  if (local) {
+    const world = new BoundingBox();
+    world.setFromTransformedAabb(local, entity.getWorldTransform());
+    return world;
+  }
   let renders = meshes.get(entity);
   if (!renders) {
     renders = (entity.findComponents('render') as RenderComponent[]).filter(render => render.layers.length);

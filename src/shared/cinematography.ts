@@ -2,7 +2,7 @@ import type { DepthOfField, FocusPull } from './camera-focus';
 import { tuple } from './spatial-math';
 import { aimed, eye, withEye } from './camera-geometry';
 import { sampleBlenderKeys, sampleLens, sampleKeyPosition, sampleKeys, upperKeyIndex } from './camera-samples';
-import type { CameraView, Vector3 } from './project';
+import type { CameraView, StudioProject, Vector3 } from './project';
 
 export const motions = ['hold', 'push', 'pull', 'orbit-left', 'orbit-right', 'keyframes'] as const;
 export type LensEasing = 'linear' | 'smooth' | 'continuous';
@@ -55,6 +55,18 @@ export function isTemplateShot(shot?: Shot) {
 export interface Cinematography { objectOrder?: string[]; objects?:import('./object-animation').ObjectTrack[]; cameras: ShootingCamera[]; shots: Shot[] }
 
 export const defaultCameraId = 'camera-1';
+
+type CameraSource = Pick<StudioProject, 'cinematography' | 'webScene'>;
+
+export function usesDefaultCamera(project: CameraSource) {
+  return !project.cinematography && (!project.webScene || project.webScene.camera === 'studio');
+}
+
+export function hasSceneCamera(project: CameraSource, id: string) {
+  return project.cinematography?.cameras.some(camera => camera.id === id) ??
+    (id === defaultCameraId && usesDefaultCamera(project));
+}
+
 export const emptySequence: Cinematography = { cameras: [], shots: [] };
 export const maxEditorCameras = 8;
 

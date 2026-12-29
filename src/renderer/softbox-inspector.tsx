@@ -1,3 +1,4 @@
+import { ObjectPreview } from './object-preview';
 import { lightOwner } from '../shared/light-key-timing';
 import { lightIntervals, recordStandaloneLightKey } from '../shared/light-timeline-edit';
 import { editLightMotion, lightMotionMarkers, sampleLightMotion, intervalMotion } from '../shared/light-motion-keys';
@@ -90,6 +91,7 @@ export function SoftboxInspector({ box, time, targets, objects, lights, locked, 
     </div>;
   }
   return <aside className="camera-inspector" aria-label={t('light.settings')}><header>{box.name}</header>
+    {box.objectId && <ObjectPreview id={box.objectId} name={box.name} kind="light" />}
     {source.type !== 'mesh' && <><section className="camera-property-group">
       <MotionPathHeading canAdd={!pathExceedsKeyLimit('straight')} locked={locked} pathDisabled={pathExceedsKeyLimit}
         addPath={path => {

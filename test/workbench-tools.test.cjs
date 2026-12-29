@@ -1,7 +1,7 @@
 const { cameraPath } = require('./fixtures/project-inputs.cjs');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
+const { mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { dirname, join, resolve } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -318,4 +318,192 @@ test('MCP packages an authorized background build without changing the displayed
   await assert.rejects(call('export_project_file', request), /revision_conflict/);
   const imported = await call('import_project_file', { path: receipt.path });
   assert.equal(imported.name, 'Background package');
+});
+
+test('Web MCP binds a blank project, preserves stable IDs and checks losses before writing a GLB', async t => {
+  const { call, services } = await fixture(t);
+  const { createTriangleGlb } = require('./fixtures/triangle-glb.cjs');
+  const path = join(services.directory, 'scene.html');
+  const manifest = { version: 1, width: 640, height: 360, durationMs: 15000, resources: ['item.glb'],
+    objects: [{ objectId: 'item', name: 'Item', assetId: 'item.glb' }], effects: ['Bloom'] };
+  await writeFile(path, '<script type="application/json" id="popact-web">' + JSON.stringify(manifest) + '</script>');
+  await writeFile(join(services.directory, 'item.glb'), await createTriangleGlb());
+  const preview = await call('import_html_scene', { path, dryRun: true });
+  assert.equal(preview.webScene.durationMs, 15000);
+  const build = await call('create_project', { name: 'Web', generating: true });
+  const { projectId } = build;
+  const input = { projectId, expectedRevision: build.revision, path, requestId: randomUUID() };
+  const { revision } = await call('update_web_source', input);
+  assert.equal((await call('inspect_web_object', { projectId, objectId: 'item' })).object.name, 'Item');
+  const { scene } = await call('get_active_scene', { projectId });
+  assert.equal(scene.webSource, undefined);
+  assert.equal(scene.webScene.sourceHash, preview.webScene.sourceHash);
+  const { report } = await call('validate_web_scene', { projectId, format: 'glb' });
+  assert.ok(report.findings.some(f => f.name === 'Bloom' && f.visual === 'missing'));
+  await call('set_scene_generation', { projectId, taskId: build.taskId, active: false, outcome: 'completed' });
+  await call('open_project', { projectId });
+  const prompt = await call('export_scene_glb', { projectId, revision });
+  assert.equal(prompt.status, 'needs_confirmation');
+  const result = await call('export_scene_glb', { projectId, revision, acceptReport: prompt.acceptReport });
+  assert.equal((await new NodeIO().read(result.path)).getRoot().listMeshes().length, 1);
+});
+
+test('editing saved Web source over MCP keeps the desktop move and timeline', async t => {
+  const { call, workspace, services } = await fixture(t);
+  const { webFrame } = require('../dist/node/shared/web-frame');
+  const original = join(services.directory, 'original');
+  await mkdir(join(original, 'assets'), { recursive: true });
+  const texture = Buffer.from([0, 1, 255]);
+  const script = `PopAct.bindObject('car', car => {
+    const style = document.getElementById('car').style;
+    style.background = car.properties.find(p => p.id === 'paint').value;
+    style.left = car.position[0] * 10 + 'px';
+  });
+  PopAct.register({ renderAt() {} });`;
+  await writeFile(join(original, 'assets', 'texture.bin'), texture);
+  await writeFile(join(original, 'car.js'), script);
+  const manifest = { version: 1, width: 640, height: 360, durationMs: 2000, camera: 'studio',
+    resources: ['assets/texture.bin'], objects: [{ objectId: 'car', name: 'Car', properties: [
+      { id: 'paint', name: 'Paint', type: 'color', value: '#aa1122' },
+      { id: 'shine', name: 'Shine', type: 'number', value: 0.2 },
+      { id: 'trim', name: 'Trim', type: 'color', value: '#111111' }
+    ] }] };
+  const path = join(original, 'scene.html');
+  await writeFile(path, '<script id="popact-web" type="application/json">' + JSON.stringify(manifest) +
+    '</script><div id="car"></div><script src="car.js"></script>');
+  const build = await call('create_project', { name: 'Car', generating: true });
+  const { projectId } = build;
+  const published = await call('update_web_source', { projectId, expectedRevision: build.revision, requestId: randomUUID(), path });
+  const buildCopy = await call('get_web_source', { projectId, expectedRevision: published.revision });
+  t.after(() => rm(buildCopy.directory, { recursive: true, force: true }));
+  assert.match(await readFile(buildCopy.path, 'utf8'), /#aa1122/, 'the build owner can read the saved source before opening the project');
+  await rm(original, { recursive: true });
+  await call('set_scene_generation', { projectId, taskId: build.taskId, active: false, outcome: 'completed' });
+  await workspace.open(projectId);
+
+  const camera = { id: 'camera', name: 'Follow car', view: defaultView, lookAt: 'car' };
+  const framing = await workspace.update({ projectId, expectedRevision: published.revision,
+    requestId: randomUUID(), projectAspect: '9:16' }, true);
+  const timeline = await workspace.update({ projectId, expectedRevision: framing.revision, requestId: randomUUID(),
+    cinematography: { cameras: [camera], shots: [{ id: 'shot', cameraId: camera.id, durationMs: 1500, motion: 'keyframes',
+      keys: [{ at: 0, view: defaultView }, { at: 1, view: { ...defaultView, yaw: 24 } }] }],
+      objects: [{ id: 'car', keys: [{ time: 500, position: [1, 0, -1], rotation: [0, 15, 0] },
+        { time: 1200, position: [2, 0, -2], rotation: [0, 30, 0] }] }] }
+  }, true);
+  await workspace.select(projectId, 'car', true);
+  const position = [4, 1, -3];
+  await workspace.update({ projectId, expectedRevision: timeline.revision, requestId: randomUUID(),
+    expectedSelectedObjectId: 'car', expectedSelectedObjectIds: ['car'], changes: [{ objectId: 'car', position }],
+    webChanges: [{ objectId: 'car', properties: [{ id: 'shine', value: 0.8 }, { id: 'trim', value: '#111111' }] }]
+  }, true);
+  const stored = JSON.parse(await readFile(published.savedPath, 'utf8'));
+  assert.equal(stored.extensions.webScene, undefined, 'the saved project only stores Web overrides');
+  assert.deepEqual(stored.extensions.webState.overrides, [{ objectId: 'car', position,
+    properties: [{ id: 'shine', value: 0.8 }, { id: 'trim', value: '#111111' }] }],
+    'persist the user’s explicit edits, including a value equal to the original default');
+  assert.ok(stored.scenes.main.timeline, 'the project keeps the editable timeline');
+  await workspace.close();
+  await workspace.open(projectId);
+
+  const { scene: before } = await call('get_active_scene', { projectId });
+  assert.equal(before.webOverrides, undefined, 'the AI receives the resolved scene without storage metadata');
+  assert.deepEqual(before.webScene.objects[0].position, position, 'the desktop move is saved before editing the source');
+  await assert.rejects(call('get_web_source', { projectId, expectedRevision: timeline.revision }), /revision_conflict/);
+  const source = await call('get_web_source', { projectId, expectedRevision: before.revision });
+  t.after(() => rm(source.directory, { recursive: true, force: true }));
+  assert.equal(source.sourceHash, before.webScene.sourceHash, 'the working copy is based on the requested revision');
+  const html = await readFile(source.path, 'utf8');
+  assert.deepEqual(await readFile(join(source.directory, 'assets', 'texture.bin')), texture, 'declared resources are restored from the project');
+  const scriptPath = html.match(/<script src="([^"]+)">/)[1];
+  assert.equal(await readFile(join(source.directory, scriptPath), 'utf8'), script, 'linked scripts are recovered as editable files');
+  const roundTrip = await call('import_html_scene', { path: source.path, dryRun: true });
+  assert.equal(roundTrip.webScene.sourceHash, source.sourceHash, 'an untouched working copy packs back into the same source');
+
+  await writeFile(source.path, html.replace('#aa1122', '#2244bb').replace('"value":0.2', '"value":0.5').replace('#111111', '#ffffdd'));
+  const update = { projectId, expectedRevision: source.revision, requestId: randomUUID(), path: source.path };
+  await assert.rejects(call('update_web_source', { ...update, expectedRevision: timeline.revision }), /revision_conflict/);
+  const saved = await call('update_web_source', update);
+  const { scene: after } = await call('get_active_scene', { projectId });
+  assert.equal(after.revision, saved.revision, 'the new source is saved on the same project');
+  assert.equal(after.projectAspect, '9:16', 'an appearance edit keeps the user’s delivery aspect');
+  assert.deepEqual(after.webScene.objects[0].position, position, 'publishing a new appearance preserves the desktop position');
+  assert.deepEqual(after.cinematography, before.cinematography, 'publishing source preserves the saved camera, shot and object path');
+  for (const time of [0, 850, 1200]) {
+    const beforeFrame = webFrame(before, time);
+    const afterFrame = webFrame(after, time);
+    assert.deepEqual(afterFrame.view, beforeFrame.view, `the saved shot keeps its camera view at ${time} ms`);
+    assert.deepEqual(afterFrame.objects[0].position, beforeFrame.objects[0].position, `the object keeps its timeline position at ${time} ms`);
+    assert.deepEqual(afterFrame.objects[0].properties.map(p => p.value), ['#2244bb', 0.8, '#111111'],
+      `the frame gets the new paint and keeps the user's shine and trim at ${time} ms`);
+  }
+  const packaged = await call('export_project_file', { projectId, revision: saved.revision });
+  const duplicate = await call('import_project_file', { path: packaged.path });
+  const { scene: reopened } = await call('get_active_scene', { projectId: duplicate.projectId });
+  assert.deepEqual(reopened.webScene, after.webScene, 'the exported project restores the resolved Web scene');
+  assert.deepEqual(reopened.cinematography, after.cinematography, 'the exported project restores the camera and object timeline');
+});
+
+test('Web MCP edits registered values and a shot in the current project without changing HTML', async t => {
+  const { call, workspace, services } = await fixture(t);
+  const { webFrame } = require('../dist/node/shared/web-frame');
+  const camera = { id: 'camera', name: 'Product camera', view: defaultView };
+  const manifest = { version: 1, width: 640, height: 360, durationMs: 1000, camera: 'studio',
+    objects: [{ objectId: 'car', name: 'Car', properties: [
+      { id: 'paint', name: 'Paint', type: 'color', value: '#aa1122' },
+      { id: 'shine', name: 'Shine', type: 'number', value: 0.2 }
+    ] }], cinematography: { cameras: [camera], shots: [{ id: 'shot', cameraId: camera.id, durationMs: 1000,
+      motion: 'keyframes', gaze: { mode: 'free' }, keys: [0, 0.5, 1].map(at => ({ at, view: defaultView })) }],
+    objects: [{ id: 'car', rotationMode: 'euler', keys: [0, 500, 1000].map((time, index) => ({
+      time, position: [0, 0, index - 1], rotation: [0, index * 15, 0]
+    })) }] } };
+  const path = join(services.directory, 'current-edit.html');
+  await writeFile(path, '<script id="popact-web" type="application/json">' + JSON.stringify(manifest) + '</script>');
+  const initial = await call('import_html_scene', { path });
+  const { projectId } = initial;
+  const edit = revision => ({ projectId, expectedRevision: revision, requestId: randomUUID() });
+  const read = async () => (await call('get_active_scene', { projectId })).scene;
+  await workspace.select(projectId, 'car', true);
+  await workspace.update({ ...edit(initial.revision), expectedSelectedObjectId: 'car', expectedSelectedObjectIds: ['car'],
+    changes: [{ objectId: 'car', position: [1, 0, 0] }],
+    webChanges: [{ objectId: 'car', properties: [{ id: 'shine', value: 0.8 }] }]
+  }, true);
+
+  const before = await read();
+  await call('update_scene', { ...edit(before.revision), webChanges: [{ objectId: 'car', properties: [{ id: 'paint', value: '#2244bb' }] }] });
+  const painted = await read();
+  assert.deepEqual(painted.webScene.objects[0].position, [1, 0, 0], 'changing the paint keeps the editor position');
+  assert.deepEqual(painted.cinematography, before.cinematography, 'changing the paint keeps the complete timeline');
+
+  const shot = painted.cinematography.shots[0];
+  const [x, , z] = painted.webScene.objects[0].position;
+  await call('update_scene', { ...edit(painted.revision), changes: [{ objectId: 'car', position: [x, 2, z] }],
+    shotChanges: [{ id: shot.id, keys: shot.keys.map(key => key.at === 0.5
+      ? { ...key, view: { ...key.view, distance: 3 } } : key) }]
+  });
+  const moved = await read();
+  assert.deepEqual(moved.webScene.objects[0].position, [1, 2, 0], 'the position edit retains the user’s X coordinate');
+  for (const [time, distance] of [[0, 5], [500, 3], [1000, 5]]) {
+    const frame = webFrame(moved, time);
+    const original = webFrame(painted, time);
+    assert.ok(Math.abs(frame.view.distance - distance) < 1e-6, `the shot reaches the intended distance at ${time} ms`);
+    assert.deepEqual(frame.objects[0].position, [1, 2, original.objects[0].position[2]],
+      `the saved path follows the position edit at ${time} ms when a shot is also edited`);
+  }
+  for (const time of [499, 501]) {
+    assert.ok(Math.abs(webFrame(moved, time).view.distance - 3) < 0.02, `distance stays continuous at ${time} ms`);
+  }
+
+  const sequence = structuredClone(moved.cinematography);
+  sequence.objects[0].keys[1].rotation[1] = 60;
+  await call('update_scene', { ...edit(moved.revision), cinematography: sequence });
+  const animated = await read();
+  const middle = webFrame(animated, 500);
+  assert.deepEqual(middle.objects[0].rotation, [0, 60, 0], 'the saved object track controls rotation at the edited key');
+  assert.deepEqual(middle.objects[0].properties.map(p => p.value), ['#2244bb', 0.8], 'timeline edits keep the paint and user’s shine');
+  assert.deepEqual(animated.cinematography.shots, moved.cinematography.shots, 'the object animation edit keeps the camera shot');
+  assert.equal(animated.webScene.sourceHash, before.webScene.sourceHash, 'all registered edits leave HTML untouched');
+  await call('restore_project', { projectId, expectedRevision: animated.revision, direction: 'undo' });
+  const restored = await read();
+  assert.deepEqual(restored.cinematography, moved.cinematography, 'undo restores the preceding motion and camera state');
+  assert.deepEqual(restored.webScene, moved.webScene, 'undo keeps the earlier saved position and paint');
 });

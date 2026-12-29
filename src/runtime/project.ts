@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto';
+import { webAssets } from './web-resources';
+import { webScene, webBindingError } from '../shared/web-scene';
 import { aspectRatio, aspectSequence, inheritProjectAspect, legacyProjectAspect, projectAspectPresets } from '../shared/shot-aspect';
 import { migrateShotGaze } from '../shared/cinematography';
 import { validActionBindings } from '../shared/object-animation';
 import { decodeScene } from './scene-file';
+import { recoverWebOverrides } from './web-scene-state';
 import { readFile } from 'node:fs/promises';
+import { readProjectWebSource } from './project-resources';
 import type { SceneBox, StudioProject, Vector3 } from '../shared/project';
 
 import { modeledScene } from '../shared/modeling';
@@ -25,11 +30,25 @@ function isBox(value: unknown): value is SceneBox {
 }
 
 export async function loadProject(filename: string, onLegacy?: () => void): Promise<StudioProject> {
-  return parseProject(await readFile(filename, 'utf8'), filename, onLegacy);
+  const stored = JSON.parse(await readFile(filename, 'utf8'));
+  if (stored?.schemaVersion === 2 && stored.extensions?.webSourceRef !== undefined) {
+    const { webSourceRef, webSource, ...extensions } = stored.extensions;
+    const sourceHash = extensions.webState?.sourceHash ?? extensions.webScene?.sourceHash;
+    if (typeof webSourceRef !== 'string' || webSourceRef !== sourceHash || webSource !== undefined)
+      throw new Error('Invalid Web source reference.');
+    stored.extensions = { ...extensions, webSource: await readProjectWebSource(filename, webSourceRef) };
+  }
+  return parseStoredProject(stored, filename, onLegacy);
 }
 
 export function parseProject(contents: string, filename: string, onLegacy?: () => void): StudioProject {
   const stored = JSON.parse(contents);
+  return parseStoredProject(stored, filename, onLegacy);
+}
+
+function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: string, onLegacy?: () => void): StudioProject {
+  if (stored?.schemaVersion === 2 && stored.extensions?.webSourceRef !== undefined)
+    throw new Error('Missing local Web source.');
   const project = stored?.schemaVersion === 2 ? decodeScene(stored) : stored;
   // Both historical renderers used the same persisted geometry and orbit coordinates.
   if (project?.modeling?.renderer === 'three') project.modeling.renderer = 'playcanvas';
@@ -60,6 +79,17 @@ export function parseProject(contents: string, filename: string, onLegacy?: () =
     throw new Error('Unsupported project format: ' + filename);
   }
   const scene: StudioProject = project;
+  if (stored.schemaVersion === 1) delete scene.webOverrides;
+  if (scene.webScene !== undefined || scene.webSource !== undefined) {
+    scene.webScene = webScene.parse(scene.webScene);
+    if (!scene.webSource || typeof scene.webSource !== 'string' ||
+        createHash('sha256').update(scene.webSource).digest('hex') !== scene.webScene.sourceHash)
+      throw new Error('Invalid Web project source.');
+    webAssets(scene);
+    const error = webBindingError(scene);
+    if (error) throw new Error(error);
+    scene.webOverrides ??= recoverWebOverrides(scene.webScene, scene.webSource);
+  }
   const resources = new Set(scene.assetResources?.map(resource => resource.resourceId));
   if (resources.size !== (scene.assetResources?.length ?? 0) ||
       scene.assetInstances?.some(instance => !resources.has(instance.resourceId)))

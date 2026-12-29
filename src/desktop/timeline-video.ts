@@ -1,3 +1,4 @@
+import { galleryVideoMetadata } from './cloud-video-file';
 import { planFrames } from '../runtime/video-frame-plan';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -10,18 +11,18 @@ import { pipeline } from 'node:stream/promises';
 import type { FrameRegion } from '../shared/frame-render';
 import type { StudioProject } from '../shared/project';
 import { defaultVideoFormat, defaultVideoResolution, videoExportConflictMessage, videoFrameSize } from '../shared/video-export';
-import type { ActiveVideoExport, VideoExports, VideoExportRequest, VideoExportStatus, VideoFrameRequest, VideoRenderTiming, VideoTimingSummary, VideoFormat, VideoResolution } from '../shared/video-export';
+import type { ActiveVideoExport, VideoExports, VideoExportRequest, VideoExportStatus, VideoFrameRequest, VideoTimingSummary, VideoFormat, VideoResolution } from '../shared/video-export';
 import { EncoderExit, encoderFailure, videoEncoder } from './video-encoder';
 import { VideoExportDiagnostics, videoFailureReason, type VideoDiagnostic } from './video-export-diagnostics';
 import type { VideoGallery } from './video-gallery';
 import { availableVideoPath, videoFilename } from './video-filename';
 import { StudioError } from '../runtime/workspace';
+import type { CapturedViewportFrame } from './viewport-export';
 
 type CapturePlan = ReturnType<typeof planFrames> & { size?: VideoFrameRequest['size'] };
-type FrameTiming = VideoRenderTiming & { unpackMs: number };
-type Capture = (id: string, revision: number, frame: VideoFrameRequest) => Promise<{
-  png: Buffer; width: number; height: number; timing?: FrameTiming;
-}>;
+type FrameTiming = NonNullable<CapturedViewportFrame['timing']>;
+type Capture = (id: string, revision: number, frame: VideoFrameRequest) =>
+  Promise<Pick<CapturedViewportFrame, 'png' | 'width' | 'height' | 'timing'>>;
 
 export type SnapshotCapture = { capture: Capture; close(): void };
 type VideoSnapshot = { scene: StudioProject; open(signal: AbortSignal): Promise<SnapshotCapture> };
@@ -44,7 +45,8 @@ class ExportTiming {
 
   record(captureMs: number | undefined, bytes: number, timing?: FrameTiming) {
     const sample = { ...timing, captureMs };
-    for (const key of ['renderMs', 'readbackMs', 'pngSubmitMs', 'pngReadyMs', 'restoreMs', 'syncMs', 'captureMs', 'unpackMs'] as const) {
+    for (const key of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'pngSubmitMs', 'pngReadyMs', 'restoreMs',
+      'syncMs', 'captureMs', 'unpackMs'] as const) {
       const value = sample[key];
       if (value === undefined) continue;
       let histogram = this.histograms.get(key);
@@ -137,8 +139,8 @@ export class TimelineVideoExporter implements VideoExports {
     if (activeExport) throw new VideoExportConflict(activeExport);
   }
 
-  startSnapshot(request: VideoExportRequest, snapshot: VideoSnapshot) {
-    return this.startExport(request, undefined, snapshot, true);
+  startSnapshot(request: VideoExportRequest, snapshot: VideoSnapshot, verification = true) {
+    return this.startExport(request, undefined, snapshot, verification);
   }
 
   start(request: VideoExportRequest, destination?: string) {
@@ -232,7 +234,7 @@ export class TimelineVideoExporter implements VideoExports {
       for (let index = 0; index < plan.total; index++) {
         signal.throwIfAborted();
         // Only the first capture can establish the dimensions of the shooting viewport.
-        const capacity = size ? 2 : 1;
+        const capacity = size && !plan.serial ? 2 : 1;
         while (!captureFailed && pending.length < capacity && nextIndex < plan.total) {
           pending.push(captureFrame(nextIndex++));
         }
@@ -268,6 +270,7 @@ export class TimelineVideoExporter implements VideoExports {
     const timing = new ExportTiming();
     let staging: string | undefined;
     let stage: VideoDiagnostic['stage'] = 'prepare';
+    let result: Pick<VideoExportStatus, 'state' | 'path' | 'error'> = { state: 'failed' };
     try {
       await mkdir(dirname(destination), { recursive: true });
       staging = await mkdtemp(join(dirname(destination), '.studio-video-'));
@@ -284,6 +287,8 @@ export class TimelineVideoExporter implements VideoExports {
       }
       signal.throwIfAborted();
       this.diagnostics?.record({ jobId: job.id, stage, event: 'finished', elapsedMs: Math.round(timing.encoderPipelineMs) });
+      if (plan.serial) await galleryVideoMetadata(temporary, plan.total);
+      signal.throwIfAborted();
       stage = 'publish';
       this.diagnostics?.record({ jobId: job.id, stage, event: 'started' });
       if (typeof this.output === 'string') {
@@ -292,18 +297,17 @@ export class TimelineVideoExporter implements VideoExports {
       } else {
         destination = await this.output.publish(job, temporary, destination, signal, avoidOverwrite);
       }
-      job.state = 'completed';
-      job.path = destination;
+      result = { state: 'completed', path: destination };
       this.diagnostics?.record({ jobId: job.id, stage, event: 'finished', frames: job.frames, elapsedMs: Date.now() - job.createdAt });
     } catch (error) {
-      job.state = signal.aborted ? 'cancelled' : 'failed';
-      if (!signal.aborted) job.error = error instanceof Error ? error.message : String(error);
+      const state = signal.aborted ? 'cancelled' : 'failed';
+      result = { state, ...(state === 'failed' && { error: error instanceof Error ? error.message : String(error) }) };
       const capture = error instanceof CaptureFailure ? error : undefined;
       const failureStage = capture ? 'capture' : stage;
       const details = signal.aborted ? signal.reason : error instanceof EncoderExit
         ? { reason: error.reason, exitCode: error.exitCode, signal: error.signal }
         : { reason: videoFailureReason(capture?.cause ?? error, failureStage + '_failed') };
-      this.diagnostics?.record({ jobId: job.id, stage: failureStage, event: job.state,
+      this.diagnostics?.record({ jobId: job.id, stage: failureStage, event: state,
         frames: job.frames, frame: capture?.frame, elapsedMs: Date.now() - job.createdAt,
         ...details });
     } finally {
@@ -314,7 +318,7 @@ export class TimelineVideoExporter implements VideoExports {
         this.diagnostics?.record({ jobId: job.id, stage: 'cleanup', event: 'failed',
           reason: videoFailureReason(error, 'cleanup_failed') });
       }
-      job.timing = timing.summary();
+      Object.assign(job, result, { timing: timing.summary() });
       this.active = undefined;
       this.changed({ ...job });
     }

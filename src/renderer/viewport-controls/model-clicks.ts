@@ -2,6 +2,7 @@
 export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
   blocked(): boolean;
   pick(x: number, y: number): string | undefined;
+  pickAsync?(x: number, y: number): Promise<string | undefined>;
   select(id: string | null, toggle: boolean): void;
   clearModels(): void;
   doubleClick(id: string, toggle: boolean, x: number, y: number): void;
@@ -10,7 +11,9 @@ export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
   let down: { id: number; button: number; x: number; y: number } | undefined;
   let previous: string | undefined;
   let doubleTarget: string | undefined;
+  let generation = 0;
   function cancelPending() {
+    generation++;
     clearTimeout(timer);
     timer = undefined;
   }
@@ -20,7 +23,7 @@ export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
     previous = undefined;
     doubleTarget = undefined;
   }
-  function click(id: string | undefined, event: PointerEvent) {
+  function click(id: string | undefined, event: MouseEvent) {
     cancelPending();
     if (actions.blocked()) return;
     doubleTarget = previous === id ? id : undefined;
@@ -64,10 +67,28 @@ export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
     down = undefined;
     if (!isClick) return;
     if (e.button === 2) actions.clearModels();
-    else click(actions.pick(e.offsetX, e.offsetY), e);
+    else if (actions.pickAsync) {
+      const token = ++generation;
+      void actions.pickAsync(e.offsetX, e.offsetY).then(id => {
+        if (token === generation && !signal.aborted) click(id, e);
+      });
+    } else click(actions.pick(e.offsetX, e.offsetY), e);
   }, listen);
   canvas.addEventListener('dblclick', e => {
-    if (!doubleTarget || e.button !== 0 || e.defaultPrevented || actions.blocked()) return;
+    if (e.button !== 0 || e.defaultPrevented || actions.blocked()) return;
+    if (actions.pickAsync) {
+      // The second SDK reply may arrive after the native double-click event.
+      const first = previous;
+      reset();
+      const token = generation;
+      void actions.pickAsync(e.offsetX, e.offsetY).then(id => {
+        if (!id || generation !== token || signal.aborted || actions.blocked()) return;
+        if (first && first !== id) click(id, e);
+        else actions.doubleClick(id, e.shiftKey || e.metaKey, e.offsetX, e.offsetY);
+      });
+      return;
+    }
+    if (!doubleTarget) return;
     const id = doubleTarget;
     reset();
     actions.doubleClick(id, e.shiftKey || e.metaKey, e.offsetX, e.offsetY);

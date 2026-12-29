@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import type { DisplayedProject } from '../shared/project';
 import { Button } from './components/ui/button';
+import { ProjectTypeLabel } from './project-type-label';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 import { ShortcutPanel } from './shortcut-panel';
@@ -42,6 +43,7 @@ export function ProjectHeader({ project, projectMenu, hidden, locked, inert, res
   return <header hidden={hidden} className="flex shrink-0 items-center border-b border-border bg-card p-[8px] text-card-foreground">
     <div className="contents" inert={inert}>
       {projectMenu}
+      <span className="ml-1.5 min-w-0"><ProjectTypeLabel project={project} /></span>
       <span aria-hidden="true" className="vertical-divider mx-3" />
     </div>
     <div className="flex min-w-0 items-center gap-2">

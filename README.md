@@ -82,6 +82,8 @@ Follow the quick start guide to verify your PopAct connection. Then pick one of 
 
 ## Examples
 
+To try Web scenes, build PopAct from source and open the [offline Canvas sample](./docs/quick-start/web-scene.html) with **Import Project**. Scrub its timeline, select the circle to edit its fill, and export an `.o3studio` project or an offline HTML player. [Web scene authoring and MCP workflow](./src/skills/studio-web-scene/SKILL.md)
+
 ### 1. PopAct Custom Gamepad: 3D Clay Previs → AI Relighting (23s)
 
 [Editable project](./src/desktop/example-projects/game-controller.o3studio) · [Product reference image](./docs/assets/popact-gamepad-ref.png)

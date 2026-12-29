@@ -5,6 +5,7 @@ import { useLanguage } from './language';
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { CameraPort } from './shot-preview';
 import type { CameraView, DisplayedProject, ProjectSummary, StudioBridge } from '../shared/project';
+import { ProjectErrorBoundary } from './project-error-boundary';
 import { ProjectList, type ProjectSort } from './project-list';
 import { forgetCover } from './project-cover-cache';
 import { readPreference, removePreference, savePreference } from './lib/preferences';
@@ -18,19 +19,30 @@ import { StudioSidebar } from './sidebar';
 import { WindowTabs } from './window-tabs';
 import { initialView, projectOpenRequestPrefix, workbenchPage, workspaceView, type TabProject, type WorkspaceTab } from '../shared/workspace-tabs';
 
-const CameraWorkspace = lazy(() => import('./camera-workspace').then(module => ({ default: module.CameraWorkspace })));
 const AssetsPage = lazy(() => import('./assets-page'));
 const SkillsPage = lazy(() => import('./skills-panel'));
 const ApiPage = lazy(() => import('./plugins-page'));
-const ModelViewport = lazy(() => import('./island/viewport'));
-const Viewport = lazy(() => import('./viewport'));
 const recentKey = (id: string) => 'studio.lastUsed.' + id;
 
 declare global {
   interface Window { studio: StudioBridge }
 }
 
+function ProjectOpenFailure({ retry }: { retry(): void }) {
+  const { t } = useLanguage();
+  return <Alert variant="destructive" className="w-auto">
+    <AlertDescription>{t('projects.openFailed')}</AlertDescription>
+    <AlertAction><Button variant="outline" size="xs" onClick={retry}>{t('common.retry')}</Button></AlertAction>
+  </Alert>;
+}
+
 function ProjectViewport({ project }: { project: DisplayedProject }) {
+  // React.lazy caches rejected imports. Give a remounted project a fresh attempt.
+  const [{ CameraWorkspace, ModelViewport, Viewport }] = useState(() => ({
+    CameraWorkspace: lazy(() => import('./camera-workspace').then(module => ({ default: module.CameraWorkspace }))),
+    ModelViewport: lazy(() => import('./island/viewport')),
+    Viewport: lazy(() => import('./viewport'))
+  }));
   const { t } = useLanguage();
   const [camera, setCamera] = useState<CameraView | null>();
   const [port, setPort] = useState<CameraPort | null>(null);
@@ -49,7 +61,9 @@ function ProjectViewport({ project }: { project: DisplayedProject }) {
   return <Suspense fallback={loading}>
     <CameraWorkspace project={project} port={port}>
       <Suspense fallback={loading}>
-        {camera === undefined ? loading : project.island || project.modeling || buildingEmptyScene
+        {camera === undefined ? loading : project.webScene
+          ? <Viewport key={project.webScene.sourceHash} project={project} initialCamera={camera} onCameraReady={setPort} />
+          : project.island || project.modeling || buildingEmptyScene
           ? <ModelViewport project={project} initialCamera={camera} onCameraReady={setPort} />
           : <Viewport project={project} initialCamera={camera} onCameraReady={setPort} />}
       </Suspense>
@@ -139,7 +153,9 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
       const index = previous.findIndex(item => item.projectId === summary.projectId);
       if (index === -1) return [summary, ...previous];
       const old = previous[index];
-      if (old.revision === summary.revision && old.name === summary.name && old.objectCount === summary.objectCount && old.updatedAt === summary.updatedAt && old.sceneStatus === summary.sceneStatus) return previous;
+      if (old.revision === summary.revision && old.name === summary.name && old.objectCount === summary.objectCount && old.updatedAt === summary.updatedAt &&
+          old.sceneStatus === summary.sceneStatus && old.webRenderer === summary.webRenderer &&
+          old.webRenderers?.join() === summary.webRenderers?.join()) return previous;
       const updated = previous.slice();
       updated[index] = summary;
       return updated;
@@ -226,7 +242,10 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     {titlebar}
     {sidebar}
     <SidebarInset className="@container relative isolate overflow-hidden">
-      <ProjectViewport key={current.projectId} project={current} />
+      <ProjectErrorBoundary key={current.projectId} fallback={retry =>
+        <div className="flex flex-1 items-center justify-center p-6"><ProjectOpenFailure retry={retry}/></div>}>
+        <ProjectViewport project={current} />
+      </ProjectErrorBoundary>
     </SidebarInset>
   </>;
 
@@ -236,14 +255,7 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     {sidebar}
     <SidebarInset className="items-center justify-center bg-muted p-6">
       {activeTab?.openFailed
-        ? <Alert variant="destructive" className="w-auto">
-            <AlertDescription>
-              {t('projects.openFailed')}
-            </AlertDescription>
-            <AlertAction><Button variant="outline" size="xs" onClick={() => void open(project)}>
-              {t('common.retry')}
-            </Button></AlertAction>
-          </Alert>
+        ? <ProjectOpenFailure retry={() => void open(project)}/>
         : <div role="status" className="flex items-center gap-2 text-muted-foreground">
             <Spinner aria-hidden="true" />{t('projects.opening')}
           </div>}

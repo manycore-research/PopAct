@@ -8,6 +8,8 @@ import { softboxPosition } from '../shared/softbox-motion';
 import { movementTrack } from '../shared/skeletal-trajectory';
 import './camera-workspace.css';
 import { SceneGenerationGuard } from './scene-generation-overlay';
+import { WebDelivery } from './web-delivery';
+import { WebProperties } from './web-inspector';
 import { ProjectHeader } from './project-header';
 import { ProjectMenu, useProjectMenuActions } from './project-menu';
 import { ProjectGallery } from './project-gallery';
@@ -32,10 +34,11 @@ import { objectFrames } from '../shared/object-animation';
 import { playbackPosition, startPlayback, TimelineEditActivity, usePlaybackShortcut, useTimelineActions } from './timeline-position';
 import type { CharacterPreview } from './character-preview';
 import { CharacterInspector } from './character-inspector';
-import { characterActionMime } from './character-action-controls';
+import { movementSegments } from '../shared/character-trajectory';
+import { characterActionMime, CharacterClipTiming, finishClipTiming } from './character-action-controls';
 import { objectGroup, selectedCharacterId } from '../shared/project';
 import { PropInspector } from './object-motion-inspector';
-import { insertCharacterAction } from '../shared/character-motion-edit';
+import { characterPanelTarget, insertCharacterAction } from '../shared/character-motion-edit';
 import { ObjectTimelineRows, withObjectTrack } from './object-timeline-rows';
 import { editPending, pendingAt } from '../shared/pending-camera-keys';
 import { bakeShot } from '../shared/camera-sequence';
@@ -114,11 +117,14 @@ export function CameraWorkspace({ project, port, children }: {
   useLayoutEffect(() => {
     readEditor.current = () => ({
       projectId: project.projectId, revision: project.revision, timeMs: time, playing, layout: visibleLayout,
+      ...(port?.webViewport && { webViewport: { ...port.webViewport(), inspectedObjectId: state.inspectedObjectId } }),
       cameraId: selected?.id, selectedCameraBodyId: selectedCameraBody, shootingCameraId: shooting?.id,
       activeShotId: shot?.id, selectedShotIds: shots.filter(s => selection.has(s.id)).map(s => s.id),
       selectedObjectIds: project.selectedObjectIds ?? (project.selectedObjectId ? [project.selectedObjectId] : []),
       selectedMaterial: project.selectedMaterial,
-      cameras: previewCameras.map(({ id, name, view, aspect }) => ({ id, name, view, aspect }))
+      cameras: previewCameras.map(({ id, name, view, aspect }) => ({
+        id, name, aspect, view
+      }))
     });
   });
   useLayoutEffect(() => window.studio.onEditorStateRequest(() => readEditor.current()), []);
@@ -143,8 +149,9 @@ export function CameraWorkspace({ project, port, children }: {
       }
     }
     const previewStaticPose = restPreviewId === state.inspectedObjectId && !playing && !generating && !previewRange && visibleLayout !== 'shooting';
-    port?.animate(previewStaticPose ? frames.filter(frame => frame.id !== restPreviewId || !frame.part) : frames, at);
-  }, [port, displayedTracks, displayedModels, draft, project.revision, sampleTime, trajectoryTarget, playing, previewRange, generating, restPreviewId, state.inspectedObjectId, visibleLayout]);
+    const visibleFrames = previewStaticPose ? frames.filter(frame => frame.id !== restPreviewId || !frame.part) : frames;
+    port?.animate(visibleFrames, at, visibleLayout !== 'shooting' && !framingCamera, draft?.tracks);
+  }, [port, displayedTracks, displayedModels, draft, project.revision, sampleTime, trajectoryTarget, playing, previewRange, generating, restPreviewId, state.inspectedObjectId, visibleLayout, framingCamera]);
   useLayoutEffect(() => {
     const id = previewLight?.objectId;
     if (!port?.previewSoftbox || !previewLight || !id) return;
@@ -210,7 +217,7 @@ export function CameraWorkspace({ project, port, children }: {
     setPlayback(request.playing ? startPlayback(request.timeMs) : null);
   }, [port, project.requestedTimeline, generating, setExportRange, setCursor, setFocusShot, setSelectedCameraBody, setPreviewSelection, setPreview, setPlayback]);
 
-  const canPlay = !!port && playbackEnd > 0 && !state.blockingSave && !busy && !generating;
+  const canPlay = !!port && project.webScene?.mode !== 'preview' && playbackEnd > 0 && !state.blockingSave && !busy && !generating;
   usePlaybackShortcut(canPlay, togglePlayback);
   const framingView = liveCameras.find(camera => camera.id === framingCamera?.id);
   const framingShot = range?.shot.cameraId === framingCamera?.id ? range?.shot : undefined;
@@ -288,7 +295,14 @@ export function CameraWorkspace({ project, port, children }: {
   const selectedItem = project.selectedObjectId && !project.selectedMaterial && (project.selectedObjectIds?.length ?? 1) === 1
     ? selectedLight ?? inspectorObjects.find(object => object.objectId === project.selectedObjectId) : undefined;
   const inspectedObject = inspectorObjects.find(object => object.objectId && object.objectId === state.inspectedObjectId);
+  const selectedBinding = selectedItem && 'transform' in selectedItem ? selectedItem : undefined;
+  const binding = inspectedObject && 'transform' in inspectedObject ? inspectedObject : undefined;
   const objectTracks = sequence.objects ?? [];
+  const actionTrack = trajectoryTarget && trajectoryTarget.id === inspectedObject?.objectId &&
+    (trajectoryTarget.clipId || trajectoryTarget.segmentId)
+    ? objectTracks.find(track => track.id === trajectoryTarget.id && !track.part) : undefined;
+  const actionPaths = actionTrack ? movementSegments(actionTrack) : [];
+  const timing = actionTrack && characterPanelTarget(actionTrack, actionPaths, time, trajectoryTarget);
   const lightSelection = state.lightKeySelection.current?.ids === selection ? state.lightKeySelection.current : undefined;
   const lightInterval = lightSelection?.intervalStart;
   const inspectorInterval = lightInterval === null && lightSelection?.time !== time ? undefined : lightInterval;
@@ -315,7 +329,7 @@ export function CameraWorkspace({ project, port, children }: {
       state.selectTimelineClips(Array.from(keys).flatMap(key => entries.find(entry => entry.key === key) ?? []), time);
     },
     plan(keys, focus) {
-      return timelineClipEdit(entries, keys, focus, ranges, objectTracks, project.modeling?.objects ?? [], softboxes ?? []);
+      return timelineClipEdit(entries, keys, focus, ranges, objectTracks, project.modeling?.objects ?? [], softboxes ?? [], project.webScene?.durationMs);
     },
     commit(plan, keys, focus, next, edge) {
       if (locked || (!port && plan.moving.some(item => !item.shot))) return;
@@ -337,16 +351,22 @@ export function CameraWorkspace({ project, port, children }: {
     clear: (id: string) => setClearTarget({ kind: 'object', id }),
     focus: viewportCommands.focusObject,
     remove: viewportCommands.deleteObject,
+    setVisible: (objectId: string, visible: boolean) => void edits.editBinding({ objectId, visible }, false),
     save: (objects: NonNullable<Cinematography['objects']>, done?: () => void) => void save({ ...sequence, objects }, done) };
   const objectTrackActions = useTimelineActions(timelineActions);
   const characters = (project.modeling?.objects ?? []).filter(model => objectGroup(model) === 'characters');
+  const actionOwners = project.webScene?.objects ?? characters;
   const character = characters.find(model => model.objectId === inspectedObject?.objectId);
   function applyAction(id: string, actionId: string) {
     if (locked || !port) return;
-    const action = characters.find(m => m.objectId === id)?.actions?.find(a => a.id === actionId);
+    const action = actionOwners.find(owner => owner.objectId === id)?.actions?.find(a => a.id === actionId);
     if (!action) return;
     const root = objectTracks.find(t => t.id === id && !t.part) ?? { id, keys: [] };
     const result = insertCharacterAction(root, action, time, crypto.randomUUID());
+    if (project.webScene && (!result || result.clip.startMs + result.clip.durationMs > project.webScene.durationMs)) {
+      setFailed(true);
+      return;
+    }
     if (result) timelineActions.save(withObjectTrack(objectTracks, result.track), () =>
       selectTrajectory({ id, clipId: result.clip.id, time: result.clip.startMs }));
   }
@@ -372,11 +392,11 @@ export function CameraWorkspace({ project, port, children }: {
           pickingPaused={saving || locked || !!framingCamera || editingClips > 0 || !!guideDraft || !!state.inspectorPreview || !!draft || !!previewLight} />
       }>
       <ProjectGallery projectId={project.projectId} exportingVideo={videoJob?.state === 'rendering'} />
-      <VideoExportControls project={project} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
+      <VideoExportControls project={project} format={format} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
         selecting={!!exportRange} submitting={state.startingExport}
         disabled={!port || generating || !!guideDraft || bounds.endMs - bounds.startMs < minSelectionMs || saving || state.startingExport || (!exportRange && playing)}
         job={videoJob} begin={beginExport} confirm={confirmExport} cancel={cancelSelection}>
-        {exportRange && <VideoExportSettings range={exportRange} bounds={bounds}
+        {exportRange && <VideoExportSettings fps={state.fps} setFps={project.webScene ? state.setFps : undefined} range={exportRange} bounds={bounds}
           format={format} resolution={resolution}
           error={exportError} change={changeExportRange} setFormat={setFormat} setResolution={setResolution} />}
       </VideoExportControls>
@@ -396,20 +416,23 @@ export function CameraWorkspace({ project, port, children }: {
           }
         }}
         onDragOver={e => { if (!locked && e.dataTransfer.types.includes(characterActionMime)) e.preventDefault(); }}
-        onDrop={e => {
+        onDrop={async e => {
           const actionId = e.dataTransfer.getData(characterActionMime);
           if (!actionId || locked) return;
           e.preventDefault();
-          const id = port?.pickModel?.(e.clientX, e.clientY);
-          const action = characters.find(m => m.objectId === id)?.actions?.find(a => JSON.stringify([a.id, a.name]) === actionId);
+          const id = port?.pickModelAsync ? await port.pickModelAsync(e.clientX, e.clientY)
+            : port?.pickModel?.(e.clientX, e.clientY);
+          const action = actionOwners.find(m => m.objectId === id)?.actions?.find(a => JSON.stringify([a.id, a.name]) === actionId);
           if (id && action) applyAction(id, action.id);
         }} inert={visibleLayout === 'shooting' || exporting || !!framingCamera}>
         {children}
         {viewportCommands.materialDialog}
         <ObjectToolbar key={JSON.stringify(project.selectedObjectIds ?? project.selectedObjectId ?? null)} port={port} editor={editor}
           count={project.selectedObjectIds?.length ?? (project.selectedObjectId ? 1 : 0)} light={selectedLight}
-          asset={selectedItem?.objectId ? { name: selectedItem.name, save: () => saveSelectionAsset(project, selectedItem, time, targets) } : undefined}
-          characterId={selectedCharacterId(project)} remove={viewportCommands.deleteSceneSelection}
+          asset={selectedItem?.objectId && (!selectedBinding || selectedBinding.assetId) ? { name: selectedItem.name, save: () => saveSelectionAsset(project, selectedItem, time, targets) } : undefined}
+          transformId={selectedBinding?.transform && selectedBinding.visible && project.webScene?.camera === 'studio'
+            ? selectedBinding.objectId : selectedCharacterId(project)}
+          boundName={selectedBinding?.name} remove={viewportCommands.deleteSceneSelection}
           visible={!framingCamera && !trajectoryTarget && !placing && !selection.size &&
             selection !== state.lightKeySelection.current?.ids && !selectedCameraBody}
           locked={locked || visibleLayout === 'shooting'}/>
@@ -446,7 +469,7 @@ export function CameraWorkspace({ project, port, children }: {
         {port && !generating && visibleLayout !== 'shooting' && <EditorControls port={port} disabled={locked}
           placing={!!placing}
           onPlacementClick={placing ? () => finishPlacement() : undefined}
-          addCamera={edits.addCamera} cameraLimitReached={cameras.length >= maxEditorCameras} addingDisabled={!!guideDraft}
+          addCamera={edits.addCamera} cameraLimitReached={cameras.length >= maxEditorCameras} addingDisabled={!!guideDraft || project.webScene?.camera === 'page'}
           addLight={edits.supportsLights ? edits.addLight : undefined} lightLimitReached={edits.lightLimitReached}
           importModel={action => projectActions.chooseAction(action, true)} importBusy={projectActions.busy}
           names={showNames} toggleNames={() => setShowNames(!showNames)}
@@ -476,14 +499,23 @@ export function CameraWorkspace({ project, port, children }: {
         editable={framingEditable} playing={playing} busy={saving || busy}
         apply={view => edits.saveFraming(framingCamera.id, view)} exit={exitFraming}/>}
     </div>
-    {!framingCamera && <ParameterPanel lockReason={inspectorLockReason}>
+    {!framingCamera && <ParameterPanel lockReason={inspectorLockReason} inspectObject={port?.inspectObject}>
       {visibleLayout === 'shooting' ? null
       : selectedItem && 'role' in selectedItem && selectedItem.role === 'surroundings' ?
         <ObjectTransformInspector key={selectedItem.objectId} object={selectedItem} locked={locked} edit={edits.editSelectedTransform}/>
       : !project.selectedObjectIds && inspectorProps ?
         (character ? <CharacterInspector key={character.objectId} {...inspectorProps} model={character} models={characters} canLocate={!!port && !saving && !busy && !generating} preview={setCharacterDraft} revision={project.revision}
           edit={edits.editModel} previewRest={setRestPreviewId}/>
-        : <PropInspector key={inspectorProps.object.objectId} {...inspectorProps} transformLocked={locked} edit={edits.editSelectedTransform}/>)
+        : <PropInspector timelineEnd={project.webScene?.durationMs} key={inspectorProps.object.objectId} {...inspectorProps} transformLocked={locked} edit={edits.editSelectedTransform}>
+          {binding && <WebProperties object={binding} locked={inspectorProps.locked} change={edits.editBinding}/>}
+          {actionTrack && timing?.span && <CharacterClipTiming
+            key={JSON.stringify([timing.segment?.id, timing.clip?.id, locked ? null : time])}
+            model={binding ?? { objectId: actionTrack.id, name: inspectorProps.object.name }} models={actionOwners}
+            root={actionTrack} segments={actionPaths} segment={timing.segment} clip={timing.clip}
+            tracks={objectTracks} members={trajectoryTarget?.members} webDurationMs={project.webScene?.durationMs}
+            locked={inspectorProps.locked || !!actionTrack.hidden} time={time} save={timelineActions.save}
+            preview={setCharacterDraft} finish={finishClipTiming(inspectorProps, timing.segment)}/>}
+        </PropInspector>)
       : !inspectedObject && selectedLight && softboxes ?
         <InspectorLockReason.Provider value={inspectorLockReason ?? (previewLight ? 'inspector.adjustingLight' : undefined)}>
           <SoftboxInspector key={selectedLight.objectId} intervalStart={inspectorInterval !== undefined ? inspectorInterval : lightSelection?.clips?.filter(c => c.id === selectedLight.objectId).at(-1)?.startMs} box={previewLight ?? selectedLight} time={time} targets={targets}
@@ -494,6 +526,7 @@ export function CameraWorkspace({ project, port, children }: {
       : !project.selectedObjectId && !project.selectedMaterial && (selectedCameraBody || selection.size === 1) && inspectorCamera && inspectorView && bindings ?
         <aside className="camera-inspector" aria-label={t('camera.settings')}><header>{inspectorCamera.name}</header>
           <InspectorLockReason.Provider value={inspectorLockReason ?? (shot?.sourceLocked ? 'inspector.templateLocked' : undefined)}>
+          {project.webScene?.camera === 'offset' && <p>{t('web.offset')}</p>}
           <CameraInspector key={shot?.id ?? inspectorCamera.id} view={inspectorView} aspect={outputAspect}
             shot={shot} time={time} locked={inspectorLocked} bindings={bindings} followPosition={bindings.follow ? targets(bindings.follow.id,time) : undefined} changeBindings={changeBindings}
             selectedKey={state.selectedShotKey}
@@ -630,8 +663,9 @@ export function CameraWorkspace({ project, port, children }: {
         <Toast onClose={() => state.setAutoDetached(undefined)}>{t('camera.autoDetached')}</Toast>}
     </div>
   </SceneGenerationGuard>;
-  return <TimelineEditActivity.Provider value={reportClipEdit}>
+  const content = <TimelineEditActivity.Provider value={reportClipEdit}>
     {header}
     {workspace}
   </TimelineEditActivity.Provider>;
+  return project.webScene ? <WebDelivery project={project} time={sampleTime}>{content}</WebDelivery> : content;
 }

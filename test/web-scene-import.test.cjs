@@ -1,0 +1,31 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtemp, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { Workspace } = require('../dist/node/runtime/workspace');
+const { webResponse } = require('../dist/node/desktop/web-scene-host');
+
+test('HTML import snapshots local resources, isolates author script and keeps source private', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'web-import-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'index.html');
+  const workspace = new Workspace(dir, undefined, () => {});
+  await workspace.init();
+  await writeFile(path, '<img src="x.png">');
+  await assert.rejects(workspace.importProjectFile(path), /ENOENT/);
+  await writeFile(join(dir, 'x.png'), 'asset');
+  await workspace.importProjectFile(path);
+  const { webScene, webSource } = await workspace.active();
+  assert.equal(webScene.mode, 'preview');
+  assert.equal(webSource, undefined);
+  const res = webResponse(workspace.webDocument(webScene.sourceHash));
+  assert.match(res.headers.get('content-security-policy'), /sandbox allow-scripts/);
+  assert.match(await res.text(), /data:image\/png;base64/);
+  await writeFile(path, '<img src="../x.png">');
+  await assert.rejects(workspace.importProjectFile(path), /local Web resource/);
+  const doc = { version: 1, width: 640, height: 480, durationMs: 4000, resources: ['x.png'] };
+  await writeFile(path, '<script id="popact-web" type="application/json">' + JSON.stringify(doc) + '</script>');
+  await workspace.importProjectFile(path);
+  assert.equal((await workspace.active()).webScene.mode, 'seekable');
+});

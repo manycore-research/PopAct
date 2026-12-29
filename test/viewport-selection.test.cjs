@@ -2214,7 +2214,7 @@ test('adjacent model keys separate in pixels and their selected line follows and
 });
 
 test('expanded timeline key parity with camera', async t => {
-  const { act, createElement } = require('react');
+  const { Children, act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
   const { CharacterMotionRow } = require('../src/renderer/character-motion-row.tsx');
   const { ObjectKeyRow } = require('../src/renderer/object-key-rows.tsx');
@@ -2251,7 +2251,9 @@ test('expanded timeline key parity with camera', async t => {
     button = children[0].props;
     const positioner = children[1]?.props?.children.props.children;
     const popup = positioner?.props.children;
-    item = popup?.props.children.props;
+    const items = Children.toArray(popup?.props.children);
+    if (popup) assert.equal(items.length, 1, 'A key marker only offers deletion');
+    item = items[0]?.props;
     return null;
   }
   const pointer = { button: 0, pointerId: 1, currentTarget: { focus() {}, setPointerCapture() {} }, clientX: 0 };

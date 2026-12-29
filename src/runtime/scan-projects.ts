@@ -1,7 +1,8 @@
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { summarizeProject, type ProjectSummary } from '../shared/project';
+import type { ProjectSummary } from '../shared/project';
+import { summarizeProject } from './project-summary';
 import { loadProject } from './project';
 
 export interface ProjectFile { path: string; updatedAt: number; size: number }

@@ -53,7 +53,9 @@ function optics(view: ShootingView, aspect: number, defaultFov: number) {
 // Each track is consumed separately by the Blender process. No full-project
 // per-frame buffer is retained by either the Electron process or this worker.
 export function* blenderTimeline(scene: StudioProject) {
-  const source = scene.cinematography ?? emptySequence;
+  const timeline = scene.cinematography ?? emptySequence;
+  const source = scene.webScene && scene.webScene.camera !== 'studio'
+    ? { ...timeline, cameras: [], shots: [] } : timeline;
   const ids = new Set(sceneObjects(scene).map(object => object.objectId));
   const missing = new Set(source.objects?.filter(track => !ids.has(track.id)).map(track => track.id));
   const sequence = missing.size ? { ...source, objects: source.objects?.filter(track => !missing.has(track.id)) } : source;
@@ -162,6 +164,7 @@ export function* blenderTimeline(scene: StudioProject) {
 
   // A moving subject must still be beneath its tracked camera or light in Blender.
   for (const [id, movement] of movements) {
+    if (scene.webScene && !scene.webScene.objects.some(o => o.objectId === id && o.visible && o.assetId)) continue;
     yield { kind: 'object', id };
     for (const { frame, time } of times(true, movement.times)) {
       const pose = objectPose(movement.track, time);

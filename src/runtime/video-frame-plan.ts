@@ -1,26 +1,36 @@
 import { aspectRatio } from '../shared/shot-aspect';
-import { sampleShootingCamera } from '../shared/shooting-sample';
+import { sampleShootingCamera, shootingSampleAt } from '../shared/shooting-sample';
 import { softboxTimeRange } from '../shared/softbox-motion';
 import { objectFrames } from '../shared/object-animation';
 import { sceneTargets } from '../shared/camera-targets';
-import { shotAt, shotRanges, visibleShotRanges } from '../shared/cinematography';
+import { hasSceneCamera, shotAt, shotRanges, visibleShotRanges } from '../shared/cinematography';
 import type { StudioProject } from '../shared/project';
 import { exportFrameCount, exportFrameTime, outputTimeRange, type VideoExportRequest, type VideoFrameRequest } from '../shared/video-export';
 import { StudioError } from './workspace-edit';
 
+function webSample(scene: StudioProject, time: number, cameraId?: string) {
+  const web = scene.webScene!;
+  if (web.mode === 'preview' || time < 0 || time > web.durationMs)
+    throw new StudioError('invalid_input', 'Expected a time-controlled Web scene and valid time.');
+  if (cameraId && !hasSceneCamera(scene, cameraId))
+    throw new StudioError('invalid_input', 'Unknown Web camera.');
+  const frame: VideoFrameRequest = {
+    sceneTimeMs: time, resolution: 1080, aspect: web.width / web.height, webCameraId: cameraId,
+    view: { target: [0, 0, 0], distance: 1, yaw: 0, pitch: 0 }
+  };
+  return { time, timeMs: time, cameraId: cameraId ?? 'web', shotId: undefined, frame };
+}
+
 export function planStill(scene: StudioProject, timeMs: number, cameraId?: string) {
+  if (scene.webScene) return webSample(scene, timeMs, cameraId);
   const sequence = scene.cinematography;
   if (!sequence) throw new StudioError('invalid_input', 'Add a shooting camera before exporting a still.');
-  const all = shotRanges(sequence.shots);
-  const cameras = cameraId ? sequence.cameras.filter(camera => camera.id === cameraId)
-    : sequence.cameras.filter(camera => !camera.hidden);
-  if (!cameras.length) throw new StudioError('invalid_input', 'No matching shooting camera.');
-  const ranges = cameraId ? all.filter(range => range.shot.cameraId === cameraId) : visibleShotRanges(all, cameras);
-  const clip = shotAt(ranges, timeMs, cameras);
-  const camera = cameras.find(item => item.id === clip?.shot.cameraId) ?? cameras[0];
+  const sample = shootingSampleAt(scene, timeMs, cameraId);
+  if (!sample) throw new StudioError('invalid_input', 'No matching shooting camera.');
+  const { camera, clip, view } = sample;
   const aspect = scene.projectAspect ? aspectRatio(scene.projectAspect) : clip?.shot.aspect ?? camera.aspect;
   const frame: VideoFrameRequest = {
-    view: sampleShootingCamera(camera, clip, ranges, timeMs, sceneTargets(scene)),
+    view,
     objects: objectFrames(sequence.objects, timeMs, scene.modeling?.objects),
     sceneTimeMs: timeMs, resolution: 1080,
     aspect, shotAspect: aspect
@@ -31,6 +41,19 @@ export function planStill(scene: StudioProject, timeMs: number, cameraId?: strin
 export function planFrames(scene: StudioProject | null, request: VideoExportRequest) {
   if (!scene || scene.projectId !== request.projectId || scene.revision !== request.revision)
     throw new StudioError('revision_conflict', 'Reopen the current timeline before exporting.');
+  if (scene.webScene) {
+    const { width, height, durationMs } = scene.webScene;
+    const { startMs = 0, endMs = durationMs, fps } = request;
+    if (startMs < 0 || startMs >= endMs || endMs > durationMs)
+      throw new StudioError('invalid_input', 'Invalid Web timeline range.');
+    webSample(scene, startMs);
+    const range = { startMs, endMs };
+    return {
+      range, outputStartMs: 0, serial: true, staticEnvironment: false,
+      aspect: width / height, total: exportFrameCount(range, fps),
+      frameAt: (index: number) => webSample(scene, exportFrameTime(range, fps, index))
+    };
+  }
   const sequence = scene.cinematography;
   if (!sequence) throw new StudioError('invalid_input', 'Add a camera and a shot or character action before exporting.');
   const ranges = visibleShotRanges(shotRanges(sequence.shots), sequence.cameras);
@@ -52,7 +75,7 @@ export function planFrames(scene: StudioProject | null, request: VideoExportRequ
   const openingAspect = first ? first.shot.aspect ?? cameras.get(first.shot.cameraId)?.aspect : fixedCamera.aspect;
   return {
     // Both the island and the outdoor modeling viewport run animated sky/water shaders.
-    staticEnvironment: !lightRange && !hasParticles && !scene.island && (!scene.modeling || scene.modeling.lighting === 'studio'),
+    serial: false, staticEnvironment: !lightRange && !hasParticles && !scene.island && (!scene.modeling || scene.modeling.lighting === 'studio'),
     range, outputStartMs: output.startMs,
     aspect: projectAspect ?? openingAspect,
     total: exportFrameCount(range, fps),

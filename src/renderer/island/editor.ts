@@ -303,7 +303,10 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     }
   }, function* () { yield* entities.values(); yield* rig.panels(); });
   controls.bindInput();
-  const preview = createShotPreview(app, camera, withoutGizmos);
+  const preview = createShotPreview(app, camera, withoutGizmos, id => {
+    const binding = latest.modeling?.softboxes?.find(box => box.objectId === id)?.meshBinding;
+    return entities.get(binding?.objectId ?? id) ?? rig.panel(id);
+  });
   const events = new AbortController();
   const listen = { signal: events.signal };
   bindOrbitDrag(canvas, { read: readCamera, apply: applyCamera }, events.signal);
@@ -398,14 +401,17 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
         }
       },
       apply: applyCamera,
+      inspectObject: preview.inspectObject,
       preview: preview.setTiles
     },
     captureCover() {
       app.update(0);
+      const camera = readEditorView() ?? (latest.generating ? null : readCamera());
+      const tile = preview.coverCanvas();
+      if (tile) return { image: encodeCover(tile), camera };
       viewportSize.resize();
       return withoutGizmos(() => {
         app.render();
-        const camera = readEditorView() ?? (latest.generating ? null : readCamera());
         return { image: encodeCover(canvas), camera };
       });
     },

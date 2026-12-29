@@ -1,3 +1,5 @@
+import { deliveryPrompt } from '../runtime/web-validation';
+import { exportWebPlayer } from '../runtime/web-project-export';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -38,6 +40,14 @@ export function desktopWorkbenchActions(services: Services) {
       await services.deleteProject(projectId, expectedRevision);
       return { projectId, deleted: true };
     },
+    export_web_player: async input => {
+      const { projectId, revision, format } = input;
+      const project = workspace.snapshotForWebVideo(projectId, revision);
+      if (!project) throw new StudioError('revision_conflict', 'Read the current Web project.');
+      const prompt = deliveryPrompt(project, format, input);
+      if (prompt) return prompt;
+      return { path: await exportWebPlayer(project, await destination(projectId, format), format) };
+    },
     export_project_file: async ({ projectId, revision }, buildId?: string) => ({
       path: await workspace.exportProjectFile(projectId, revision, await destination(projectId, 'o3studio'), buildId)
     }),
@@ -62,7 +72,11 @@ export function desktopWorkbenchActions(services: Services) {
       const scene = await workspace.active();
       return scene ? editor.read(scene.projectId, scene.revision) : null;
     },
-    export_blender_project: async ({ projectId, revision }) => {
+    export_blender_project: async input => {
+      const { projectId, revision } = input;
+      const project = workspace.snapshotForWebVideo(projectId, revision);
+      const prompt = project && deliveryPrompt(project, 'blend', input);
+      if (prompt) return prompt;
       const executable = await services.blenderExecutable();
       if (!executable) throw new StudioError('unavailable', 'Blender 4.4 or newer is required.');
       const path = await destination(projectId, 'blend');

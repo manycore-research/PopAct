@@ -65,11 +65,17 @@ export function useViewportEditCommands(state: CameraWorkspaceState, edits: Came
     });
   }
 
+  // A bound object stays addressable by the page and its animation tracks.
+  function remove(ids: string[]) {
+    return project.webScene ? { webChanges: ids.map(objectId => ({ objectId, visible: false })) }
+      : { removeObjects: ids };
+  }
+
   function deleteObject(id: string) {
     if (locked || guideDraft || !selectableObjects(project).some(object => object.objectId === id)) return;
     void edits.commitEdit(async () => {
       await window.studio.moveObject({ projectId: project.projectId, expectedRevision: project.revision,
-        requestId: crypto.randomUUID(), removeObjects: [id] });
+        requestId: crypto.randomUUID(), ...remove([id]) });
     });
   }
 
@@ -90,7 +96,7 @@ export function useViewportEditCommands(state: CameraWorkspaceState, edits: Came
         objectGroup(model) === 'characters');
       if (!protectedGroup) void edits.commitEdit(async () => {
         await window.studio.moveObject({ projectId: project.projectId, expectedRevision: project.revision,
-          expectedSelectedObjectIds: ids, requestId: crypto.randomUUID(), removeObjects: ids });
+          expectedSelectedObjectIds: ids, requestId: crypto.randomUUID(), ...remove(ids) });
       });
       return true;
     }

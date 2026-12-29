@@ -1,7 +1,7 @@
 import type { Softbox } from '../../shared/softbox-motion';
 import { canScaleLight } from '../../shared/studio-light';
 import { Menu } from '@base-ui/react/menu';
-import { ArrowDownToLine, Check, ChevronDown, ChevronRight, CircleAlert, Combine, Crosshair, GripVertical, Library, LoaderCircle, Move3d, Scaling, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, Check, ChevronDown, ChevronRight, CircleAlert, Combine, Crosshair, EyeOff, GripVertical, Library, LoaderCircle, Move3d, Scaling, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '../components/ui/button';
 import type { CameraPort } from '../shot-preview';
@@ -44,8 +44,8 @@ function SaveAssetButton({ save }: { save(): Promise<void> }) {
   </>;
 }
 
-export function ObjectToolbar({ port, editor, count, characterId, light, asset, locked, visible, remove }: {
-  port: CameraPort | null; editor: RefObject<HTMLDivElement | null>; count: number; characterId?: string; light?: Softbox;
+export function ObjectToolbar({ port, editor, count, transformId, boundName, light, asset, locked, visible, remove }: {
+  port: CameraPort | null; editor: RefObject<HTMLDivElement | null>; count: number; transformId?: string; boundName?: string; light?: Softbox;
   asset?: { name: string; save(): Promise<void> };
   locked: boolean; visible: boolean; remove(): void;
 }) {
@@ -56,8 +56,8 @@ export function ObjectToolbar({ port, editor, count, characterId, light, asset, 
   const drag = useRef<{ id: number; x: number; y: number }>(undefined);
   const shortcut = (label: string, key: string) => t('viewport.toolShortcut', { label, key });
   useLayoutEffect(() => {
-    controls?.configure(mode, locked, !!characterId && equalRatio);
-  }, [controls, mode, locked, characterId, equalRatio]);
+    controls?.configure(mode, locked, !!transformId && equalRatio);
+  }, [controls, mode, locked, transformId, equalRatio]);
   useLayoutEffect(() => {
     const root = editor.current;
     if (!root || !controls || !count || locked || !visible) return;
@@ -76,18 +76,21 @@ export function ObjectToolbar({ port, editor, count, characterId, light, asset, 
     root.addEventListener('keydown', key);
     return () => root.removeEventListener('keydown', key);
   }, [editor, controls, count, locked, visible, mode, port, light]);
-  const characterMenu = !!characterId && count === 1;
-  if (!controls || !visible || locked || (!characterMenu && !asset)) return null;
+  const transformMenu = !!transformId && count === 1;
+  if (!controls || !visible || locked || (!transformMenu && !asset)) return null;
   const ModeIcon = { combined: Combine, simple: Move3d, scale: Scaling }[mode];
   const transform = shortcut(t('viewport.transformMode'), 'R');
   const ground = shortcut(t('viewport.groundModel'), 'G');
-  const deletion = shortcut(t('viewport.deleteCharacter'), window.studio.platform === 'darwin' ? '⌫' : 'Del');
+  const actionLabel = t(boundName ? 'viewport.hideObject' : 'viewport.deleteCharacter');
+  const menuName = boundName ?? (!transformMenu ? asset?.name : undefined);
+  const RemoveIcon = boundName ? EyeOff : Trash2;
+  const deletion = shortcut(actionLabel, window.studio.platform === 'darwin' ? '⌫' : 'Del');
   function scale(proportional: boolean) {
     setEqualRatio(proportional);
     setMode('scale');
   }
   return <div ref={controls.setToolbar} className="object-toolbar gap-1 rounded-full border border-border bg-card p-1 text-card-foreground shadow-sm"
-    role="toolbar" aria-label={asset && !characterMenu ? t('assets.moreActionsFor', { name: asset.name }) : t('viewport.characterMenu')}>
+    role="toolbar" aria-label={menuName ? t('assets.moreActionsFor', { name: menuName }) : t('viewport.characterMenu')}>
     <ViewportTooltip label={t('viewport.dragMenu')}>
       <span className="object-toolbar-grip grid place-items-center self-stretch rounded-full px-1 text-muted-foreground hover:bg-muted hover:text-foreground" onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return;
@@ -101,7 +104,7 @@ export function ObjectToolbar({ port, editor, count, characterId, light, asset, 
         last.x = event.clientX; last.y = event.clientY;
       }} onLostPointerCapture={() => { drag.current = undefined; }}><GripVertical size={14}/></span>
     </ViewportTooltip>
-    {characterMenu && <>
+    {transformMenu && <>
       <ViewportTooltip label={t('viewport.focusModel')}>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={t('viewport.focusModel')} onClick={controls.focus}><Crosshair/></Button>
       </ViewportTooltip>
@@ -125,7 +128,7 @@ export function ObjectToolbar({ port, editor, count, characterId, light, asset, 
       </Menu.Root>
       <ViewportTooltip label={deletion}>
         <Button type="button" size="icon-sm" variant="ghost" className="hover:bg-destructive/10 hover:text-destructive"
-          aria-label={t('viewport.deleteCharacter')} onClick={remove}><Trash2/></Button>
+          aria-label={actionLabel} onClick={remove}><RemoveIcon/></Button>
       </ViewportTooltip>
       <ViewportTooltip label={ground}>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={t('viewport.groundModel')} onClick={controls.ground}><ArrowDownToLine/></Button>

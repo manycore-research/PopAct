@@ -1,3 +1,5 @@
+import { ObjectPreviewContext } from './object-preview';
+import type { CameraPort } from './shot-preview';
 import { useId, useLayoutEffect, useState, type ReactElement } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from './components/ui/button';
@@ -6,7 +8,9 @@ import { InspectorLockReason } from './inspector-disabled-hint';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
 
-export function ParameterPanel({ children, lockReason }: { children: ReactElement | null; lockReason?: Message }) {
+export function ParameterPanel({ children, lockReason, inspectObject }: {
+  children: ReactElement | null; lockReason?: Message; inspectObject?: CameraPort['inspectObject'];
+}) {
   const { t } = useLanguage();
   const empty = children === null;
   const [collapsed, setCollapsed] = useState(empty);
@@ -24,10 +28,12 @@ export function ParameterPanel({ children, lockReason }: { children: ReactElemen
     </ViewportTooltip>
     <div className="parameter-panel-content" id={contentId} inert={collapsed}>
       <InspectorLockReason.Provider value={lockReason}>
-        {children ?? <aside className="camera-inspector" aria-label={t('inspector.panel')}>
-          <header>{t('inspector.panel')}</header>
-          <p className="text-sm text-muted-foreground">{t('inspector.selectObjectHint')}</p>
-        </aside>}
+        <ObjectPreviewContext.Provider value={collapsed ? undefined : inspectObject}>
+          {children ?? <aside className="camera-inspector" aria-label={t('inspector.panel')}>
+            <header>{t('inspector.panel')}</header>
+            <p className="text-sm text-muted-foreground">{t('inspector.selectObjectHint')}</p>
+          </aside>}
+        </ObjectPreviewContext.Provider>
       </InspectorLockReason.Provider>
     </div>
   </div>;

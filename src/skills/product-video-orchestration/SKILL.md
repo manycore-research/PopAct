@@ -5,6 +5,8 @@ description: Plan editable product-only videos for native 3D rendering or for gr
 
 # Product Video Orchestration
 
+For Web-based delivery or custom effects, read `studio-web-scene` and use its bindings for the product, actions and camera. Preserve the shot plan and delivery aspect.
+
 Export PopAct stills with `export_viewport` and videos with `export_timeline`. Label a delivered .blend storyboard link “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
 In PopAct, use `list_skills` and `get_skill` to read `studio-scene-build`. Read `studio-camera-motion` when moving from layout to camera authoring. Set the project's delivery aspect before framing. Read the actual object IDs and timeline with `get_active_scene`, then merge and save cameras, shots, and animation through `update_scene.cinematography`. Check the output with `preview_timeline`, `export_viewport`, and `export_timeline`. Use `export_project_file` to deliver the editable PopAct project.
