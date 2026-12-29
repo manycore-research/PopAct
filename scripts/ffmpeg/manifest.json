@@ -6,21 +6,21 @@
   },
   "targets": {
     "mac-arm64": {
-      "sha256": "a7b0089c1c9b5b258b4628f43c035034148e88064636120cf7404d15ed9caa21",
+      "sha256": "b8fd65adfec728bd45a240efe97fe004df033ca3c6668123a136965a44265a55",
       "sources": [
         "ffmpeg-8.1.4.tar.gz"
       ],
       "notices": []
     },
     "mac-x64": {
-      "sha256": "5c4eb1ef5cd563c5bf84b8682b7a25eec4fa8c0dcf274898b6ea6e51416fa6ec",
+      "sha256": "c7d576aeb4df6057fe0626a9d55729fdf8556f75ec884be6d801f7bc00039a28",
       "sources": [
         "ffmpeg-8.1.4.tar.gz"
       ],
       "notices": []
     },
     "win-x64": {
-      "sha256": "ac87c9c0e05a84af804b1ffcbb1aeea5645cd43a94c048cd65fb06c5c759a17b",
+      "sha256": "087480207c7b24b0ea0822e52d07222b5e228ff5203eb4ca84d2970cd61b5893",
       "sources": [
         "ffmpeg-8.1.4.tar.gz",
         "zlib-1.4.tar.gz"

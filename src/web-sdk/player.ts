@@ -24,14 +24,14 @@ frame.onload = async () => {
     await session.request('scene.init', 'scene.ready');
     if (scene.mode === 'preview') {
       const hasBindings = scene.cameraSpace === '2d' || scene.objects.some(object => object.canvas || object.content);
-      if (hasBindings) await session.render(webFrame(project, 0));
+      if (hasBindings) await session.render(webFrame(project, 0), undefined, project);
       return;
     }
     const start = performance.now();
     let time = 0;
     do {
       await Promise.all([
-        session.render(webFrame(project, time)),
+        session.render(webFrame(project, time), undefined, project),
         new Promise(resolve => requestAnimationFrame(resolve))
       ]);
       time = (performance.now() - start) % scene.durationMs;

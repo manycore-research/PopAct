@@ -52,8 +52,8 @@ esac
 cd FFmpeg-n8.1.4
 ./configure "${flags[@]}" --disable-autodetect --disable-everything --disable-network \
   --disable-doc --disable-debug --disable-ffplay --disable-ffprobe --disable-gpl \
-  --disable-version3 --disable-nonfree --enable-zlib --enable-decoder=png \
-  --enable-encoder="$encoder" --enable-demuxer=image2pipe --enable-parser=png \
+  --disable-version3 --disable-nonfree --enable-zlib --enable-decoder=png,rawvideo \
+  --enable-encoder="$encoder" --enable-demuxer=image2pipe,rawvideo --enable-parser=png \
   --enable-muxer=mov,mp4 --enable-protocol=file,pipe --enable-filter=pad,format,scale
 grep -q "^#define CONFIG_$(echo "$encoder" | tr 'a-z' 'A-Z')_ENCODER 1$" config_components.h
 make -j"${JOBS:-8}" "$binary"

@@ -1,3 +1,4 @@
+import { poseHistory, samePoseSource, type WebPoseSource } from './web-pose-history';
 import { webFrameMessage } from './web-frame-message';
 import { webReply, type WebFrame, type WebPreviewSize, type WebReply } from './web-scene-protocol';
 
@@ -5,6 +6,8 @@ export class WebSession {
   private serial = 0;
   private pending?: { id: number; expected: string; resolve(value: WebReply): void; reject(error: Error): void };
   private closed = false;
+  private needsHistory = false;
+  private renderedSource?: WebPoseSource;
   private renderedFrame?: WebFrame;
 
   constructor(private session: string, private post: (data: unknown) => void, private timeout = 15000,
@@ -26,11 +29,17 @@ export class WebSession {
     }
   }
 
-  async render(frame: WebFrame, previewSize?: WebPreviewSize) {
+  hasPoseSource(source?: WebPoseSource) {
+    return !this.needsHistory || samePoseSource(source, this.renderedSource);
+  }
+
+  async render(frame: WebFrame, previewSize?: WebPreviewSize, source?: WebPoseSource) {
     const reply = await this.request('frame.render', 'frame.ready', {
-      ...webFrameMessage(frame, this.renderedFrame), realtime: true, ...(previewSize && { previewSize })
+      ...webFrameMessage(frame, this.renderedFrame), realtime: true, ...(previewSize && { previewSize }),
+      ...(source && !this.hasPoseSource(source) && { poseHistory: poseHistory(source) })
     });
     this.renderedFrame = frame;
+    this.renderedSource = source;
     return reply;
   }
 
@@ -44,6 +53,7 @@ export class WebSession {
       return this.close(reply.message);
     }
     if (this.pending?.id !== reply.requestId) return;
+    if (reply.type === 'scene.ready') this.needsHistory = reply.poseHistory === true;
     if (reply.type === 'scene.error') this.close(reply.message);
     else if (reply.type === this.pending.expected) this.pending.resolve(reply);
   }

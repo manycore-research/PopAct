@@ -1,6 +1,7 @@
 import type { Vector3 } from '../shared/project';
 import type { WebFrame, WebReply } from '../shared/web-scene-protocol';
 import type { WebScene } from '../shared/web-scene';
+import type { WebPoseSource } from '../shared/web-pose-history';
 import { WebSession } from '../shared/web-session';
 
 type Point = [number, number];
@@ -48,7 +49,7 @@ export async function measureObjectPlane(frame: WebFrame, id: string, width: num
 export type ObjectPlane = NonNullable<Awaited<ReturnType<typeof measureObjectPlane>>>;
 
 // A private sandbox keeps the measurement frames out of the visible page, its pick buffer and exports.
-export async function readObjectPlane(canvas: HTMLCanvasElement, scene: WebScene, frame: WebFrame, id: string, signal: AbortSignal) {
+export async function readObjectPlane(canvas: HTMLCanvasElement, scene: WebScene, frame: WebFrame, id: string, signal: AbortSignal, source?: WebPoseSource) {
   const page = document.createElement('iframe');
   page.sandbox.add('allow-scripts');
   page.tabIndex = -1;
@@ -78,7 +79,7 @@ export async function readObjectPlane(canvas: HTMLCanvasElement, scene: WebScene
     await loaded;
     signal.throwIfAborted();
     await session.request('scene.init', 'scene.ready');
-    return await measureObjectPlane(frame, id, scene.width, scene.height, sample => session.render(sample));
+    return await measureObjectPlane(frame, id, scene.width, scene.height, sample => session.render(sample, undefined, source));
   } finally {
     clearTimeout(timer);
     page.onload = page.onerror = null;

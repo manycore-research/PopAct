@@ -22,9 +22,9 @@ import type { CapturedViewportFrame } from './viewport-export';
 type CapturePlan = ReturnType<typeof planFrames> & { size?: VideoFrameRequest['size'] };
 type FrameTiming = NonNullable<CapturedViewportFrame['timing']>;
 type Capture = (id: string, revision: number, frame: VideoFrameRequest) =>
-  Promise<Pick<CapturedViewportFrame, 'png' | 'width' | 'height' | 'timing'>>;
+  Promise<Pick<CapturedViewportFrame, 'width' | 'height' | 'timing'> & ({ png: Buffer } | { bitmap: Buffer })>;
 
-export type SnapshotCapture = { capture: Capture; close(): void };
+export type SnapshotCapture = { capture: Capture; captureBitmap?: Capture; close(): void };
 type VideoSnapshot = { scene: StudioProject; open(signal: AbortSignal): Promise<SnapshotCapture> };
 
 class CaptureFailure extends Error {
@@ -40,12 +40,13 @@ class ExportTiming {
   private readonly histograms = new Map<keyof FrameTiming | 'captureMs', RecordableHistogram>();
   private frames = 0;
   private pngBytes = 0;
+  private bitmapBytes = 0;
   encoderPipelineMs = 0;
   encoderTailMs?: number;
 
-  record(captureMs: number | undefined, bytes: number, timing?: FrameTiming) {
+  record(captureMs: number | undefined, bytes: number, bitmap: boolean, timing?: FrameTiming) {
     const sample = { ...timing, captureMs };
-    for (const key of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'pngSubmitMs', 'pngReadyMs', 'restoreMs',
+    for (const key of ['sampleMs', 'renderMs', 'readbackMs', 'resizeMs', 'pngSubmitMs', 'pngReadyMs', 'bitmapReadyMs', 'restoreMs',
       'syncMs', 'captureMs', 'unpackMs'] as const) {
       const value = sample[key];
       if (value === undefined) continue;
@@ -58,7 +59,8 @@ class ExportTiming {
       histogram.record(1 + Math.round(value * 1000));
     }
     this.frames++;
-    this.pngBytes += bytes;
+    if (bitmap) this.bitmapBytes += bytes;
+    else this.pngBytes += bytes;
   }
 
   summary(): VideoTimingSummary {
@@ -67,18 +69,21 @@ class ExportTiming {
     for (const [key, histogram] of this.histograms) {
       perFrame[key] = { p50: (histogram.percentile(50) - 1) / 1000, p95: (histogram.percentile(95) - 1) / 1000 };
     }
-    return { totalMs, frames: this.frames, pngBytes: this.pngBytes, perFrame,
+    return { totalMs, frames: this.frames, pngBytes: this.pngBytes, ...(this.bitmapBytes && { bitmapBytes: this.bitmapBytes }), perFrame,
       encoderPipelineMs: this.encoderPipelineMs, encoderTailMs: this.encoderTailMs };
   }
 }
 
-async function encodeVideo(file: string, format: VideoFormat, fps: number, resolution: VideoResolution, frames: AsyncIterable<Buffer>, signal: AbortSignal, timing: ExportTiming) {
+async function encodeVideo(file: string, format: VideoFormat, fps: number, resolution: VideoResolution, frames: AsyncIterable<Buffer>, signal: AbortSignal, timing: ExportTiming, rawSize?: VideoFrameRequest['size']) {
   const ffmpeg = videoEncoder(resolution);
   signal.throwIfAborted();
   const started = performance.now();
+  const input = rawSize
+    ? ['-f', 'rawvideo', '-pixel_format', 'bgra', '-video_size', rawSize.width + 'x' + rawSize.height]
+    : ['-f', 'image2pipe', '-vcodec', 'png'];
   const child = spawn(ffmpeg.path, [
-    '-hide_banner', '-loglevel', 'error', '-nostdin', '-f', 'image2pipe', '-framerate', String(fps),
-    '-vcodec', 'png', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-i', 'pipe:0',
+    '-hide_banner', '-loglevel', 'error', '-nostdin', ...input, '-framerate', String(fps),
+    '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1', '-i', 'pipe:0',
     '-an', ...ffmpeg.args, '-movflags', '+faststart+write_colr', '-f', format, file
   ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
   let diagnostic = '';
@@ -203,7 +208,7 @@ export class TimelineVideoExporter implements VideoExports {
     await this.active?.done;
   }
 
-  private async *frames(job: VideoExportStatus, plan: CapturePlan, signal: AbortSignal, timing: ExportTiming, readFrame: Capture) {
+  private async *frames(job: VideoExportStatus, plan: CapturePlan, signal: AbortSignal, timing: ExportTiming, readFrame: Capture, bitmap: boolean) {
     this.diagnostics?.record({ jobId: job.id, stage: 'capture', event: 'started', total: plan.total });
     let size = plan.size;
     let lastUpdate = 0;
@@ -249,9 +254,11 @@ export class TimelineVideoExporter implements VideoExports {
           size = { width: frame.width, height: frame.height };
         }
         if (frame.width !== size.width || frame.height !== size.height) throw new CaptureFailure(index + 1, new Error('Viewport dimensions changed during capture.'));
-        // Count every PNG fed to the encoder, and sample acquisition latency only for actual captures.
-        timing.record(captureMs, frame.png.length, captureMs === undefined ? undefined : frame.timing);
-        yield frame.png;
+        const bytes = 'bitmap' in frame ? frame.bitmap : frame.png;
+        if (bitmap !== ('bitmap' in frame) || (bitmap && bytes.length !== size.width * size.height * 4))
+          throw new CaptureFailure(index + 1, new Error('Unexpected video frame format.'));
+        timing.record(captureMs, bytes.length, bitmap, captureMs === undefined ? undefined : frame.timing);
+        yield bytes;
         job.frames = index + 1;
         if (Date.now() - lastUpdate >= 150) {
           this.changed({ ...job });
@@ -278,9 +285,11 @@ export class TimelineVideoExporter implements VideoExports {
       viewport = await snapshot?.open(signal);
       stage = 'encode';
       this.diagnostics?.record({ jobId: job.id, stage, event: 'started', total: job.total });
-      const frames = this.frames(job, plan, signal, timing, viewport?.capture ?? this.capture);
+      const bitmapCapture = viewport?.captureBitmap;
+      if (bitmapCapture) plan.size ??= videoFrameSize({ resolution: job.resolution, aspect: plan.aspect }, 1, 1);
+      const frames = this.frames(job, plan, signal, timing, bitmapCapture ?? viewport?.capture ?? this.capture, !!bitmapCapture);
       try {
-        await encodeVideo(temporary, job.format, job.fps, job.resolution, frames, signal, timing);
+        await encodeVideo(temporary, job.format, job.fps, job.resolution, frames, signal, timing, bitmapCapture ? plan.size : undefined);
       } finally {
         // A destroyed stdin can settle before the pending IPC captures finish.
         await frames.return();

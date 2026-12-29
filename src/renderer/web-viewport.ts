@@ -5,6 +5,7 @@ import { Entity, Vec3, type AppBase } from 'playcanvas';
 import type { CameraView, DisplayedProject, Vector3, WebCoverFrame, WebSurfaceState } from '../shared/project';
 import type { WebScene } from '../shared/web-scene';
 import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
+import type { WebPoseSource } from '../shared/web-pose-history';
 import { sameWebFrame } from '../shared/web-frame-message';
 import { webObjectFrame, withWebCamera } from '../shared/web-frame';
 import { webCamera } from '../shared/web-camera';
@@ -50,7 +51,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   onEditorCrop?: (visibleHeightRatio: number) => void, object?: { id: string; setType(kind: string): void }) {
   const inspector = object && webObjectPreview(object.id, scene.width / scene.height);
   let previewPose = initialPreviewPose;
-  type Draw = { frame: WebFrame; onFrame?: () => void };
+  type Draw = { frame: WebFrame; project: WebPoseSource; onFrame?: () => void };
   let latestDraw: Draw | undefined;
   let previewType: string | undefined;
   let pageFit: number | undefined;
@@ -152,6 +153,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   let ready = false;
   let state: WebSurfaceState = { ready: false };
   let displayedFrame: WebFrame | undefined;
+  let displayedProject: WebPoseSource | undefined;
   let drawing = false;
   let next: Draw | undefined;
   type Hit = { x: number; y: number; resolve(id?: string): void };
@@ -183,11 +185,11 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
         const frame = inspector ? inspector.frame(source.frame, pose) : source.frame;
         if (!frame) continue;
         const size = previewSize;
-        if (size === displayedSize && sameWebFrame(frame, displayedFrame)) {
+        if (size === displayedSize && session.hasPoseSource(source.project) && sameWebFrame(frame, displayedFrame)) {
           if (inspector) positionInspector(frame, pose, state.bounds);
           continue;
         }
-        const reply = await session.render(frame, size);
+        const reply = await session.render(frame, size, source.project);
         if (closed) return;
         if (inspector?.measure(frame, reply)) {
           // This frame was drawn before the inspector finished fitting its camera.
@@ -211,6 +213,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
           });
         } else labelAnchors = [];
         displayedFrame = frame;
+        displayedProject = source.project;
         displayedSize = size;
         state = {
           ready: true, revision: frame.revision, timeMs: frame.timeMs,
@@ -251,6 +254,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   return {
     state: () => state,
     frame: () => displayedFrame,
+    project: () => displayedProject,
     pageScale: () => area.width / scene.width,
     rect(id: string) {
       if (!state.bounds || state.selectedId !== id) return;
@@ -292,8 +296,8 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       next = latestDraw;
       void draw();
     },
-    render(frame: WebFrame, onFrame?: () => void) {
-      latestDraw = next = { frame, onFrame };
+    render(frame: WebFrame, project: WebPoseSource, onFrame?: () => void) {
+      latestDraw = next = { frame, project, onFrame };
       void draw();
     },
     pick(x: number, y: number, passive: boolean) {
@@ -355,7 +359,7 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     plane(id, signal) {
       const frame = editor.frame();
       if (!frame || frame.revision !== project().revision || Math.round(frame.timeMs) !== Math.round(time)) return Promise.resolve(undefined);
-      return readObjectPlane(canvas, scene, frame, id, signal);
+      return readObjectPlane(canvas, scene, frame, id, signal, editor.project());
     },
     hit: (x, y) => hit && Math.hypot(hit.x - x, hit.y - y) < 3 ? hit.id : undefined
   }) : undefined;
@@ -398,8 +402,8 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
         const offset = scene.camera === 'offset' ? webCamera(current, time) : undefined;
         const editorFrame = withWebCamera(frame, offset?.view ?? read(), offset?.binding);
         if (editorVisible) editor.render({ ...editorFrame, selectedId: current.selectedObjectId,
-          ...(namesVisible && { showObjectNames: true as const }) }, () => { refreshHandles(); onEditorFrame?.(); });
-        inspector?.render(editorFrame);
+          ...(namesVisible && { showObjectNames: true as const }) }, current, () => { refreshHandles(); onEditorFrame?.(); });
+        inspector?.render(editorFrame, current);
       }
       for (const [key, surface] of surfaces) {
         if (tiles.some(t => t.canvas === key)) continue;
@@ -409,7 +413,7 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
       for (const tile of tiles) {
         const surface = surfaces.get(tile.canvas) ?? webSurface(tile.canvas, scene, fail);
         surfaces.set(tile.canvas, surface);
-        surface.render(withWebCamera(frame, tile.view, tile.binding), tile.onFrame);
+        surface.render(withWebCamera(frame, tile.view, tile.binding), current, tile.onFrame);
       }
     });
   }
