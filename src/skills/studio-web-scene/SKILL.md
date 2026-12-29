@@ -57,6 +57,11 @@ Call PopAct.resource(relativePath) for declared offline dependencies. Use PopAct
 
 Call PopAct.register once with renderAt(timeMs,frame) and optional ready, target, pick, bounds and dispose. Return promises for loading and drawing. Read frame.objects, frame.actions and frame.view. Use a fixed seed and absolute time. PopAct.gsap(timeline) and PopAct.mixer(mixer) return millisecond seek functions. Sequential mode requires reset() and step(timeMs,deltaMs) at 60 Hz. Do not advance a second clock. Return object IDs from pick(x,y), normalized edges [left,top,right,bottom] from bounds(id), and dynamic world coordinates from target(id,frame).
 
+Choose how to time an action from the trigger in the brief:
+
+- “第 3 秒开门” specifies a timeline time. Start the gate's opening keyframes or action clip at 3000 ms. Retiming the boat leaves the gate on that cue.
+- “船到门前才开门” specifies a spatial condition. Sample the boat's edited track to find when it first comes within the gate's trigger distance. Keep the gate closed until then and play the same opening motion using time elapsed since arrival. Retiming the boat moves the opening with it.
+
 For trails or actions that depend on another object's motion, register `poseHistory: true`. Inside `renderAt` or sequential `step`, call `PopAct.samplePose(objectId, timeMs)` for an independent copy of the saved pose at a non-negative time. Spatial objects return position, rotation and scale in the same coordinates as the frame. Canvas objects return `{canvas}` in authored pixels. Unknown IDs return undefined. Sample trail points along the edited track. For a brush, gate or lever, derive contact from the sampled positions and the scene's contact distance, including when seeking directly to the middle of an action. Check two successive retimings and a backward seek. Independently keyed actions require an explicit edit to synchronize them.
 
 To let PopAct reduce GPU work in small previews, optionally implement `resizePreview(width, height)` on the adapter. Resize the drawing buffer and any size-dependent render targets to these pixel dimensions. Keep the authored CSS dimensions, camera framing and normalized picking coordinates. PopAct uses the authored resolution for the editor and capture.
