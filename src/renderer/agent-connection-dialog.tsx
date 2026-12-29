@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import { agentConnectionPrompt, projectConnectionText, type McpConnectionSettings } from './agent-connection-prompt';
 import { Button } from './components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from './components/ui/dialog';
-import { agentConnectionPrompt, projectConnectionText, type McpConnectionSettings } from './agent-connection-prompt';
 import { WindowToast } from './components/ui/toast';
 import { useLanguage } from './language';
 

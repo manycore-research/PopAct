@@ -276,7 +276,6 @@ export function CameraTimeline(props: TimelineProps) {
       element.scrollLeft = timelinePlayheadWindow(startMs * scale / 1000, element.scrollLeft, visibleAxisWidth).scrollLeft;
     }
   }
-  const snapModelTime = (ms: number, showHint = true) => snapTime(ms, undefined, showHint, true);
   const group = useClipGroup(batch, visibleKeys, scale, tick * 1000, time, setHint);
   const groupDrag = useRef<ClipGesture>(undefined);
   const movingShots = ranges.filter(r => group.shown.has(shotKey(r.shot.id)));
@@ -286,6 +285,8 @@ export function CameraTimeline(props: TimelineProps) {
   useTimelineEdit(!!first);
   function cancelGroup() { groupDrag.current?.preview(); groupDrag.current = undefined; }
   const interactions = useTimelineActions({ props, group, moveSelection, snapTime, snapKeyTime: (ms: number, shot: string) => snapTime(ms, shot, true, true) });
+  const snapModelTime = useCallback((ms: number, showHint = true) =>
+    interactions.current.snapTime(ms, undefined, showHint, true), [interactions]);
   return <section tabIndex={-1} className="camera-timeline" data-locked={props.locked || undefined}
     style={labelWidth ? {'--track-label':'min(50cqw, '+labelWidth+'px)'} as CSSProperties : undefined}
     onPointerUp={()=>setHint(undefined)} onLostPointerCapture={()=>setHint(undefined)}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { newClipSpan } from '../shared/timeline-span';
 import { movementTrack } from '../shared/skeletal-trajectory';
 import { characterTrajectory, horizontalFacing, movementSegments, trajectoryPresets } from '../shared/character-trajectory';
 import { segmentAtTime, writeCharacterSegment } from '../shared/character-motion-edit';
@@ -24,8 +25,9 @@ export interface ObjectInspectorProps {
   save: ObjectTrackActions['save']; select: ObjectTrackActions['selectTrajectory']; seek(time: number): void;
 }
 
-export function PropInspector({ object, tracks, target, time, locked, save, select, seek, edit, transformLocked }: ObjectInspectorProps & {
+export function PropInspector({ object, tracks, target, time, locked, save, select, seek, edit, transformLocked, timelineEnd, children }: ObjectInspectorProps & {
   edit: CameraWorkspaceEdits['editSelectedTransform']; transformLocked: boolean;
+  timelineEnd?: number; children?: import('react').ReactNode;
 }) {
   const { t } = useLanguage();
   const [part, setPart] = useState('');
@@ -63,14 +65,12 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
     });
     if (result.track !== initial) write(result.track, () => select({ id, segmentId: result.segmentId, time: at, channel: field }));
   }
+  const activeClip = root?.clips?.find(item => at >= item.startMs && at < item.startMs + item.durationMs);
+  const pathSpan = newClipSpan(activeClip?.startMs ?? at, segments, root?.pendingPositionKeys?.map(k => k.time),
+    activeClip?.durationMs, timelineEnd);
   function addPath(shape: Path) {
-    const clip = root?.clips?.find(item => at >= item.startMs && at < item.startMs + item.durationMs);
-    const durationMs = clip?.durationMs ?? 3000;
-    let startMs = clip?.startMs ?? at;
-    for (const path of segments) {
-      if (startMs + durationMs <= path.startMs) break;
-      startMs = Math.max(startMs, path.startMs + path.durationMs);
-    }
+    const { startMs, durationMs } = pathSpan;
+    if (!durationMs) return;
     const opening = (evaluated && objectPose(evaluated, startMs)) ?? base;
     if (!horizontalFacing(opening.rotation)) return;
     const path = characterTrajectory(id, opening, shape, startMs, durationMs);
@@ -118,7 +118,7 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
       </div>
     </InspectorKeyedField>;
   });
-  const pathLimitReached = segments.length >= 256;
+  const pathLimitReached = segments.length >= 256 || !pathSpan.durationMs;
   const motionFields = <>
     <MotionPathHeading canAdd locked={locked || !!root?.hidden || pathLimitReached} addPath={addPath}
       disabledReason={root?.hidden ? 'inspector.enableTrack' : pathLimitReached ? 'inspector.pathLimit' : 'inspector.readOnly'} />
@@ -133,7 +133,7 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
         <Switch checked={segment.rotationMode === 'euler'} disabled={locked}
           onCheckedChange={checked => saveSegment({ ...segment, rotationMode: checked ? 'euler' : 'quaternion' })} />
       </label></InspectorDisabledHint>}
-      {sourceClip && root.segments?.some(item => item.id === segment.id) && <Button type="button" variant="secondary" size="sm"
+      {model && sourceClip && root.segments?.some(item => item.id === segment.id) && <Button type="button" variant="secondary" size="sm"
         className="justify-self-start" disabled={locked} onClick={() =>
         write({ ...root, segments: root.segments?.filter(item => item.id !== segment.id),
           clips: root.clips?.map(clip => clip === sourceClip ? { ...clip, extractMovement: true } : clip) })}>
@@ -159,5 +159,5 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
       </>}
     </>}
   </>;
-  return <ObjectTransformInspector object={object} locked={transformLocked} edit={edit} motionFields={motionFields} />;
+  return <ObjectTransformInspector object={object} locked={transformLocked} edit={edit} motionFields={motionFields}>{children}</ObjectTransformInspector>;
 }

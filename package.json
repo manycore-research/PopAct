@@ -9,13 +9,14 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build:node": "node scripts/build-node.cjs && rspack build --config scripts/asset-worker.config.cjs",
+    "build:node": "node scripts/build-node.cjs && rspack build --config scripts/asset-worker.config.cjs && rspack build --config scripts/web-player.config.cjs",
     "typecheck:renderer": "tsc -p tsconfig.renderer.json",
     "verify:i18n": "npm run typecheck:renderer && node --test test/i18n.test.cjs",
     "build:renderer": "rspack build",
     "build": "npm run build:node && npm run typecheck:renderer && npm run build:renderer",
     "start": "npm run build:node && node dist/node/desktop/dev.js",
     "test": "npm run build:node && node --test test/*.test.cjs",
+    "test:web-capture": "npm run build:node && electron --headless test/fixtures/web-capture-smoke.cjs",
     "verify:release": "node scripts/verify-release-sources.cjs",
     "package": "node scripts/package.cjs",
     "package:mac:arm64": "node scripts/package.cjs mac-arm64",

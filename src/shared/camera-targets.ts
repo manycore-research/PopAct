@@ -5,12 +5,10 @@ import { activeObjectTracks, objectFrames, objectPose, type ObjectTrack } from '
 import { Mat4, Quat, Vec3 as Vec, tuple } from './spatial-math';
 import { chairSlats } from './beach-chair';
 import { partSurface, partTip } from './model-geometry';
-import type { ModelObject } from './modeling';
-import type { IslandObject, SceneBox, StudioProject, Vector3 } from './project';
+import type { SceneObject as Subject, StudioProject, Vector3 } from './project';
 import { sceneObjects } from './project';
-import { assetFrame, type AssetInstance, type ProjectResource } from './project-assets';
+import { assetFrame, type ProjectResource } from './project-assets';
 
-type Subject = ModelObject | SceneBox | IslandObject | AssetInstance;
 export interface TargetBounds {
   corners: Vec[];
   clipCorners?: Vec[];

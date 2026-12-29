@@ -6,7 +6,7 @@ import { readProjectGlb } from './project-resources';
 import { useOfflineFallbacks } from '../shared/glb-compat';
 
 // Node and skin hierarchies belong to each instance. Meshes, textures and materials are shared.
-function instanceCopier(target: Document, source: Document) {
+export function instanceCopier(target: Document, source: Document) {
   const shared = new Map<Property, Property>();
   for (const buffer of source.getRoot().listBuffers()) shared.set(buffer, target.getRoot().listBuffers()[0]);
   for (const extension of source.getRoot().listExtensionsUsed()) {

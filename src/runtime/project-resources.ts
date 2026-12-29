@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
-import { copyFile, lstat, mkdir, open, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, readFile, readdir, rename, rm, rmdir, unlink, writeFile, type FileHandle } from 'node:fs/promises';
 import type { GLTF } from '@gltf-transform/core';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -9,9 +9,43 @@ import { Worker } from 'node:worker_threads';
 import { maxAssetBytes } from '../shared/asset-limits';
 import { projectResource, type ProjectResource } from '../shared/project-assets';
 
-function pathFor(projectFile: string, id: string) {
+function pathFor(projectFile: string, id: string, extension = '.glb') {
   if (!/^[a-f0-9]{64}$/.test(id)) throw new Error('Invalid project resource ID');
-  return join(projectFile + '.assets', id + '.glb');
+  return join(projectFile + '.assets', id + extension);
+}
+
+const maxWebSourceBytes = 128 * 1024 ** 2;
+
+export async function readProjectWebSource(projectFile: string, sourceHash: string) {
+  const filename = pathFor(projectFile, sourceHash, '.html');
+  if (!(await lstat(projectFile + '.assets')).isDirectory()) throw new Error('Invalid project resource directory');
+  const file = await lstat(filename);
+  if (!file.isFile() || file.size > maxWebSourceBytes) throw new Error('Invalid project Web source file');
+  return readFile(filename, 'utf8');
+}
+
+export async function storeProjectWebSource(projectFile: string, sourceHash: string, source: string) {
+  const filename = pathFor(projectFile, sourceHash, '.html');
+  const directory = projectFile + '.assets';
+  try {
+    if (!(await lstat(directory)).isDirectory()) throw new Error('Invalid project resource directory');
+    const file = await lstat(filename);
+    if (!file.isFile() || file.size > maxWebSourceBytes) throw new Error('Invalid project Web source file');
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  if (Buffer.byteLength(source) > maxWebSourceBytes || createHash('sha256').update(source).digest('hex') !== sourceHash)
+    throw new Error('Invalid Web project source.');
+  await mkdir(directory, { recursive: true });
+  if (!(await lstat(directory)).isDirectory()) throw new Error('Invalid project resource directory');
+  const temporary = filename + '.' + randomUUID() + '.tmp';
+  try {
+    await writeFile(temporary, source, { flag: 'wx', mode: 0o600 });
+    await rename(temporary, filename);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }
 
 async function openProjectGlb(projectFile: string, resource: ProjectResource) {
@@ -75,7 +109,7 @@ export async function copyProjectGlbs(source: string, target: string, resources:
       if (hash.digest('hex') !== resource.resourceId) throw new Error('Project model file is damaged');
     }
   } catch (error) {
-    await removeProjectGlbs(target);
+    await removeProjectResources(target);
     throw error;
   }
 }
@@ -119,14 +153,14 @@ export async function copyPinnedGlbs(pinned: PinnedGlb[], target: string, signal
       if (hash.digest('hex') !== resource.resourceId) throw new Error('Project model file is damaged');
     }
   } catch (error) {
-    if (created) await removeProjectGlbs(target);
+    if (created) await removeProjectResources(target);
     throw error;
   } finally {
     await Promise.all(pinned.map(({ file }) => file.close()));
   }
 }
 
-export async function removeProjectGlbs(projectFile: string) {
+export async function removeProjectResources(projectFile: string) {
   const directory = projectFile + '.assets';
   const info = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
@@ -136,7 +170,7 @@ export async function removeProjectGlbs(projectFile: string) {
   const entries = await readdir(directory, { withFileTypes: true });
   // Keep unrelated files if a user has put anything else in this sidecar directory.
   for (const entry of entries)
-    if (entry.isFile() && /^[a-f0-9]{64}\.glb(?:\.[a-f0-9-]{36}\.tmp)?$/.test(entry.name))
+    if (entry.isFile() && /^[a-f0-9]{64}\.(?:glb|html)(?:\.[a-f0-9-]{36}\.tmp)?$/.test(entry.name))
       await unlink(join(directory, entry.name));
   await rmdir(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY') throw error;

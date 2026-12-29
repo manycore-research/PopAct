@@ -364,6 +364,7 @@ test('one click saves the current frame, blocks duplicate saves and allows retry
   const releaseFrame = t.mock.fn(async () => {});
   const storeScreenshot = t.mock.fn(() => firstSave.promise);
   const { FrameCapture } = loadRenderer('frame-capture.tsx', {
+    './web-delivery': { useWebDelivery: () => null },
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     '../shared/video-export': require('../dist/node/shared/video-export'),
@@ -427,6 +428,7 @@ test('the preview docks at the upper left and places the mode switch first in th
     '../shared/camera-palette': require('../dist/node/shared/camera-palette'),
     '../shared/preview-layout': require('../dist/node/shared/preview-layout'),
     './lib/preferences': { readPreference: () => null },
+    './preview-frame-rate': loadRenderer('preview-frame-rate', {}),
     './frame-capture': { FrameCapture: () => React.createElement('button', { 'aria-label': 'capture' }) },
     './preview-toolbar-icons': new Proxy({}, { get: () => () => null }),
     './components/ui/button': { Button: button },
@@ -460,12 +462,33 @@ test('the preview docks at the upper left and places the mode switch first in th
   assert.doesNotMatch(returnButton, /aria-pressed/);
   assert.match(fullscreen, /aria-label="preview\.singleCamera" aria-pressed="true"/);
   assert.doesNotMatch(fullscreen, /aria-label="preview\.minimize"/);
+  assert.doesNotMatch(render('editor'), /preview-fps/);
+  assert.doesNotMatch(render('dual', { suspended: true }), /preview-fps/);
+  assert.doesNotMatch(render('dual', { current: { ...current, noFrame: true } }), /preview-fps/);
   for (const view of [dual, fullscreen]) {
+    assert.match(view, /<span class="preview-fps">video.frameRateValue<\/span>/);
     assert.match(view, /<button[^>]*class="preview-adjust-framing"[^>]*>preview\.adjustFraming<\/button>/);
   }
   assert.doesNotMatch(render('dual', { locked: true }), /preview-adjust-framing/);
   assert.doesNotMatch(render('dual', { output: true }), /preview-adjust-framing/);
   assert.doesNotMatch(render('dual', { current: { ...current, noFrame: true } }), /preview-adjust-framing/);
+});
+
+test('preview FPS uses the last second per camera and falls to zero when drawing stops', () => {
+  const { previewFrameRate } = loadRenderer('preview-frame-rate', {});
+  const wide = previewFrameRate();
+  const close = previewFrameRate();
+  for (let i = 0; i < 60; i++) {
+    wide.record(i * 1000 / 60);
+    if (i % 3 === 0) close.record(i * 1000 / 60);
+  }
+  assert.equal(wide.read(999), 60);
+  assert.equal(close.read(999), 20);
+  assert.equal(wide.read(1000), 59);
+  assert.equal(wide.read(1499), 30);
+  assert.equal(close.read(2000), 0);
+  wide.record(3000);
+  assert.equal(wide.read(3000), 1);
 });
 
 test('the shooting preview skips idle draws and refreshes on scene edits, resize and device restore', () => {
@@ -479,6 +502,12 @@ test('the shooting preview skips idle draws and refreshes on scene edits, resize
   const draws = [];
   const released = [];
   const { createShotPreview } = loadRenderer('shot-preview', {
+    './object-preview-render': loadRenderer('object-preview-render', {
+      './object-preview-pose': loadRenderer('object-preview-pose', {}),
+      '../shared/spatial-math': require('../dist/node/shared/spatial-math'),
+      '../shared/editor-framing': require('../dist/node/shared/editor-framing'),
+      './viewport-controls/subject-bounds': loadRenderer('viewport-controls/subject-bounds', {})
+    }),
     './particle-capture': loadRenderer('particle-capture', {}),
     './shot-depth-of-field': { requestShotLens() {} },
     './playcanvas-app': {},
@@ -493,22 +522,28 @@ test('the shooting preview skips idle draws and refreshes on scene edits, resize
   const preview = createShotPreview(app, camera);
   const canvas = { clientWidth: 240, getContext: () => ({}), toDataURL: () => 'shot PNG' };
   const view = { target: [0, 0, 0], yaw: 0, pitch: 0, distance: 5 };
-  preview.setTiles([{ canvas, view, aspect: 2 }]);
+  let completed = 0;
+  preview.setTiles([{ canvas, view, aspect: 2, cover: true, onFrame() { completed++; } }]);
+  assert.equal(preview.coverCanvas(), undefined, 'an undrawn tile must not replace the previous cover');
   app.fire('framerender');
+  assert.equal(preview.coverCanvas(), canvas);
   for (let i = 0; i < 60; i++) app.fire('framerender');
   assert.deepEqual(draws, [[240, 120]]);
+  assert.equal(completed, 1);
 
   preview.invalidate();
   app.fire('framerender');
   app.fire('framerender');
   assert.equal(draws.length, 2);
   assert.equal(preview.capture(canvas), 'shot PNG');
+  assert.equal(completed, 2);
   device.fire('devicerestored');
   app.fire('framerender');
   assert.equal(draws.length, 4);
 
   canvas.clientWidth = 160;
   preview.setTiles([{ canvas, view, aspect: 2 }]);
+  assert.equal(preview.coverCanvas(), undefined, 'a picker thumbnail cannot become the exit cover');
   app.fire('framerender');
   assert.deepEqual(draws.at(-1), [160, 80]);
   preview.setTiles([]);
@@ -649,4 +684,49 @@ test('the frozen particle pass draws the shot geometry, smoke and weather in dep
   app.render();
   assert.deepEqual(draws[0], ['Chimney', false]);
   assert.deepEqual(draws.slice(1).sort(), [['Chimney smoke particles', true], ['snow particles', true]]);
+});
+
+test('project errors keep the shell mounted and retry only reloads a stale HMR runtime', async t => {
+  const { act, createElement, useEffect } = require('react');
+  const { createRoot } = require('react-dom/client');
+  const reload = t.mock.fn();
+  const { ProjectErrorBoundary } = loadRenderer('project-error-boundary.tsx', { react: require('react') },
+    { Error, console: { error() {} }, window: { location: { reload } } });
+  global.window = { HTMLIFrameElement: class {} };
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(Object.assign(new EventTarget(), {
+    nodeType: 1, tagName: 'DIV', ownerDocument: new EventTarget()
+  }), { onCaughtError() {} });
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.window;
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+  });
+  let failure = new Error('temporary workspace failure');
+  let retry;
+  let mounted = false;
+  let shellMounts = 0;
+  function Workspace() {
+    if (failure) throw failure;
+    useEffect(() => { mounted = true; return () => { mounted = false; }; }, []);
+    return null;
+  }
+  function Shell() {
+    useEffect(() => { shellMounts++; }, []);
+    return createElement(ProjectErrorBoundary, { fallback: action => { retry = action; return null; } },
+      createElement(Workspace));
+  }
+  await act(() => root.render(createElement(Shell)));
+  assert.equal(mounted, false);
+  failure = undefined;
+  await act(() => retry());
+  assert.equal(mounted, true);
+  assert.equal(reload.mock.callCount(), 0);
+  failure = new Error('Chunk is from another build, and no update leads to it');
+  await act(() => root.render(createElement(Shell)));
+  assert.equal(mounted, false);
+  assert.equal(reload.mock.callCount(), 0);
+  await act(() => retry());
+  assert.equal(reload.mock.callCount(), 1);
+  assert.equal(shellMounts, 1);
 });

@@ -1,3 +1,4 @@
+import { webChanges } from '../shared/web-scene';
 import { cameraPlan } from './template-camera-input';
 import { projectAspectPresets, type ProjectAspect } from '../shared/shot-aspect';
 import { inspectorParameters } from '../shared/inspector-keys';
@@ -21,18 +22,23 @@ export const previewTimeline = z.strictObject({ projectId, revision: z.number().
   timeMs: z.number().int().nonnegative(), layout: z.enum(['editor', 'shooting', 'dual']).default('shooting'),
   playing: z.boolean().default(false) });
 export const exportViewport = z.strictObject({ projectId, revision:z.number().int().nonnegative() });
+export const reportToken = z.string().regex(/^[a-f0-9]{64}$/).optional()
+  .describe('On needs_confirmation, review visual and editing losses with the user before retrying with acceptReport.');
 export const exportViewportStill = exportViewport.extend({
+  acceptReport: reportToken,
   cameraId: z.string().min(1).optional(),
   timeMs: z.number().int().nonnegative().optional()
 });
 export const exportModelAsset = exportViewport.extend({ objectId: z.string().min(1) });
 export const exportGlb = exportViewport.extend({
+  acceptReport: reportToken,
   objectId: exportModelAsset.shape.objectId.optional(),
   includeGround: z.boolean().optional()
 }).refine(input => input.objectId === undefined || input.includeGround === undefined,
   'includeGround applies only to full scene exports.');
 const videoResolution = z.literal(videoResolutions);
 export const exportTimeline = exportViewport.extend({
+  acceptReport: reportToken,
   showExterior: z.boolean().optional(),
   format: z.string().trim().regex(/^\.?(mp4|mov)$/i)
     .transform(value => value.replace(/^\./, '').toLowerCase()).pipe(z.enum(videoFormats)).default(defaultVideoFormat(process.platform)),
@@ -116,14 +122,16 @@ const authoredParameters = z.array(z.enum(inspectorParameters)).max(inspectorPar
 const pending = z.strictObject({ parameters:authoredParameters, time: z.number().int().nonnegative(), motion: cameraView.optional(), framing: cameraView.optional() })
   .refine(key => !!(key.motion || key.framing), 'Empty pending key.');
 const actionClips = z.array(z.strictObject({
-  id, actionId: id, channels: z.array(actionChannel).max(128).optional(), extractMovement:z.boolean().optional(), playbackRate: z.number().positive().optional(),
+  id, actionId: id, webChannel: id.optional(), channels: z.array(actionChannel).max(128).optional(), extractMovement:z.boolean().optional(), playbackRate: z.number().positive().optional(),
   sourceWindow: z.strictObject({ start: z.number().min(0).max(1), end: z.number().min(0).max(1) })
     .refine(w => w.start < w.end, 'The source range must have positive duration.').optional()
     .describe('Normalized source interval. For a trimmed action, durationMs is the source interval duration divided by playbackRate.'),
   startMs: z.number().int().nonnegative(), durationMs: z.number().int().min(1).max(600000)
 })).max(256).refine(clips => new Set(clips.map(c => c.id)).size === clips.length &&
   clips.every((c, i) => Number.isSafeInteger(c.startMs + c.durationMs) &&
-    (!i || c.startMs >= clips[i-1].startMs + clips[i-1].durationMs)), 'Action clips must be ordered and cannot overlap.');
+    (!i || c.startMs >= clips[i-1].startMs) && !clips.slice(0, i).some(previous =>
+      c.webChannel === previous.webChannel && c.startMs < previous.startMs + previous.durationMs)),
+  'Action clips must be ordered and cannot overlap on one channel.');
 const movementOptions = { rotationMode: z.enum(['quaternion','euler']).optional(),
   facePath: z.boolean().optional(), pathMode: z.enum(['linear', 'curve']).optional() };
 const timedPose = z.strictObject({ time: z.number().int().nonnegative(), position: vector, rotation: vector,
@@ -229,6 +237,7 @@ export const cinematography = sequenceEdit.superRefine(({ cameras, shots }, ctx)
   }
 });
 export const updateScene = z.strictObject({
+  webChanges: webChanges.optional(),
   projectId,
   cinematography: sequenceEdit.optional(),
   cameraPlans: z.array(cameraPlan).min(1).max(256).optional().describe('Run the bundled PopAct camera template planner for the named keyframe shots in cinematography. Supply the subject object ID and motions; use Z-up world coordinates for template controls.'),

@@ -3,17 +3,21 @@ import { randomUUID } from 'node:crypto';
 import { cp, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { z } from 'zod';
-import { skillGeneration, skillName, type InstalledSkill, type SkillCopy, type SkillDocument } from '../shared/skills';
+import { productionRoutingSkillName, skillGeneration, skillName, type InstalledSkill, type SkillCopy, type SkillDocument } from '../shared/skills';
 import { StudioError } from './workspace';
 
 const yaml: { load(text: string, options: { schema: unknown }): unknown; JSON_SCHEMA: unknown } = require('js-yaml');
 const description = z.string().trim().min(1).max(1024);
 const indexSchema = z.object({
   local: z.array(z.object({ name: skillName, description, version: z.uuid(), enabled: z.boolean() })),
-  // A user can disable a bundled workflow without modifying installed application files.
+  // Optional bundled workflows can be disabled without modifying application files.
   disabledBuiltins: z.array(skillName).default([])
 });
 type Index = z.infer<typeof indexSchema>;
+
+function validateImportName(name: string) {
+  if (name === productionRoutingSkillName) throw new StudioError('required_skill', 'This skill name is reserved for PopAct.');
+}
 
 export async function readSkill(directory: string): Promise<SkillDocument> {
   const file = join(directory, 'SKILL.md');
@@ -77,8 +81,14 @@ export class SkillRegistry {
 
   async list(view: 'effective' | 'installed' = 'effective'): Promise<InstalledSkill[]> {
     return this.run(index => {
-      const items: InstalledSkill[] = index.local.map(({ name, description, enabled }) => ({ name, description, enabled, source: 'local' }));
+      const items: InstalledSkill[] = index.local
+        .filter(({ name }) => view === 'installed' || name !== productionRoutingSkillName)
+        .map(({ name, description, enabled }) => ({ name, description, enabled, source: 'local' }));
       for (const { name, description } of this.bundled.values()) {
+        if (name === productionRoutingSkillName) {
+          items.push({ name, description, enabled: true, source: 'local', bundled: true, alwaysEnabled: true });
+          continue;
+        }
         if (view === 'installed' || !index.local.some(item => item.name === name)) {
           items.push({ name, description, enabled: !index.disabledBuiltins.includes(name), source: 'local', bundled: true });
         }
@@ -89,8 +99,9 @@ export class SkillRegistry {
 
   read(name: string, enabledOnly: boolean, copy?: SkillCopy) {
     return this.run(async index => {
-      const local = copy === 'bundled' ? undefined : index.local.find(skill => skill.name === name);
       const builtin = this.bundled.get(name);
+      if (name === productionRoutingSkillName && copy !== 'imported' && builtin) return builtin;
+      const local = copy === 'bundled' ? undefined : index.local.find(skill => skill.name === name);
       if (!local && copy !== 'imported' && builtin && (!enabledOnly || !index.disabledBuiltins.includes(name))) return builtin;
       if (!local || (enabledOnly && !local.enabled)) throw new StudioError('unknown_skill', 'Skill is unavailable.');
       const directory = join(this.directory, local.version, name);
@@ -100,6 +111,7 @@ export class SkillRegistry {
 
   async preview(directory: string) {
     const doc = await readSkill(directory);
+    validateImportName(doc.name);
     const update = await this.run(index => index.local.some(skill => skill.name === doc.name));
     return { doc, update };
   }
@@ -107,6 +119,7 @@ export class SkillRegistry {
   install(source: string, preview: SkillDocument) {
     return this.run(async index => {
       const name = skillName.parse(preview.name);
+      validateImportName(name);
       const old = index.local.find(skill => skill.name === name);
       const version = randomUUID();
       const staging = join(this.directory, version);
@@ -142,6 +155,10 @@ export class SkillRegistry {
   setEnabled(name: string, enabled: boolean, copy?: SkillCopy) {
     return this.run(async index => {
       z.boolean().parse(enabled);
+      if (name === productionRoutingSkillName && copy !== 'imported') {
+        if (!enabled) throw new StudioError('required_skill', 'This PopAct skill is always enabled.');
+        return;
+      }
       const local = copy === 'bundled' ? undefined : index.local.find(skill => skill.name === name);
       if (local) local.enabled = enabled;
       else if (copy !== 'imported' && this.bundled.has(name)) {

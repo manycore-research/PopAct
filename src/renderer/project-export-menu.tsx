@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useWebDelivery } from './web-delivery';
 import { Menu } from '@base-ui/react/menu';
 import { FileOutput, LoaderCircle } from 'lucide-react';
 import type { BlenderExportState, SceneGlbExportRequest, StudioProject } from '../shared/project';
@@ -11,8 +12,8 @@ import { dismissProRenderPromo, isProRenderPromoDismissed } from './pro-render-p
 import { ProRenderPromoCard } from './pro-render-promo-card';
 
 const itemClass = 'cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-muted data-disabled:cursor-default data-disabled:opacity-50';
-type Format = 'glb' | 'project' | 'blender';
-const failures = { glb: 'scene.exportGlbFailed', project: 'export.projectFailed',
+type Format = 'glb' | 'project' | 'blender' | 'html' | 'zip' | 'png';
+const failures = { html: 'export.projectFailed', zip: 'export.projectFailed', png: 'render.captureFailed', glb: 'scene.exportGlbFailed', project: 'export.projectFailed',
   blender: 'export.blenderFailed', version: 'export.blenderVersion',
   proDownload: 'export.proDownloadFailed' } as const;
 
@@ -22,6 +23,7 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
   videoDisabled: boolean; beginVideo(): void;
 }) {
   const { t } = useLanguage();
+  const web = useWebDelivery();
   const openingVideo = useRef(false);
   const [saving, setSaving] = useState<Format>();
   const [receipt, setReceipt] = useState<{ path: string } | { failed: keyof typeof failures }>();
@@ -55,13 +57,21 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
     return () => window.clearTimeout(timer);
   }, [receipt]);
 
-  async function download(format: Format, glbOptions?: Omit<SceneGlbExportRequest, 'projectId' | 'revision'>) {
+  function download(format: Format, options?: Omit<SceneGlbExportRequest, 'projectId' | 'revision'>) {
+    const run = () => void writeOutput(format, options);
+    if (!web) return run();
+    web.review(format === 'project' ? 'o3studio' : format === 'blender' ? 'blend' : format, run, options?.objectId);
+  }
+
+  async function writeOutput(format: Format, glbOptions?: Omit<SceneGlbExportRequest, 'projectId' | 'revision'>) {
     setSaving(format);
     setReceipt(undefined);
     try {
       const request = { projectId: project.projectId, revision: project.revision };
       const writers = { project: window.studio.exportProjectFile, blender: window.studio.exportBlenderProject };
-      const path = format === 'glb' ? await window.studio.exportSceneGlb({ ...request, ...glbOptions })
+      const path = format === 'html' || format === 'zip' ? await window.studio.exportWebPlayer({ ...request, format })
+        : format === 'png' ? await window.studio.exportWebStill({ ...request, timeMs: Math.round(web!.time) })
+        : format === 'glb' ? await window.studio.exportSceneGlb({ ...request, ...glbOptions })
         : await writers[format](request);
       if (format !== 'blender' && path) setReceipt({ path });
     } catch (error) {
@@ -119,6 +129,10 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
               {t('video.export')}
             </Menu.Item>
             {promoVisible && <ProRenderPromoCard onClose={closePromo} onDownload={() => { void downloadPro(); }} />}
+            {web && (['html', 'zip', 'png'] as const).map(format =>
+              <Menu.Item key={format} className={itemClass} disabled={busy} onClick={() => download(format)}>
+                {t('export.menu')} · .{format}
+              </Menu.Item>)}
             <Menu.Separator className="my-1 border-t border-border" />
             <Menu.Item className={itemClass} disabled={busy} onClick={() => download('project')}>{t('export.projectFile')}</Menu.Item>
             <Menu.Item className={itemClass} disabled={!blender || (!ownedJob && (!!saving || !!blender.active))} onClick={() =>

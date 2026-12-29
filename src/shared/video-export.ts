@@ -98,6 +98,8 @@ export interface VideoExportRequest {
 }
 
 export interface VideoFrameRequest {
+  webCameraId?: string;
+  webView?: ShootingView;
   includeParticleLayer?: boolean;
   sceneTimeMs?: number;
   showExterior?: boolean;
@@ -130,6 +132,8 @@ export function videoFrameSize(frame: Pick<VideoFrameRequest, 'resolution' | 'as
 export interface VideoRenderTiming {
   renderMs: number;
   readbackMs?: number;
+  sampleMs?: number;
+  resizeMs?: number;
   pngSubmitMs: number;
   // Snapshot submission to PNG bytes ready, including time concurrent with restoration.
   pngReadyMs: number;

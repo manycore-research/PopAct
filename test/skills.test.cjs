@@ -4,6 +4,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { SkillRegistry } = require('../dist/node/runtime/skills');
+const { productionRoutingSkillName } = require('../dist/node/shared/skills');
 
 test('local imports snapshot the package, validate replacements and retain per-user state', async t => {
   const profile = await mkdtemp(join(tmpdir(), 'studio-skill-import-'));
@@ -102,7 +103,7 @@ test('bundled skills are available offline on first use and honor overrides and 
   const builtin = await registry.read(name, true);
   const bundled = await registry.list();
   assert.deepEqual(bundled.map(item => item.name).sort(),
-    ['product-video-orchestration', name, 'studio-scene-build']);
+    ['product-video-orchestration', name, productionRoutingSkillName, 'studio-scene-build', 'studio-web-scene']);
   assert.ok(bundled.every(item => item.bundled && item.enabled && item.source === 'local'));
   for (const [skill, files] of [
     ['product-video-orchestration', ['references/hard-tech/index.md', 'references/hard-tech/production-handoff.md',
@@ -136,12 +137,12 @@ test('bundled skills are available offline on first use and honor overrides and 
   assert.equal((await restarted.read(name, true)).directory, builtin.directory);
 });
 
-test('desktop lists and manages each built-in copy when all built-in names are imported', async t => {
+test('desktop lists and manages both copies of optional bundled skills', async t => {
   const root = await mkdtemp(join(tmpdir(), 'studio-shadowed-skills-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const profile = join(root, 'profile');
   const registry = await SkillRegistry.open(profile);
-  const names = ['studio-scene-build', 'studio-camera-motion', 'product-video-orchestration'];
+  const names = ['studio-scene-build', 'studio-camera-motion', 'product-video-orchestration', 'studio-web-scene'];
   for (const name of names) {
     const source = join(root, name);
     await mkdir(source);
@@ -150,9 +151,9 @@ test('desktop lists and manages each built-in copy when all built-in names are i
   }
 
   const installed = await registry.list('installed');
-  assert.deepEqual(installed.filter(item => item.bundled).map(item => item.name).sort(), [...names].sort());
+  assert.deepEqual(installed.filter(item => item.bundled).map(item => item.name).sort(), [...names, productionRoutingSkillName].sort());
   assert.deepEqual(installed.filter(item => !item.bundled).map(item => item.name).sort(), [...names].sort());
-  assert.equal((await registry.list()).length, names.length, 'Agent discovers one effective copy per name');
+  assert.equal((await registry.list()).length, names.length + 1, 'Agent discovers one effective copy per name');
 
   const name = names[0];
   assert.match((await registry.read(name, false, 'bundled')).instructions, /update_scene/);
@@ -167,4 +168,31 @@ test('desktop lists and manages each built-in copy when all built-in names are i
   await restarted.remove(name);
   assert.match((await restarted.read(name, true)).instructions, /update_scene/);
   await assert.rejects(restarted.setEnabled(name, false, 'imported'), /Unknown skill/);
+});
+
+test('production routing stays enabled and takes precedence over a preexisting local copy', async t => {
+  const profile = await mkdtemp(join(tmpdir(), 'studio-required-skill-'));
+  t.after(() => rm(profile, { recursive: true, force: true }));
+  const name = productionRoutingSkillName;
+  const version = 'be3fbad5-f1e6-44ae-85d4-f92f5a79cc7b';
+  const source = join(profile, version, name);
+  await mkdir(source, { recursive: true });
+  await writeFile(join(source, 'SKILL.md'), `---\nname: ${name}\ndescription: Local routing\n---\nUse local routing.`);
+  await writeFile(join(profile, 'index.json'), JSON.stringify({
+    local: [{ name, version, description: 'Local routing', enabled: false }],
+    disabledBuiltins: [name]
+  }));
+
+  const registry = await SkillRegistry.open(profile);
+  const builtin = await registry.read(name, true, 'bundled');
+  assert.deepEqual(await registry.read(name, true), builtin);
+  assert.deepEqual((await registry.list()).filter(item => item.name === name), [
+    { name, description: builtin.description, enabled: true, source: 'local', bundled: true, alwaysEnabled: true }
+  ]);
+  await assert.rejects(registry.setEnabled(name, false, 'bundled'), /always enabled/);
+  await assert.rejects(registry.setEnabled(name, false), /always enabled/);
+  await assert.rejects(registry.preview(source), /reserved/);
+  await assert.rejects(registry.install(source, await registry.read(name, false, 'imported')), /reserved/);
+  await registry.remove(name);
+  assert.deepEqual(await (await SkillRegistry.open(profile)).read(name, true), builtin);
 });

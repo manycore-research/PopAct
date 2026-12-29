@@ -73,6 +73,11 @@ export interface IslandScene {
 
 // Editable scene projection used by the renderer and MCP. The persisted v2 schema is SceneFile.
 export interface StudioProject {
+  webScene?: import('./web-scene').WebScene;
+  /** Private source retained in the saved project, omitted from editor broadcasts and MCP. */
+  webSource?: string;
+  /** Explicit Web edits, including edits that set a field to its source default. Kept private like webSource. */
+  webOverrides?: import('./web-scene').WebObjectOverride[];
   schemaVersion: 1;
   projectId: string;
   revision: number;
@@ -90,19 +95,25 @@ export interface StudioProject {
 }
 
 export interface ProjectSummary extends Pick<StudioProject, 'projectId' | 'name' | 'revision'> {
+  webRenderer?: import('./web-scene').WebRenderer;
+  webRenderers?: import('./web-scene').WebRenderer[];
   sceneStatus?: 'generating' | 'generated';
   objectCount: number;
   updatedAt: number;
 }
 
-export type SceneObjectSource = Pick<StudioProject, 'modeling' | 'island' | 'boxes' | 'assetInstances'>;
+export type SceneObjectSource = Pick<StudioProject, 'modeling' | 'island' | 'boxes' | 'assetInstances' | 'webScene'>;
 
-export function sceneObjects(project: SceneObjectSource) {
+export type SceneObject = ModelObject | SceneBox | IslandObject | AssetInstance | import('./web-scene').WebObject;
+
+export function sceneObjects(project: SceneObjectSource): SceneObject[] {
+  if (project.webScene) return [...project.webScene.objects];
   const objects = project.modeling?.objects ?? project.island?.objects ?? project.boxes ?? [];
   return [...objects, ...(project.assetInstances ?? [])];
 }
 
-export function objectGroup(object: ReturnType<typeof sceneObjects>[number], root?: ObjectTrack) {
+export function objectGroup(object: SceneObject, root?: ObjectTrack) {
+  if ('transform' in object) return object.actions.length ? 'actionObjects' : 'props';
   if ('role' in object && object.role === 'surroundings') return;
   return ('parts' in object && (object.actions?.length || object.characterBinding || object.staticPoses?.length)) || root?.clips?.length ? 'characters' : 'props';
 }
@@ -119,11 +130,6 @@ export function selectableObjects(project: SceneObjectSource) {
   return [...sceneObjects(project), ...(project.modeling?.softboxes ?? [])];
 }
 
-export function summarizeProject(project: StudioProject, updatedAt: number): ProjectSummary {
-  const { projectId, name, revision } = project;
-  return { projectId, name, revision, updatedAt, objectCount: sceneObjects(project).length };
-}
-
 export const viewPresets = ['front', 'back', 'left', 'right', 'isometric'] as const;
 export type ViewPreset = typeof viewPresets[number];
 export interface Framing { target: Vector3; distance: number }
@@ -134,10 +140,31 @@ export interface CameraView extends Framing {
   gazeOffset?: [yawDegrees: number, pitchDegrees: number];
 }
 export interface ViewportSnapshot { image: string; camera: CameraView | null }
+export interface WebCoverFrame {
+  sourceHash: string;
+  frame: import('./web-scene-protocol').WebFrame;
+  /** Visible bounds as fractions of the Web document's frame. */
+  crop: { left: number; top: number; right: number; bottom: number };
+}
+export type ProjectCoverCapture = ViewportSnapshot | { web: WebCoverFrame; camera: CameraView | null };
 export interface ViewportPng { png: string; renderedAt: number }
 export type ViewportCapture = ViewportPng | VideoFramePng;
 export type ViewportCaptureResult = ViewportPng | Promise<VideoFramePng>;
+export interface WebSurfaceState {
+  bounds?: [number, number, number, number];
+  ready: boolean;
+  revision?: number;
+  timeMs?: number;
+  selectedId?: string;
+}
+
 export interface EditorSnapshot extends TimelinePreview {
+  webViewport?: {
+    editor: WebSurfaceState;
+    previews: WebSurfaceState[];
+    objectPreview?: WebSurfaceState;
+    inspectedObjectId?: string;
+  };
   projectId: string;
   revision: number;
   cameraId?: string;
@@ -156,6 +183,8 @@ export interface TimelinePreview {
   playing: boolean;
 }
 export interface DisplayedProject extends StudioProject {
+  webRenderer?: import('./web-scene').WebRenderer;
+  webRenderers?: import('./web-scene').WebRenderer[];
   agent?: 'Codex' | 'WorkBuddy';
   hasCodexChat?: boolean;
   // Indices refer to objects in this snapshot. Consumers that missed the base revision reconcile in full.
@@ -252,7 +281,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   readModelAsset(request: { projectId: string; revision: number; objectId: string }): Promise<Uint8Array>;
   readProjectResource(projectId: string, resourceId: string): Promise<Uint8Array>;
   readProjectCamera(projectId: string): Promise<CameraView | null>;
-  saveProjectCover(projectId: string, snapshot: ViewportSnapshot): boolean;
+  saveProjectCover(projectId: string, snapshot: ProjectCoverCapture): boolean;
   closeProject(): Promise<void>;
   forgetProjectTab(id: string): Promise<boolean>;
   exportSceneGlb(request: SceneGlbExportRequest): Promise<string | null>;
@@ -261,6 +290,9 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   onBlenderExportChanged(listener: () => void): () => void;
   dismissBlenderExportReceipt(projectId: string, jobId: string): Promise<void>;
   cancelBlenderExport(jobId: string): Promise<void>;
+  exportWebPlayer(request: { projectId: string; revision: number; format: 'html' | 'zip' }): Promise<string | null>;
+  captureWebFrame(input: import('./frame-render').FrameInput): Promise<void>;
+  exportWebStill(request: { projectId: string; revision: number; timeMs: number }): Promise<string | null>;
   exportProjectFile(request: { projectId: string; revision: number }): Promise<string | null>;
   importProjectFile(draftTabKey?: string): Promise<ProjectSummary | null>;
   exportTimeline(request: VideoExportRequest): Promise<VideoExportStatus | null>;
@@ -290,6 +322,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   addCharacter(edit: { projectId: string; expectedRevision: number; requestId: string;
     addModels: Omit<import('./modeling').ModelObject, 'objectId'>[]; environment?: { lighting: 'studio' } }): Promise<{ objectIds: string[] }>;
   moveObject(edit: { expectedSelectedMaterial?: { objectId: string; part: string }; projectId: string; expectedSelectedObjectIds?: string[]; expectedSelectedObjectId?: string; expectedRevision: number; requestId: string;
+    webChanges?: import('zod').infer<typeof import('./web-scene').webChanges>;
     changes?: { objectId: string; glbMaterial?: GlbMaterialEdit; characterBinding?: ModelObject['characterBinding'] | null;
       saveStaticPose?: NonNullable<ModelObject['staticPoses']>[number]; applyStaticPose?: string; replaceParts?: ModelObject['parts']; removeParts?: string[]; position?: Vector3; rotation?: Vector3; scale?: Vector3; size?: Vector3 }[]; removeObjects?: string[]; removeAssetInstances?: string[] }): Promise<unknown>;
   createProject(name: string, template?: ProjectTemplate, draftTabKey?: string): Promise<ProjectSummary>;

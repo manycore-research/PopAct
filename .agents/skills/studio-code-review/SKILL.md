@@ -1,6 +1,6 @@
 ---
 name: studio-code-review
-description: Review PopAct code changes, related repository merge requests, or local diffs for code-level defects and maintainability. Report numbered changes and user-facing impact by interaction flow. Apply specific findings when the developer requests a repair by ID.
+description: Review PopAct code changes, related repository merge requests, or local diffs for code-level defects and maintainability. Explain the impact in plain language and give numbered findings with code evidence. Apply specific findings when the developer requests a repair by ID.
 ---
 
 # Studio code review
@@ -17,7 +17,7 @@ Read [Renderer review](references/renderer-review.md) for UI, styles, copy, or i
 
 Use the target repository's relevant command-line checks. Isolate checks that rewrite tracked files. Keep browser-based regression outside this workflow. Record failures, omitted checks and their reasons, and the actual scope of passing checks.
 
-Read [Report format](references/report-format.md) when writing findings and impact. Give each finding a plain number and render its separate priority label as inline code. Include the issue type, problem lines, and proposed edit locations. Summarize primary and secondary user flows in one table and reference repair checks by number.
+Read [Report format](references/report-format.md) when writing findings and impact. Default to a mixed product and engineering audience. Lead with what happens, who is affected, and what needs attention. Use the three-part finding format and link the exact evidence and edit locations from the relevant bullets. Show the file path and line number in each code link. Give every recommendation a verification step the code submitter can perform independently.
 
 ## Apply selected changes
 

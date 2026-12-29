@@ -6,6 +6,7 @@ import { StudioError } from './workspace-edit';
 export function selectionAsset(project: StudioProject, objectId: string) {
   const object = sceneObjects(project).find(item => item.objectId === objectId);
   if (!object) throw new StudioError('unknown_object', 'The selected model is unavailable.');
+  if ('transform' in object) throw new StudioError('invalid_input', 'Use the bound Web asset for this object.');
   if ('resourceId' in object) return { resourceId: object.resourceId };
 
   const local = { position: [0, 0, 0] as Vector3, rotation: [0, 0, 0] as Vector3 };

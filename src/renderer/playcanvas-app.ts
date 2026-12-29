@@ -37,9 +37,9 @@ export function trackViewportSize(app: AppBase, canvas: HTMLCanvasElement, maxPi
   return { resize };
 }
 
-export function createViewportApp(canvas: HTMLCanvasElement, antialias = false, splats = false) {
+export function createViewportApp(canvas: HTMLCanvasElement, antialias = false, splats = false, alpha = false) {
   const options = new AppOptions();
-  options.graphicsDevice = new ViewportGraphicsDevice(canvas, { antialias, alpha: false });
+  options.graphicsDevice = new ViewportGraphicsDevice(canvas, { antialias, alpha });
   options.componentSystems = [CameraComponentSystem, LightComponentSystem, RenderComponentSystem, ScriptComponentSystem];
   options.resourceHandlers = [TextureHandler, ContainerHandler];
   if (splats) {

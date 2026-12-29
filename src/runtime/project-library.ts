@@ -4,7 +4,8 @@ import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProject } from './edit';
 import type { ProjectTemplate, StudioProject } from '../shared/project';
-import { encodeScene, type ProjectEncoder } from './scene-file';
+import { ProjectEncoder } from './scene-file';
+import { storeProjectWebSource } from './project-resources';
 
 export async function writeAtomicText(filename: string, contents: string, preserveModifiedTime?: Date) {
   const temp = filename + '.' + randomUUID() + '.tmp';
@@ -30,14 +31,16 @@ export function assignEditorIds(project: StudioProject) {
   return changed;
 }
 
-export function saveProject(filename: string, project: StudioProject, preserveModifiedTime?: Date, encoder?: ProjectEncoder) {
+export async function saveProject(filename: string, project: StudioProject, preserveModifiedTime?: Date, encoder = new ProjectEncoder()) {
   if (project.boxes.some(box => !box.objectId) || project.modeling?.softboxes?.some(box => !box.objectId)) {
     // Standalone callers may save a freshly loaded legacy file before opening an editor.
     project = { ...project, boxes: project.boxes.map(box => ({ ...box })) };
     if (project.modeling?.softboxes) project.modeling = { ...project.modeling, softboxes: project.modeling.softboxes.map(box => ({ ...box })) };
     assignEditorIds(project);
   }
-  const json = encoder ? encoder.encode(project) : JSON.stringify(encodeScene(project));
+  const sourceHash = project.webScene?.sourceHash;
+  if (sourceHash && project.webSource !== undefined) await storeProjectWebSource(filename, sourceHash, project.webSource);
+  const json = encoder.encode(project, project.webSource !== undefined ? sourceHash : undefined);
   return writeAtomicText(filename, json + '\n', preserveModifiedTime);
 }
 

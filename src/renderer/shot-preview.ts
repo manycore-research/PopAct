@@ -1,3 +1,5 @@
+import type { ObjectPreviewPose } from './object-preview-pose';
+import { createObjectPreviewPass, objectPreviewTile } from './object-preview-render';
 import { captureParticleLayer } from './particle-capture';
 import { requestShotLens } from './shot-depth-of-field';
 import type { ShootingView } from '../shared/camera-focus';
@@ -10,15 +12,31 @@ import type { CameraView, Vector3, ViewportCaptureResult } from '../shared/proje
 
 import { videoFrameSize, type VideoFrameRequest, type VideoFramePng } from '../shared/video-export';
 
-export interface PreviewTile { canvas: HTMLCanvasElement; view: ShootingView; aspect: number; showExterior?: boolean }
+export interface PreviewTile {
+  cameraId?: string;
+  binding?: import('../shared/cinematography').CameraBindings;
+  cover?: boolean;
+  canvas: HTMLCanvasElement;
+  view: ShootingView;
+  aspect: number;
+  showExterior?: boolean;
+  onFrame?(): void;
+}
 export interface CameraPort {
+  inspectObject?(id: string, canvas: HTMLCanvasElement, failed: (value: boolean) => void, setType: (kind: string) => void): {
+    update(pose: ObjectPreviewPose): void;
+    dispose(): void;
+  };
+  webViewport?(): NonNullable<import('../shared/project').EditorSnapshot['webViewport']>;
+  pickModelAsync?(clientX: number, clientY: number): Promise<string | undefined>;
   interacting?(): boolean;
   pickModel?(clientX: number, clientY: number): string | undefined;
   referenceParts: ReturnType<typeof import('./placed-assets').placedAssets>['referenceParts'];
   pickReference(target: Element, x: number, y: number, explicit: boolean): import('./agent-references').ReferenceTarget | null | undefined;
   objectControls?: Pick<ReturnType<typeof import('./viewport-controls/object-controls').objectControls>, 'highlightReference' | 'configure' | 'focus' | 'ground' | 'setToolbar' | 'moveToolbar'>;
   capturePreview?(canvas: HTMLCanvasElement): string;
-  animate(frames:import('../shared/object-animation').ObjectFrame[], timeMs: number):void;
+  animate(frames: import('../shared/object-animation').ObjectFrame[], timeMs: number, showEditor?: boolean,
+    draftTracks?: import('../shared/object-animation').ObjectTrack[]): void;
   guides(nodes: CameraGuide[]): void;
   updateGuideViews(cameras: GuideCameraView[]): void;
   read(): CameraView;
@@ -134,8 +152,14 @@ async function captureVideoFrame(app: AppBase, camera: Entity, renderedAt: numbe
     pngSubmitMs: submitted - submitStart, pngReadyMs: performance.now() - submitStart } };
 }
 
-export function createShotPreview(app: AppBase, camera: Entity, renderClean?: (render: () => void, showExterior: boolean) => void) {
+export function createShotPreview(app: AppBase, camera: Entity,
+  renderClean?: (render: () => void, showExterior: boolean) => void,
+  entity?: (id: string) => Entity | undefined) {
+  type Inspector = { id: string; canvas: HTMLCanvasElement; failed: (value: boolean) => void; pose?: ObjectPreviewPose };
+  let inspector: Inspector | undefined;
+  let objectPass: ReturnType<typeof createObjectPreviewPass> | undefined;
   let tiles: PreviewTile[] = [];
+  const rendered = new WeakSet<HTMLCanvasElement>();
   let dirty = false;
   let lastPixelRatio = 0;
   const device = app.graphicsDevice as ViewportGraphicsDevice;
@@ -154,7 +178,7 @@ export function createShotPreview(app: AppBase, camera: Entity, renderClean?: (r
     releaseUnused(new Set());
   });
   function draw(capturing = false) {
-    if (!tiles.length) {
+    if (!tiles.length && !inspector) {
       if (surfaces.size) releaseUnused(new Set());
       return;
     }
@@ -166,7 +190,12 @@ export function createShotPreview(app: AppBase, camera: Entity, renderClean?: (r
     const used = new Set<string>();
     try {
       lens.aspectRatioMode = ASPECT_MANUAL;
-      for (const { canvas, view, aspect, showExterior = true } of tiles) {
+      const subject = inspector && entity?.(inspector.id);
+      const objectTile = inspector && subject && objectPreviewTile(subject, inspector.canvas, inspector.pose);
+      inspector?.failed(!objectTile);
+      const list: PreviewTile[] = objectTile ? [...tiles, objectTile] : tiles;
+      for (const tile of list) {
+        const { canvas, view, aspect, showExterior = true } = tile;
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx || !source.width || !source.height || !canvas.clientWidth) continue;
         const limit = Math.min(device.maxTextureSize, device.maxRenderBufferSize);
@@ -182,9 +211,18 @@ export function createShotPreview(app: AppBase, camera: Entity, renderClean?: (r
           surface = new ShotRenderTarget(device, width, height);
           surfaces.set(key, surface);
         }
-        lens.aspectRatio = aspect;
-        const render = () => surface.drawPreview(app, ctx);
-        withShotPose(app, camera, view, () => renderClean ? renderClean(render, showExterior) : render());
+        const render = () => {
+          surface.drawPreview(app, ctx);
+          rendered.add(canvas);
+          if (!capturing) tile.onFrame?.();
+        };
+        if (tile === objectTile) {
+          const pass = objectPass ??= createObjectPreviewPass(app, camera);
+          withShotPose(app, pass.camera, view, () => pass.draw(objectTile.subject, aspect, render));
+        } else {
+          lens.aspectRatio = aspect;
+          withShotPose(app, camera, view, () => renderClean ? renderClean(render, showExterior) : render());
+        }
       }
     } finally {
       releaseUnused(used);
@@ -196,9 +234,30 @@ export function createShotPreview(app: AppBase, camera: Entity, renderClean?: (r
   }
   app.on('framerender', () => draw());
   return {
+    coverCanvas() {
+      const tile = tiles.find(tile => tile.cover);
+      return tile && rendered.has(tile.canvas) ? tile.canvas : undefined;
+    },
     capture(canvas: HTMLCanvasElement) {
       draw(true);
       return canvas.toDataURL('image/png');
+    },
+    inspectObject(id: string, canvas: HTMLCanvasElement, failed: (value: boolean) => void) {
+      const request: Inspector = { id, canvas, failed };
+      inspector = request;
+      invalidate();
+      return {
+        update(pose: ObjectPreviewPose) {
+          if (inspector !== request) return;
+          request.pose = pose;
+          invalidate();
+        },
+        dispose() {
+          if (inspector !== request) return;
+          inspector = undefined;
+          invalidate();
+        }
+      };
     },
     setTiles(next: PreviewTile[]) { tiles = next; dirty = true; },
     invalidate

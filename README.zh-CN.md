@@ -83,6 +83,8 @@ PopAct Pro 提供独立安装包，可打开原有工程。 [PopAct 官网](http
 
 ## 示例
 
+可以从源码构建含 Web 工程支持的版本，然后通过**导入工程**打开 [Canvas 离线示例](./docs/quick-start/web-scene.html)。拖动时间轴预览动画，选择圆形修改填充色，再导出 `.o3studio` 工程或离线 HTML 播放器。创作和 MCP 续改流程见 [Web 工程技能](./src/skills/studio-web-scene/SKILL.md)。
+
 ### 1. PopAct 定制手柄：3D 白模预演 → AI 转绘成片（23 秒）
 
 [可编辑工程](./src/desktop/example-projects/game-controller.o3studio) · [整机外观参考图](./docs/assets/popact-gamepad-ref.png)

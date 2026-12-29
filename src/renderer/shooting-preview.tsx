@@ -2,6 +2,7 @@ import { aspectRatio, projectAspectPresets, type ProjectAspect } from '../shared
 import { cameraPalette } from '../shared/camera-palette';
 import type { ObjectFrame } from '../shared/object-animation';
 import { FrameCapture } from './frame-capture';
+import { previewFrameRate } from './preview-frame-rate';
 import {readPreference,savePreference} from './lib/preferences';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
@@ -9,7 +10,7 @@ import {
   PreviewMinimizeIcon, PreviewMultipleIcon, PreviewReopenIcon, PreviewSingleIcon
 } from './preview-toolbar-icons';
 import type { ShootingView } from '../shared/camera-focus';
-import type { CameraPort } from './shot-preview';
+import type { CameraPort, PreviewTile } from './shot-preview';
 import {
   DEFAULT_PREVIEW_WIDTH,
   PREVIEW_HEADER_HEIGHT,
@@ -28,6 +29,7 @@ export interface PreviewCamera {
   id: string;
   name: string;
   view: ShootingView;
+  binding?: PreviewTile['binding'];
   colorSlot?: number;
   clipRange?: { start: number; end: number };
   aspect?: number; noFrame?:boolean; hasTrack?:boolean; hasClip?:boolean;
@@ -36,6 +38,23 @@ export type ViewLayout = 'editor' | 'dual' | 'shooting';
 
 const previewContentPadding = 6;
 const aspectOptions = projectAspectPresets.map(value => ({ value, label: value }));
+
+type FrameListeners = Map<string, () => void>;
+
+function PreviewFps({ cameraId, listeners }: { cameraId: string; listeners: FrameListeners }) {
+  const { t } = useLanguage();
+  const [fps, setFps] = useState(0);
+  useLayoutEffect(() => {
+    const rate = previewFrameRate();
+    listeners.set(cameraId, () => rate.record(performance.now()));
+    const timer = window.setInterval(() => setFps(rate.read(performance.now())), 250);
+    return () => {
+      window.clearInterval(timer);
+      listeners.delete(cameraId);
+    };
+  }, [cameraId, listeners]);
+  return <span className="preview-fps">{t('video.frameRateValue', { fps })}</span>;
+}
 
 export function ShootingPreview({
   projectId, revision, sampleTime, sampleObjects, cameras,
@@ -65,6 +84,7 @@ export function ShootingPreview({
   const { t } = useLanguage();
   const panel = useRef<HTMLDivElement>(null);
   const surfaces = useRef(new Map<string, HTMLCanvasElement>());
+  const [frameListeners] = useState<FrameListeners>(() => new Map());
   const preference='studio.preview.cameras.v1.'+projectId;
   const [saved] = useState(()=>{try {return JSON.parse(readPreference(preference)??'null');} catch {return null;}});
   const [ids, setIds] = useState<string[] | null>(() => {
@@ -150,22 +170,24 @@ export function ShootingPreview({
   }, [tileIds, layout]);
   useLayoutEffect(() => {
     if (suspended) return;
-    const list = tiles.flatMap((c) => {
+    const list: PreviewTile[] = tiles.flatMap((c) => {
       const canvas = surfaces.current.get(c.id);
       return !c.noFrame && canvas && (tiles.length === 1 || visibleIds.has(c.id))
-        ? [{ canvas, view: c.view, aspect }]
+        ? [{ canvas, view: c.view, binding: c.binding, aspect, cameraId: c.id, onFrame: frameListeners.get(c.id) }]
         : [];
     });
+    const cover = list.find(tile => tile.cameraId === (target ?? current).id) ?? list[0];
+    if (cover) cover.cover = true;
     if (picker && !output) {
       for (const canvas of menuCanvases) {
         const camera = cameras.find(c => c.id === canvas.dataset.thumbnail);
-        if (camera && !camera.noFrame) list.push({ canvas, view: camera.view, aspect });
+        if (camera && !camera.noFrame) list.push({ canvas, view: camera.view, binding: camera.binding, aspect, cameraId: camera.id });
       }
     }
     // A resized canvas needs a fresh frame even if the shooting camera has not moved.
     port.preview(layout === 'editor' ? [] : list);
     return () => port.preview([]);
-  }, [port, tiles, layout, aspect, visibleIds, width, space.width, space.height, picker, output, menuCanvases, cameras, suspended]);
+  }, [port, tiles, target, current, layout, aspect, visibleIds, width, space.width, space.height, picker, output, menuCanvases, cameras, suspended, frameListeners]);
   function startResize(e: PointerEvent<HTMLButtonElement>, edge: PreviewResizeEdge) {
     if (e.button !== 0) return;
     drag.current = { width, x: e.clientX, y: e.clientY, edge };
@@ -297,6 +319,7 @@ export function ShootingPreview({
                     else surfaces.current.delete(c.id);
                   }}
                 />
+                {!c.noFrame && !suspended && <PreviewFps cameraId={c.id} listeners={frameListeners}/>}
                 {multiView && <button type="button" className="preview-tile-select" aria-label={c.name}
                   aria-pressed={c.id === activeCameraId} onClick={() => chooseCamera(c.id)}
                   onDoubleClick={() => { chooseCamera(c.id); setMultiple(false); setPicker(false); }}>

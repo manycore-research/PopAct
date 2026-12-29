@@ -1,5 +1,7 @@
+import { webAssets } from './web-resources';
+import { inspectProjectGlb } from './project-resources';
 import { randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type { SceneGlbExportRequest, StudioProject } from '../shared/project';
@@ -9,7 +11,7 @@ import { StudioError, type Workspace } from './workspace';
 
 export async function exportSceneGlb(workspace: Workspace, request: SceneGlbExportRequest,
   directory: string, destination?: string) {
-  const scene = await workspace.active();
+  const scene = workspace.snapshotForWebVideo(request.projectId, request.revision) ?? await workspace.active();
   if (!scene || scene.projectId !== request.projectId || scene.revision !== request.revision)
     throw new StudioError('revision_conflict', 'Read the active scene again before exporting.');
   const resourceSource = scene.assetInstances?.length ? workspace.projectResourceSource(scene.projectId) : undefined;
@@ -18,7 +20,10 @@ export async function exportSceneGlb(workspace: Workspace, request: SceneGlbExpo
   const path = destination ?? join(directory, scene.projectId + '-r' + scene.revision + '-' + randomUUID() + '.glb');
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
-    if (request.objectId !== undefined) {
+    if (scene.webScene && request.objectId !== undefined) {
+      const objects = scene.webScene.objects.filter(o => o.objectId === request.objectId);
+      await writeGlbSnapshot({ ...scene, webScene: { ...scene.webScene, objects } }, temporary);
+    } else if (request.objectId !== undefined) {
       const bytes = await readModelAsset(workspace, { ...request, objectId: request.objectId });
       await writeFile(temporary, bytes, { flag: 'wx', mode: 0o600 });
     } else {
@@ -26,6 +31,7 @@ export async function exportSceneGlb(workspace: Workspace, request: SceneGlbExpo
         ? { ...scene, modeling: { ...scene.modeling, ground: undefined } } : scene;
       await writeGlbSnapshot(snapshot, temporary, resourceSource);
     }
+    if (scene.webScene) await inspectProjectGlb(await readFile(temporary));
     const { size } = await stat(temporary);
     await rename(temporary, path);
     return { projectId: scene.projectId, revision: scene.revision, path, bytes: size };
@@ -49,6 +55,13 @@ export async function readModelAsset(workspace: Workspace, request: { projectId:
   const project = await workspace.active();
   if (!project || project.projectId !== request.projectId || project.revision !== request.revision)
     throw new StudioError('revision_conflict', 'Read the active scene again before saving the model.');
+  if (project.webScene) {
+    const snapshot = workspace.snapshotForWebVideo(request.projectId, request.revision);
+    const id = project.webScene.objects.find(o => o.objectId === request.objectId)?.assetId;
+    const bytes = snapshot && id && webAssets(snapshot).get(id);
+    if (!bytes) throw new Error('Missing bound model.');
+    return bytes;
+  }
   const asset = selectionAsset(project, request.objectId);
   if (asset.resourceId) return workspace.readProjectResource(project.projectId, asset.resourceId);
   return new Promise<Uint8Array>((resolve, reject) => {

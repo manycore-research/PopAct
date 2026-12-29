@@ -117,7 +117,7 @@ test('restart reads unchanged summaries and revalidates externally replaced file
   await writeFile(file, JSON.stringify({ ...scene, name: 'Other' }));
   await utimes(file, fixedTime, fixedTime);
   assert.equal((await launch()).projectSummary(scene.projectId).name, 'Other', 'Same size and modification date can still have new contents');
-  const cache = join(directory, '.project-summaries-v1');
+  const cache = join(directory, '.project-summaries-v3');
   const { readdir } = require('node:fs/promises');
   const [entry] = await readdir(cache);
   await writeFile(join(cache, entry), '{');

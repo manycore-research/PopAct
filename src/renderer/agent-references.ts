@@ -2,7 +2,7 @@ import type { ModelPart } from '../shared/modeling';
 import type { Message } from './i18n/locale';
 import { motionNames } from './project-display';
 import { objectGroup, sceneObjects, type SceneObjectSource, type StudioProject } from '../shared/project';
-import { defaultCameraId, shotRanges } from '../shared/cinematography';
+import { defaultCameraId, shotRanges, usesDefaultCamera } from '../shared/cinematography';
 import { independentMovementSegments } from '../shared/character-clip-timing';
 import { movementSegments, trajectoryPresets } from '../shared/character-trajectory';
 import { movementTrack } from '../shared/skeletal-trajectory';
@@ -25,14 +25,14 @@ export function sceneReferences(project: SceneObjectSource & Pick<StudioProject,
   for (const object of objects) {
     if (!object.objectId) continue;
     const group = objectGroup(object, roots.get(object.objectId));
-    const category = group === 'characters' ? 'timeline.characters' : group === 'props' ? 'timeline.props' : 'agent.scenery';
+    const category: Message = group ? `timeline.${group}` : 'agent.scenery';
     references.push({ kind: 'object', category, id: object.objectId, name: object.name });
   }
   for (const light of project.modeling?.softboxes ?? []) {
     if (light.objectId) references.push({ kind: 'object', category: 'light.lights', id: light.objectId, name: light.name });
   }
   const cameras = new Map(sequence?.cameras.map(camera => [camera.id, camera.name]) ??
-    [[defaultCameraId, t('camera.numbered', { number: 1 })]]);
+    (usesDefaultCamera(project) ? [[defaultCameraId, t('camera.numbered', { number: 1 })]] : []));
   for (const [id, name] of cameras) references.push({ kind: 'camera', category: 'timeline.cameras', id, name });
   if (!sequence) return references;
   for (const { shot, start, end } of shotRanges(sequence.shots)) {
@@ -48,11 +48,11 @@ export function sceneReferences(project: SceneObjectSource & Pick<StudioProject,
     if (!object) continue;
     const model = 'parts' in object ? object : undefined;
     const group = objectGroup(object, track);
-    const category = group === 'props' ? 'timeline.props' : 'timeline.characters';
+    const category: Message = group ? `timeline.${group}` : 'agent.scenery';
     const label = (name: string, startMs: number, durationMs: number) =>
       `${object.name} · ${name} (${startMs / 1000}–${(startMs + durationMs) / 1000}s)`;
     for (const clip of track.clips ?? []) {
-      const action = model?.actions?.find(item => item.id === clip.actionId);
+      const action = 'actions' in object ? object.actions?.find(item => item.id === clip.actionId) : undefined;
       references.push({ kind: 'clip', category, ownerId: track.id, id: clip.id,
         name: label(action?.name ?? clip.actionId, clip.startMs, clip.durationMs) });
     }

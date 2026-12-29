@@ -6,10 +6,12 @@ import { pipeline } from 'node:stream/promises';
 import { workerData } from 'node:worker_threads';
 import type { StudioProject } from '../../shared/project';
 import { blenderTimeline } from './timeline';
+import { webGlbDocument } from '../../runtime/web-glb';
 import { encodeSceneGlb } from '../../runtime/scene-glb';
 
 async function prepare(scene: StudioProject, directory: string) {
-  const glb = await encodeSceneGlb(scene, join(directory, 'project.json'));
+  const web = scene.webScene && await webGlbDocument(scene, undefined, false);
+  const glb = web ? await web.io.writeBinary(web.doc) : await encodeSceneGlb(scene, join(directory, 'project.json'));
   await writeFile(join(directory, 'scene.glb'), glb);
   function* lines() {
     for (const record of blenderTimeline(scene)) yield JSON.stringify(record) + '\n';

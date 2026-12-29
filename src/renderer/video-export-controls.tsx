@@ -2,6 +2,7 @@ import './video-export-controls.css';
 import { useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { StudioProject } from '../shared/project';
+import { useWebDelivery } from './web-delivery';
 import { ProjectExportMenu } from './project-export-menu';
 import { minSelectionMs, studioVideoFps, videoFormats, videoResolutions, type VideoFormat, type ExportRange, type VideoResolution, type VideoExportStatus } from '../shared/video-export';
 import { Button, buttonVariants } from './components/ui/button';
@@ -10,14 +11,15 @@ import { Input } from './components/ui/input';
 import { Popover, PopoverContent, PopoverTitle } from './components/ui/popover';
 import { useLanguage } from './language';
 
-export function VideoExportControls({ project, selectedModelId, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
-  project: Pick<StudioProject, 'projectId' | 'revision'>;
+export function VideoExportControls({ project, format, selectedModelId, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
+  project: Pick<StudioProject, 'projectId' | 'revision'>; format: VideoFormat;
   selectedModelId?: string;
   selecting: boolean; submitting: boolean; disabled: boolean; job: VideoExportStatus | null; begin(): void; confirm(): void;
   cancel(): void; children: ReactNode;
 }) {
   const { t } = useLanguage();
   const [error, setError] = useState('');
+  const web = useWebDelivery();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rendering = job?.state === 'rendering';
   const blocksSettings = rendering;
@@ -63,7 +65,7 @@ export function VideoExportControls({ project, selectedModelId, selecting, submi
         {failure}
         <footer className="flex justify-end gap-2.5 border-t border-border pt-5">
           <Button variant="secondary" disabled={locked} onClick={cancel}>{t('common.cancel')}</Button>
-          <Button disabled={locked || submitting} onClick={confirm} aria-busy={submitting}>
+          <Button disabled={locked || submitting} onClick={() => web ? web.review(format, confirm) : confirm()} aria-busy={submitting}>
             {t('video.confirm')}
           </Button>
         </footer>
@@ -115,8 +117,9 @@ function OptionRow<T extends number | string>({ label, detail, options, selected
   </div>;
 }
 
-export function VideoExportSettings({ range, bounds, format, resolution, error,
+export function VideoExportSettings({ fps, setFps, range, bounds, format, resolution, error,
   change, setFormat, setResolution }: {
+  fps: 24 | 30; setFps?(fps: 24 | 30): void;
   range: ExportRange; bounds: ExportRange; resolution: VideoResolution;
   format: VideoFormat; setFormat(format: VideoFormat): void; error: string;
   change(range: ExportRange, handle: 'start' | 'end'): void; setResolution(tier: VideoResolution): void;
@@ -145,7 +148,9 @@ export function VideoExportSettings({ range, bounds, format, resolution, error,
       <OptionRow label={t('assets.format')} options={videoFormats} selected={format} display={value => '.' + value} choose={setFormat} />
       <OptionRow label={t('video.resolution')} options={videoResolutions} selected={resolution}
         display={value => value + 'P'} choose={setResolution} />
-      <FixedOptionRow label={t('metrics.frameRate')} value={t('video.frameRateValue', { fps: studioVideoFps })} />
+      {setFps ? <OptionRow label={t('metrics.frameRate')} options={[24, 30] as const} selected={fps}
+        display={fps => t('video.frameRateValue', { fps })} choose={setFps} />
+        : <FixedOptionRow label={t('metrics.frameRate')} value={t('video.frameRateValue', { fps: studioVideoFps })} />}
     </div>
     {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
   </div>;

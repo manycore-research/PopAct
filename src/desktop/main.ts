@@ -1,6 +1,11 @@
-import { FrameRenders, localFrameRegion } from './frame-render';
+import { frameInput, FrameRenders, localFrameRegion } from './frame-render';
 import type { FrameInput } from '../shared/frame-render';
 import { convertAsset } from './asset-conversion';
+import { exportWebPlayer } from '../runtime/web-project-export';
+import { workbenchTools } from '../runtime/workbench-tools';
+import { exportViewportStill } from '../runtime/edit';
+import { openWebCapture } from './web-scene-capture';
+import { webResponse } from './web-scene-host';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, net, protocol, shell, type IpcMainInvokeEvent } from 'electron';
 import { CodexConfiguration, CodexLauncher, prepareCodexChat, resolveCodexDraftUrl } from './codex-launch';
 import { desktopAgentLaunchUrl, launchDesktopAgent } from './desktop-agent-launch';
@@ -21,7 +26,8 @@ import { startStudioServer } from '../runtime/server';
 import { prepareRetest, type RetestRequest } from '../runtime/retest';
 import { publishDesktopSession, sessionFile } from '../runtime/session';
 import { ProjectCoverStore } from './project-cover-store';
-import { PageNavigation } from './page-navigation';
+import { captureWebCover, webCoverFrame } from './web-project-cover';
+import { isDevelopmentReload, PageNavigation } from './page-navigation';
 import type { PageRequest } from '../shared/navigation';
 import { readWindowState, rememberWindowState } from './window-state';
 import { quickStartDraftSchema, type QuickStartDraft } from '../shared/quick-start-draft';
@@ -51,13 +57,16 @@ import { findBlender } from '../exports/blender/installation';
 import { EditorInspector } from './editor-inspector';
 import { desktopWorkbenchActions } from './workbench-actions';
 import { ViewportExporter } from './viewport-export';
-import type { ProjectImportRequest, ProjectMenuAction, ProjectMenuOptions, ProjectTemplate, ViewportCapture, ViewportSnapshot } from '../shared/project';
+import type { ProjectCoverCapture, ProjectImportRequest, ProjectMenuAction, ProjectMenuOptions, ProjectTemplate, ViewportCapture } from '../shared/project';
 import { broadcastScene } from './scene-broadcast';
 import { StudioError, Workspace } from '../runtime/workspace';
 
 const profile = process.env.STUDIO_USER_DATA ? resolve(process.env.STUDIO_USER_DATA) : undefined;
 if (profile) app.setPath('userData', profile);
-protocol.registerSchemesAsPrivileged([{ scheme: 'studio-video', privileges: { standard: true, secure: true, stream: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'studio-web', privileges: { standard: true, secure: true } },
+  { scheme: 'studio-video', privileges: { standard: true, secure: true, stream: true } }
+]);
 const instance = { launch: launchDetails() };
 let window: BrowserWindow | undefined;
 async function launch() {
@@ -82,6 +91,15 @@ async function launch() {
   }, summary => {
     if (window && !window.isDestroyed()) window.webContents.send('studio:project-summary-changed', summary);
   });
+  workspace.webProbe = async project => {
+    if (project.webScene?.mode === 'preview') return;
+    const viewport = await openWebCapture(project, AbortSignal.timeout(60000));
+    try {
+      await viewport.capture(project.projectId, project.revision, planStill(project, 0).frame);
+    } finally {
+      viewport.close();
+    }
+  };
   const opensProject = !!startup && process.env.STUDIO_OPEN_PROJECT === '1';
   await installExampleProjects(directory, app.getLocale());
   await workspace.init(opensProject);
@@ -107,7 +125,9 @@ async function launch() {
   window.show();
   rememberWindowState(window, windowStateFile);
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', event => event.preventDefault());
+  window.webContents.on('will-navigate', event => {
+    if (!isDevelopmentReload(devUrl, event)) event.preventDefault();
+  });
   function trustedFrame({ senderFrame }: Pick<IpcMainInvokeEvent, 'senderFrame'>) {
     return senderFrame && senderFrame === window?.webContents.mainFrame &&
       (devUrl ? new URL(senderFrame.url).origin === devUrl.origin : senderFrame.url === pathToFileURL(html).href);
@@ -263,10 +283,20 @@ async function launch() {
   handle('read-project-cover', (id: string) => covers.read(id));
   handle('read-project-camera', (id: string) => covers.readCamera(id));
   // A closing renderer waits for the file commit before Electron can destroy the window.
-  ipcMain.on('studio:save-project-cover', async (event, id: string, snapshot: ViewportSnapshot) => {
+  ipcMain.on('studio:save-project-cover', async (event, id: string, snapshot: ProjectCoverCapture) => {
     try {
       if (!trustedFrame(event)) throw new Error('Unknown frame');
-      if (workspace.hasProject(id)) await covers.save(id, snapshot);
+      if (workspace.hasProject(id)) {
+        if ('web' in snapshot) {
+          const cover = webCoverFrame.parse(snapshot.web);
+          const source = await workspace.webCoverDocument(id, cover.sourceHash);
+          if (!source) throw new Error('Web cover source changed.');
+          const image = await captureWebCover(source, cover);
+          if (workspace.hasProject(id)) await covers.save(id, { image, camera: snapshot.camera });
+        } else {
+          await covers.save(id, snapshot);
+        }
+      }
       event.returnValue = true;
     } catch (error) {
       console.warn('Could not save project cover', error);
@@ -448,6 +478,10 @@ async function launch() {
     }
     throw new Error('Invalid gallery item');
   });
+  protocol.handle('studio-web', request => webResponse(workspace.webDocument(new URL(request.url).hostname)));
+  window.webContents.on('will-frame-navigate', event => {
+    if (!event.isMainFrame && !event.url.startsWith('studio-web://')) event.preventDefault();
+  });
   protocol.handle('studio-video', async request => {
     const { host, pathname, searchParams } = new URL(request.url);
     if (host !== 'gallery' || request.method !== 'GET') return new Response(null, { status: 404 });
@@ -496,23 +530,66 @@ async function launch() {
   });
   handle('import-project-file', async (draftTabKey?: string) => {
     const { canceled, filePaths } = await dialog.showOpenDialog(studioWindow, {
-      properties: ['openFile'], filters: [projectPackageFilter]
+      properties: ['openFile'], filters: [{ name: 'PopAct / HTML', extensions: ['o3studio', 'html', 'htm'] }]
     });
     if (canceled || !filePaths[0]) return null;
     return workspace.importProjectFile(filePaths[0], draftTabKey);
   });
-  async function chooseProjectOutput(projectId: string, extension: 'o3studio' | 'blend') {
+  async function chooseProjectOutput(projectId: string, extension: 'o3studio' | 'blend' | 'html' | 'zip' | 'png') {
     const name = workspace.projectSummary(projectId).name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
       .slice(0, 100).trim().replace(/[. ]+$/, '');
     const filename = !name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name) ? projectId : name;
     const { filePath, canceled } = await dialog.showSaveDialog(studioWindow, {
       defaultPath: join(app.getPath('documents'), filename + '.' + extension),
-      filters: [extension === 'o3studio' ? projectPackageFilter : { name: 'Blender', extensions: [extension] }]
+      filters: [extension === 'o3studio' ? projectPackageFilter : { name: extension.toUpperCase(), extensions: [extension] }]
     });
     if (canceled || !filePath) return null;
     if (!filePath.toLowerCase().endsWith('.' + extension)) throw new Error('Expected file extension: .' + extension);
     return filePath;
   }
+  handle('export-web-player', async (input: unknown) => {
+    const { projectId, revision, format } = workbenchTools.export_web_player.inputSchema.parse(input);
+    const scene = workspace.snapshotForWebVideo(projectId, revision);
+    if (!scene) throw new Error('Web project changed.');
+    const path = await chooseProjectOutput(projectId, format);
+    return path ? exportWebPlayer(scene, path, format) : null;
+  });
+  handle('capture-web-frame', async (input: unknown) => {
+    const frame = frameInput.parse(input);
+    const { projectId, revision, sampleTime, cameraId, width, height } = frame;
+    const scene = workspace.snapshotForWebVideo(projectId, revision);
+    if (!scene) throw new Error('FRAME_CHANGED');
+    const request = planStill(scene, sampleTime, cameraId).frame;
+    const viewport = await openWebCapture(scene, AbortSignal.timeout(60000));
+    try {
+      const capture = await viewport.capture(projectId, revision, {
+        ...request, size: { width, height }, webView: frame.view
+      });
+      const token = frames.freeze(frame, scene);
+      try {
+        await frames.storeScreenshot(token, Uint8Array.from(capture.png).buffer);
+      } finally {
+        frames.release(token);
+      }
+    } finally {
+      viewport.close();
+    }
+  });
+  handle('export-web-still', async (input: unknown) => {
+    const { projectId, revision, timeMs = 0 } = exportViewportStill.parse(input);
+    const scene = workspace.snapshotForWebVideo(projectId, revision);
+    if (!scene) throw new Error('Web project changed.');
+    const path = await chooseProjectOutput(projectId, 'png');
+    if (!path) return null;
+    const viewport = await openWebCapture(scene, AbortSignal.timeout(60000));
+    try {
+      const frame = await viewport.capture(projectId, revision, planStill(scene, timeMs).frame);
+      await writeFile(path, frame.png);
+      return path;
+    } finally {
+      viewport.close();
+    }
+  });
   handle('export-project-file', async (input: unknown) => {
     const { projectId, revision } = exportViewport.parse(input);
     const path = await chooseProjectOutput(projectId, 'o3studio');
@@ -557,7 +634,14 @@ async function launch() {
     if (canceled || !filePath) return null;
     return (await exportSceneGlb(workspace, request, glbDirectory, filePath)).path;
   });
-  handle('export-timeline', (input: unknown) => movies.start(exportTimeline.parse(input)));
+  function startLocalVideo(request: Parameters<typeof movies.start>[0]) {
+    const web = workspace.snapshotForWebVideo(request.projectId, request.revision);
+    if (!web) return movies.start(request);
+    return movies.startSnapshot(request, {
+      scene: web, open: signal => openVideoSnapshot('', web, undefined, signal)
+    }, false);
+  }
+  handle('export-timeline', (input: unknown) => startLocalVideo(exportTimeline.parse(input)));
   handle('cancel-video-export', (id: string) => movies.cancel(id));
   handle('reveal-video-export', async (id: string, projectId?: string) => {
     const video = await gallery.file(id, projectId === undefined ? await activeProjectId() : galleryProject(projectId));
@@ -575,7 +659,7 @@ async function launch() {
     frames, listGenerations: async () => (await Promise.all(adapters.map(adapter => adapter.service.listTasks()))).flat()
   });
   const videoExports = {
-    start: movies.start.bind(movies),
+    start: startLocalVideo,
     status: movies.status.bind(movies),
     cancel: movies.cancel.bind(movies),
     async startBuild(request: Parameters<typeof movies.start>[0], taskId: string) {
@@ -596,12 +680,16 @@ async function launch() {
       list_media_generation_apis: () => media.listApis(),
       start_media_generation: input => media.start(input),
       get_media_generation: ({ requestId }) => media.get(requestId)
-    }, () => app.quit(), dispatchRetest, async ({ projectId, revision, cameraId, timeMs = 0 }, taskId, signal) => {
+    }, () => app.quit(), dispatchRetest, async ({ projectId, revision, cameraId, timeMs: requestedTime }, taskId, signal) => {
     const snapshot = taskId ? await workspace.snapshotForBuildVideo(projectId, revision, taskId)
       : workspace.snapshotForVideo(projectId, revision);
     if (!snapshot) throw new StudioError('revision_conflict', 'Read the displayed scene or start a background build.');
     const { scene, source } = snapshot;
+    const state = scene.webScene && requestedTime === undefined && !cameraId && !taskId
+      ? await editor.read(projectId, revision) : undefined;
+    const timeMs = requestedTime ?? state?.timeMs ?? 0;
     const sample = planStill(scene, timeMs, cameraId);
+    if (state) sample.frame.webView = state.cameras.find(camera => camera.id === state.shootingCameraId)?.view;
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(110000)]);
     const viewport = await openVideoSnapshot(devUrl?.href ?? pathToFileURL(html).href, scene, source, deadline);
     try {

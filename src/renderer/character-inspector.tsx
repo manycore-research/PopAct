@@ -1,3 +1,4 @@
+import { ObjectPreview } from './object-preview';
 import { ChevronLeft, ChevronRight, Diamond } from 'lucide-react';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ModelObject } from '../shared/modeling';
@@ -14,7 +15,7 @@ import { InspectorDisabledHint } from './inspector-disabled-hint';
 import type { Message } from './i18n/locale';
 import { useLanguage } from './language';
 import { CharacterBinding, CharacterVector, StaticPoses, type CharacterEdit } from './character-properties';
-import { CharacterClipTiming } from './character-action-controls';
+import { CharacterClipTiming, finishClipTiming } from './character-action-controls';
 import type { PreviewCharacter } from './character-preview';
 import type { ObjectInspectorProps } from './object-motion-inspector';
 import { withObjectTrack } from './object-timeline-rows';
@@ -202,15 +203,7 @@ function CharacterMovement({ model, edit, ...props }: Props) {
     </section>
     <CharacterClipTiming key={JSON.stringify([segment?.id, clip?.id, locked ? null : at])} model={model} models={props.models} root={root} segments={segments} segment={segment} clip={clip}
       tracks={tracks} locked={locked || !!root.hidden} save={save} members={target?.members} time={at} preview={props.preview}
-      finish={(cursor, nextTracks) => {
-        if (!segment || !target?.segmentId || target.time === undefined || target.whole) { props.seek(cursor); return; }
-        const changedRoot = nextTracks.find(track => track.id === id && !track.part);
-        const changed = changedRoot && movementSegments(movementTrack(changedRoot, model)).find(s => s.id === segment.id);
-        const before = target.channel === 'rotation' ? rotationKeys() : segment.keys;
-        const after = target.channel === 'rotation' ? changed?.rotationKeys ?? changed?.keys : changed?.keys;
-        const key = after?.[before.findIndex(k => k.time === target.time)];
-        select({ ...target, time: key?.time, whole: !key }, cursor);
-      }}/>
+      finish={finishClipTiming(props, segment, model)}/>
     <CharacterScale key={locked ? 'locked' : props.time} model={model} edit={edit} locked={locked} preview={props.preview}/>
   </>;
 }
@@ -256,6 +249,7 @@ export function CharacterInspector(props: Props) {
   return <aside className="camera-inspector character-inspector" aria-label={model.name}>
     <header>{model.characterBinding?.name ?? model.name}
       {!model.characterBinding && <small>{t('character.unbound')}</small>}</header>
+    <ObjectPreview id={model.objectId} name={model.name} kind="character" />
     <CharacterBinding model={model} edit={edit} locked={locked}/>
     <TabsRoot value={tab} onValueChange={value => setTab(String(value))}>
       <TabsList className="character-tabs"><TabsTrigger value="motion">{t('character.motion')}</TabsTrigger>

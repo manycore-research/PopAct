@@ -13,15 +13,9 @@ interface ToastProps {
   role?: 'status' | 'alert';
 }
 
-// Keep one stack across page changes and renderer hot updates.
-const windowToasts = document.getElementById('window-toasts') ?? document.createElement('div');
-if (!windowToasts.isConnected) {
-  windowToasts.id = 'window-toasts';
-  document.body.append(windowToasts);
-}
-
 export function WindowToast(props: ToastProps) {
-  return createPortal(<Toast {...props} />, windowToasts);
+  const container = typeof document === 'undefined' ? null : document.getElementById('window-toasts');
+  return container ? createPortal(<Toast {...props} />, container) : null;
 }
 
 export function Toast({ children, onClose, className, role = 'status' }: ToastProps) {

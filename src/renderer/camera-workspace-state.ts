@@ -2,6 +2,7 @@ import { aspectRatio, defaultProjectAspect } from '../shared/shot-aspect';
 import type { TimelineClip } from '../shared/timeline-clips';
 import type { LightClipRef } from '../shared/light-timeline-edit';
 import type { LightChannel } from '../shared/light-animation';
+import { defaultWebView } from '../shared/web-camera';
 import { shootingView } from '../shared/camera-focus';
 import { softboxTimeRange, type Softbox } from '../shared/softbox-motion';
 import { bindGroundPan } from './viewport-controls/ground-pan';
@@ -27,7 +28,7 @@ import {
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   activePreviewShot, defaultCameraId, emptySequence, shotAt, shotRanges, timelineDuration,
-  visibleShotRanges, type KeyLane, type Cinematography, type Shot
+  usesDefaultCamera, visibleShotRanges, type KeyLane, type Cinematography, type Shot
 } from '../shared/cinematography';
 import type { CameraPort } from './shot-preview';
 import { useLanguage } from './language';
@@ -42,9 +43,13 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   const projectAspect = project.projectAspect ?? defaultProjectAspect;
   const outputAspect = aspectRatio(projectAspect);
   const initialView = useMemo(() => port?.read(), [port]);
-  const savedSequence = useMemo<Cinematography>(() => project.cinematography ?? (initialView ? {
-    cameras: [{ id: defaultCameraId, name: t('camera.numbered', { number: 1 }), aspect: outputAspect, view: { ...initialView, distance:initialView.distance/1.45 } }], shots: []
-  } : emptySequence), [project.cinematography, initialView, outputAspect, t]);
+  const savedSequence = useMemo<Cinematography>(() => {
+    if (project.cinematography) return project.cinematography;
+    if (!initialView || !usesDefaultCamera(project)) return emptySequence;
+    // A studio-controlled page without authored shots already renders through this exact fallback view.
+    const view = project.webScene ? defaultWebView : { ...initialView, distance: initialView.distance / 1.45 };
+    return { cameras: [{ id: defaultCameraId, name: t('camera.numbered', { number: 1 }), aspect: outputAspect, view }], shots: [] };
+  }, [project.cinematography, project.webScene, initialView, outputAspect, t]);
   const committed = useMemo(() => ({ ...savedSequence, cameras: withCameraColors(savedSequence.cameras) }), [savedSequence]);
   const [guideDraft, setGuideDraft] = useState<{ base: Cinematography; value: Cinematography; station?: Shot }>();
   const [pendingInspectorEdit, setPendingInspectorEdit] = useState<{ revision: number; value: Cinematography }>();
@@ -55,15 +60,18 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   const visibleRanges = useMemo(() => visibleShotRanges(ranges, cameras), [ranges, cameras]);
   const softboxes = project.modeling?.softboxes;
   const lightRange = useMemo(() => softboxTimeRange(softboxes, sequence.objects), [softboxes, sequence.objects]);
-  const duration = Math.max(timelineDuration(visibleRanges), objectTimelineEnd(sequence.objects), lightRange?.endMs ?? 0);
+  const duration = project.webScene?.durationMs ?? Math.max(timelineDuration(visibleRanges), objectTimelineEnd(sequence.objects), lightRange?.endMs ?? 0);
   const outputTimes = useMemo(() => outputTimeRange(sequence, visibleRanges, lightRange), [sequence, visibleRanges, lightRange]);
-  const bounds = frameBounds(outputTimes.startMs, outputTimes.endMs);
+  const bounds = project.webScene
+    ? { startMs: 0, endMs: project.webScene.mode === 'preview' ? 0 : duration }
+    : frameBounds(outputTimes.startMs, outputTimes.endMs);
   const [exportRange, setExportRange] = useState<ExportRange | null>(null);
   const [previewingExport, setPreviewingExport] = useState(false);
   const previewRange = previewingExport ? exportRange : null;
   const firstShot = exportRange ? shotAt(visibleRanges, exportRange.startMs, cameras)?.shot : undefined;
   const outputCamera = firstShot?.cameraId ?? cameras.find(camera => !camera.hidden)?.id;
   const [format, setFormat] = useState(() => defaultVideoFormat(navigator.platform));
+  const [fps, setFps] = useState<24 | 30>(studioVideoFps);
   const [resolution, setResolution] = useState<VideoResolution>(defaultVideoResolution);
   const [startingExport, setStartingExport] = useState(false);
   const submitting = useRef(false);
@@ -110,7 +118,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   const explicit = buildPreview || playing || previewRange ? undefined
     : ranges.find(r => r.shot.id === focusShot && (!framingCamera || r.shot.cameraId === framingCamera.id) &&
       time >= r.start && time <= r.end);
-  const sampleTime = previewRange ? previewFrameTime(previewRange, studioVideoFps, time) : time;
+  const sampleTime = previewRange ? previewFrameTime(previewRange, fps, time) : time;
   const sampledRange = previewRange ? shotAt(visibleRanges, sampleTime, cameras) : explicit ?? shotAt(candidates, time, cameras);
   const range = sampledRange && time >= sampledRange.start && time <= sampledRange.end ? sampledRange : undefined;
   const shot = range?.shot;
@@ -120,9 +128,9 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     ? Math.min(600000, range.shot.durationMs + stretchLimits(ranges, range, 'right', cameras.find(c => c.id === range.shot.cameraId)?.pending).space)
     : 600000;
   const shooting = sampledRange ? cameras.find(camera => camera.id === sampledRange.shot.cameraId) : previewRange ? cameras.find(c => c.id === outputCamera) : previewCamera ?? selected;
-  const { modeling, island, boxes, assetInstances, assetResources } = project;
-  const inspectorObjects = useMemo(() => sceneObjects({ modeling, island, boxes, assetInstances }),
-    [modeling, island, boxes, assetInstances]);
+  const { modeling, island, boxes, assetInstances, assetResources, webScene } = project;
+  const inspectorObjects = useMemo(() => sceneObjects({ modeling, island, boxes, assetInstances, webScene }),
+    [modeling, island, boxes, assetInstances, webScene]);
   const targets = useMemo(() => objectTargets(inspectorObjects, assetResources, sequence.objects),
     [inspectorObjects, assetResources, sequence.objects]);
   const selectedLight = softboxes?.find(box => box.objectId === project.selectedObjectId);
@@ -147,7 +155,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     const active = focused ?? activePreviewShot(current, sampleTime, track);
     const draft = inspectorPreview?.id===camera.id && inspectorPreview.time===sampleTime && inspectorPreview.revision===project.revision ? inspectorPreview.view : undefined;
     const tileView = draft ?? (pending || !current ? constrainCamera(pendingView(camera,pending),camera,sampleTime,targets) : view);
-    return { ...camera, view: tileView, renderView: shootingView(tileView, camera.depthOfField, current, sampleTime), aspect: outputAspect,
+    return { ...camera, binding: current?.shot ?? camera, view: tileView, renderView: shootingView(tileView, camera.depthOfField, current, sampleTime), aspect: outputAspect,
       clipRange: track.length ? { start: track[0].start, end: track[track.length - 1].end } : undefined,
       noFrame:!previewRange && !!track.length && !active, hasClip:!!active, hasTrack:!!track.length };
   }), [tracks, sampleTime, shooting, pose, previewRange, outputAspect, inspectorPreview, project.revision, targets, sampledRange, explicit]);
@@ -440,7 +448,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     setPlayback(null);
     setExportError('');
     try {
-      const request: VideoExportRequest = { projectId: project.projectId, revision: project.revision, ...exportRange, format, fps: studioVideoFps, resolution };
+      const request: VideoExportRequest = { projectId: project.projectId, revision: project.revision, ...exportRange, format, fps, resolution };
       const job = await window.studio.exportTimeline(request);
       if (job) setVideoJob(previous => previous?.id === job.id ? previous : job);
     } catch (error) {
@@ -462,7 +470,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   return {
     t, generating, editor, committed, guideDraft, setGuideDraft, sequence, shots, cameras, ranges,
     softboxes, duration, bounds, exportRange, setExportRange, exportRangeBusy, previewRange, projectAspect, outputAspect, startingExport, format, setFormat,
-    resolution, setResolution, exportError, layout, captureFromShot, setPreview, setLayout,
+    resolution, setResolution, fps, setFps, exportError, layout, captureFromShot, setPreview, setLayout,
     setShowNames, showNames, showGuides, setShowGuides, selection, setSelection, revealTrack,
     setRevealTrack, cameraId, trajectoryTarget, inspectedObjectId, selected,
     setCursor, buildPreview, time, setFocusShot, selectedCameraBody, setSelectedCameraBody, sampleTime,

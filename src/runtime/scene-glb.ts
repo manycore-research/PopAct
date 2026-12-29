@@ -1,3 +1,4 @@
+import { webGlbDocument } from './web-glb';
 import { Document, getBounds, NodeIO, type Material, type Mesh, type Node, type Texture, type vec4 } from '@gltf-transform/core';
 import { exportPlacedAssets } from './export-placed-assets';
 import { KHRMaterialsAnisotropy, KHRMaterialsEmissiveStrength } from '@gltf-transform/extensions';
@@ -45,6 +46,7 @@ const primitives = {
 };
 
 export async function sceneGlbDocument(project: StudioProject, resourceSource?: string, sampleTime?: number, sampledObjects?: ObjectFrame[]) {
+  if (project.webScene) return webGlbDocument(project, sampleTime);
   const poses = new Map<string, Map<string | undefined, ObjectFrame>>();
   if (sampleTime !== undefined) {
     for (const frame of sampledObjects ?? objectFrames(project.cinematography?.objects, sampleTime, project.modeling?.objects)) {

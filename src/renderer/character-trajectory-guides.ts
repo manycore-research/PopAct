@@ -4,14 +4,13 @@ import type { CharacterClipRef } from '../shared/character-clip-timing';
 import { endsAtCharacterCut } from '../shared/character-motion-edit';
 import { trajectoryLine, pathMidpoint, movementSegments } from '../shared/character-trajectory';
 import { replaceMovement, type ObjectTrack } from '../shared/object-animation';
-import type { ModelObject } from '../shared/modeling';
-import type { Vector3 } from '../shared/project';
+import type { SceneObject, Vector3 } from '../shared/project';
 import type { CameraGuide } from './camera-guides';
 
 export interface TrajectorySelection extends CharacterClipRef { part?: string; actionKey?: boolean; time?: number; whole?: boolean; channel?: 'position' | 'rotation'; members?: CharacterClipRef[] }
 
 interface Options {
-  models: ModelObject[];
+  models: SceneObject[];
   tracks: ObjectTrack[];
   selected?: TrajectorySelection;
   locked: boolean;
@@ -24,9 +23,12 @@ interface Options {
 
 export function characterTrajectoryGuides(options: Options): CameraGuide[] {
   const { models, tracks, locked, selected, context, base, select, change, cancel } = options;
+  const subjects = new Map(models.map(model => [model.objectId, model]));
   return tracks.flatMap(root => {
-    const model = models.find(m => m.objectId === root.id);
-    if (!model || root.part || root.hidden) return [];
+    const subject = subjects.get(root.id);
+    if (!subject || root.part || root.hidden) return [];
+    if ('transform' in subject && (!subject.transform || !subject.visible)) return [];
+    const model = 'parts' in subject ? subject : undefined;
     const evaluated = movementTrack(root, model);
     const pendingGuides = (root.pendingPositionKeys ?? []).map((key): CameraGuide => {
       const id = JSON.stringify(['pending-position', root.id, key.time]);
@@ -36,7 +38,7 @@ export function characterTrajectoryGuides(options: Options): CameraGuide[] {
         pendingPositionKeys: root.pendingPositionKeys?.map(point => point.time === key.time ? { ...point, position } : point)
       }, preview);
       return {
-        trajectory: 'character', id, name: model.name, colorSlot: 2, paths: [], pathIds: [], pathGroups: [], pathActive: [],
+        trajectory: 'character', id, name: subject.name, colorSlot: 2, paths: [], pathIds: [], pathGroups: [], pathActive: [],
         active, view, showFrustum: false, mergeStation: false, whole: false, aspect: 1, interactive: !locked, base, context, cancel,
         points: [{ id, point: key.position, label: key.time / 1000 + ' s', selected: active, selectOnDrag: true,
           select: () => select({ id: root.id, time: key.time }), change: move }],
@@ -47,7 +49,7 @@ export function characterTrajectoryGuides(options: Options): CameraGuide[] {
     const spans = movementSegments(evaluated);
     const paths = (evaluated.segments?.length ? evaluated.segments : [undefined]).flatMap<CameraGuide>(segment => {
       const track = segment ? { ...segment, id:root.id } : root;
-      if (!track.keys.length || !(segment || track.pathMode || model.actions?.length)) return [];
+      if (!track.keys.length || !(segment || track.pathMode || !model || model.actions?.length)) return [];
       const id = 'trajectory/' + track.id + (segment ? '/' + segment.id : '');
       const focused = selected?.id === track.id && !selected.actionKey && selected.channel !== 'rotation' && (selected.members?.length ?? 0) <= 1 && (selected.clipId ?? selected.segmentId) === (segment?.id ?? 'original');
       const path = trajectoryLine(segment ?? root);
@@ -72,7 +74,7 @@ export function characterTrajectoryGuides(options: Options): CameraGuide[] {
         };
       }
       return [{
-        trajectory: 'character' as const, id, name: model.name, colorSlot: 2, paths: [path], pathIds: [id],
+        trajectory: 'character' as const, id, name: subject.name, colorSlot: 2, paths: [path], pathIds: [id],
         pathGroups: [id], pathActive: [active], active, view, showFrustum: false, mergeStation: false,
         whole: active && !key, aspect: 1, points: points.map(k => handle(k.position, k.time)),
         interactive: !locked, base, context, cancel,

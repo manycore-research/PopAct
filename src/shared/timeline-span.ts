@@ -60,12 +60,13 @@ export function clipGaps(spans: TimelineSpan[], pending: number[] = []) {
   return gaps;
 }
 
-export function newClipSpan(time: number, spans: TimelineSpan[], pending: number[] = []) {
+export function newClipSpan(time: number, spans: TimelineSpan[], pending: number[] = [], durationMs = 3000, limit = Infinity) {
   let startMs = Math.max(0, Math.round(time));
   const occupied = [...spans, ...pending.map(ms => ({ startMs: ms, durationMs: 1 }))].sort((a, b) => a.startMs - b.startMs);
   for (const span of occupied) {
-    if (startMs + 3000 <= span.startMs && !pending.includes(startMs + 3000)) break;
+    const end = Math.min(limit, startMs + durationMs);
+    if (end <= span.startMs && !pending.includes(end)) break;
     startMs = Math.max(startMs, span.startMs + span.durationMs);
   }
-  return { startMs, durationMs: 3000 };
+  return { startMs, durationMs: Math.max(0, Math.min(durationMs, limit - startMs)) };
 }

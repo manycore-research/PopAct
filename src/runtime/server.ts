@@ -1,5 +1,7 @@
 import { mcpConnection, readDiagnosticHeader, windowCaller, type WindowRequest } from './window-activation';
 import { AgentConnections, presenceReport } from './agent-connections';
+import { checkDelivery } from '../shared/web-delivery';
+import { deliveryPrompt } from './web-validation';
 import { runWorkbenchTool, workbenchTools, type WorkbenchHandlers, type WorkbenchTool } from './workbench-tools';
 import { retestRequest, type RetestRequest } from './retest';
 import { maxDecalPngBytes } from '../shared/modeling';
@@ -110,6 +112,25 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
     list_build_tasks: ({ projectId, status }) => workspace.listBuildTasks().filter(task =>
       (!projectId || task.projectId === projectId) && (!status || status === (task.outcome ?? 'active'))),
     duplicate_project: ({ projectId, suffix }) => workspace.duplicateProject(projectId, suffix),
+    import_html_scene: ({ path, name, dryRun }) => workspace.importWebSource(path, dryRun, name),
+    get_web_source: ({ projectId, expectedRevision }, buildId) => workspace.getWebSource(projectId, expectedRevision, buildId),
+    update_web_source: ({ projectId, expectedRevision, requestId, path }, buildId) =>
+      workspace.updateWebSource(projectId, expectedRevision, requestId, path, buildId),
+    inspect_web_object: async ({ projectId, objectId }, buildId) => {
+      const project = await workspace.buildScene(projectId, buildId);
+      const object = project.webScene?.objects.find(o => o.objectId === objectId);
+      if (!object) throw new StudioError('unknown_object', 'Unknown Web object.');
+      return { revision: project.revision, object, track: project.cinematography?.objects?.find(t => t.id === objectId) };
+    },
+    validate_web_scene: async ({ projectId, format }, buildId) => {
+      const project = await workspace.buildScene(projectId, buildId);
+      const { revision, webScene } = project;
+      if (!webScene) throw new StudioError('invalid_input', 'Expected Web project.');
+      const { sourceHash, camera, mode, durationMs, effects, objects } = webScene;
+      return { revision, sourceHash, camera, mode, durationMs, effects,
+        report: format && checkDelivery(project, format), bindings: objects.length,
+        actions: objects.reduce((n, o) => n + o.actions.length, 0), timeControlled: mode !== 'preview' };
+    },
     import_project_file: ({ path }) => workspace.importProjectFile(path),
     select_camera: async ({ projectId, cameraId, timelineSelectionId }) => {
       await workspace.selectCamera(projectId, cameraId, timelineSelectionId);
@@ -139,7 +160,7 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
     if (req.method === 'POST' && req.url?.startsWith('/v1/workbench/')) {
       const name = req.url.slice('/v1/workbench/'.length);
       if (!Object.hasOwn(workbenchTools, name)) throw new StudioError('unknown_route', 'Unknown workbench operation.');
-      return runWorkbenchTool(handlers, name as WorkbenchTool, await body(req), name === 'export_project_file' ? buildId : undefined);
+      return runWorkbenchTool(handlers, name as WorkbenchTool, await body(req), buildId);
     }
     switch (req.method + ' ' + req.url) {
       case 'POST /v1/quit': {
@@ -273,10 +294,23 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
       }
       case 'POST /v1/scene/export-glb': {
         if (!glbDirectory) throw new StudioError('unavailable', 'Scene export is unavailable.');
-        return exportSceneGlb(workspace, exportGlb.parse(await body(req)), glbDirectory);
+        const input = exportGlb.parse(await body(req));
+        const project = await workspace.active();
+        if (project?.webScene && project.projectId === input.projectId) {
+          const prompt = deliveryPrompt(project, 'glb', input);
+          if (prompt) return prompt;
+        }
+        return exportSceneGlb(workspace, input, glbDirectory);
       }
       case 'POST /v1/viewport/export': {
         const args = exportViewportStill.parse(await body(req));
+        const project = buildId ? await workspace.buildScene(args.projectId, buildId) : await workspace.active();
+        if (project?.webScene && project.projectId === args.projectId) {
+          const prompt = deliveryPrompt(project, 'png', args);
+          if (prompt) return prompt;
+          if (!exportStill) throw new StudioError('unavailable', 'Web still export is unavailable.');
+          return exportStill(args, buildId, signal);
+        }
         if (args.cameraId !== undefined || args.timeMs !== undefined) {
           if (!exportStill) throw new StudioError('unavailable', 'Background still export is unavailable.');
           return exportStill(args, buildId, signal);
@@ -291,6 +325,11 @@ export async function startStudioServer(workspace: Workspace, showWindow: (reque
       case 'POST /v1/timeline/export': {
         if (!videos) throw new StudioError('unavailable', 'Video export is unavailable.');
         const request = exportTimeline.parse(await body(req));
+        const project = buildId ? await workspace.buildScene(request.projectId, buildId) : await workspace.active();
+        if (project?.webScene && project.projectId === request.projectId) {
+          const prompt = deliveryPrompt(project, request.format, request);
+          if (prompt) return prompt;
+        }
         return buildId && videos.startBuild ? videos.startBuild(request, buildId) : videos.start(request);
       }
       case 'POST /v1/timeline/export/status':

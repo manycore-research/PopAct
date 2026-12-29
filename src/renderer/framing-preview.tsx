@@ -149,9 +149,9 @@ export function FramingPreview({ camera, range, view, noFrame, timeMs, revision,
     const surface = canvas.current;
     if (!surface || noFrame) return;
     const renderView = shootingView(current, camera.depthOfField, range, timeMs);
-    renderFrame.current = () => port.preview([{ canvas: surface, view: renderView, aspect }]);
+    renderFrame.current = () => port.preview([{ canvas: surface, view: renderView, binding, aspect, cameraId: camera.id, cover: true }]);
     renderFrame.current();
-  }, [port, current, camera.depthOfField, range, timeMs, aspect, noFrame]);
+  }, [port, current, camera.id, camera.depthOfField, binding, range, timeMs, aspect, noFrame]);
 
   function endDrag(pointerId: number) {
     if (pointerId !== drag.current?.pointerId) return;

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ComponentPropsWithRef } from 'react';
 import { Menu } from '@base-ui/react/menu';
-import { Crosshair, Trash2 } from 'lucide-react';
+import { Crosshair, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { TimelineDeleteIcon } from './timeline-icons';
 import { useLanguage } from './language';
 import { ViewportTooltip } from './viewport-controls/viewport-tooltip';
@@ -21,15 +21,15 @@ export function TimelineButton({ tooltip, type = 'button', 'aria-label': label =
 }
 
 export function TimelineTrackAction({ action, disabled, onClick }: {
-  action: 'focus' | 'delete';
+  action: 'focus' | 'delete' | 'hide' | 'show';
   disabled: boolean;
   onClick(): void;
 }) {
   const { t } = useLanguage();
-  const deleting = action === 'delete';
-  const Icon = deleting ? Trash2 : Crosshair;
+  const Icon = { focus: Crosshair, delete: Trash2, hide: EyeOff, show: Eye }[action];
+  const tooltip = { focus: 'timeline.focusTrack', delete: 'assets.delete', hide: 'viewport.hideObject', show: 'viewport.showObject' } as const;
   return <TimelineButton className="timeline-row-action" data-track-action={action}
-    tooltip={t(deleting ? 'assets.delete' : 'timeline.focusTrack')} disabled={disabled} onClick={onClick}>
+    tooltip={t(tooltip[action])} disabled={disabled} onClick={onClick}>
     <Icon aria-hidden="true" />
   </TimelineButton>;
 }
@@ -37,11 +37,12 @@ export function TimelineTrackAction({ action, disabled, onClick }: {
 type Props = Omit<TimelineButtonProps, 'ref'> & {
   locked: boolean;
   deleteLabel: string;
+  menuItems?(): { label: string; disabled: boolean; run(): void }[];
   selectForMenu(): void;
   remove(): void;
 };
 
-export function TimelineItemButton({ locked, deleteLabel, selectForMenu, remove, ...button }: Props) {
+export function TimelineItemButton({ locked, deleteLabel, selectForMenu, remove, menuItems, ...button }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<{ getBoundingClientRect(): DOMRect }>();
 
@@ -60,6 +61,10 @@ export function TimelineItemButton({ locked, deleteLabel, selectForMenu, remove,
       <Menu.Portal>
         <Menu.Positioner anchor={anchor} align="start" className="z-50">
           <Menu.Popup finalFocus={trigger} className="min-w-36 rounded-xl border bg-popover p-1 shadow-md outline-none">
+            {menuItems?.().map(item => <Menu.Item key={item.label} disabled={locked || item.disabled} onClick={item.run}
+              className="cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-accent data-disabled:opacity-50">
+              {item.label}
+            </Menu.Item>)}
             <Menu.Item disabled={locked} onClick={remove}
               className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-destructive outline-none data-highlighted:bg-destructive/10 data-disabled:opacity-50">
               <TimelineDeleteIcon />{deleteLabel}

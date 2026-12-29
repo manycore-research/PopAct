@@ -175,7 +175,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
   useLayoutEffect(() => {
     playbackGuidesInstalled.current = false;
   }, [playing, port, hideGuides, guideContext, tracks, sequence, guideDraft, selectedCameraBody,
-    project.projectId, project.selectedObjectId, project.modeling, displayedLight, characterTracks, characterModels, t]);
+    project.projectId, project.selectedObjectId, project.modeling, state.inspectorObjects, displayedLight, characterTracks, characterModels, t]);
   useLayoutEffect(() => {
     if (!port) return;
     if (playing && playbackGuidesInstalled.current) {
@@ -188,7 +188,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
       return;
     }
     const characterGuides = showGuides ? characterTrajectoryGuides({
-      models: characterModels ?? [], tracks: characterTracks ?? [], selected: trajectoryTarget,
+      models: characterModels ?? state.inspectorObjects, tracks: characterTracks ?? [], selected: trajectoryTarget,
       locked, context: guideContext, base: committed, select: selectTrajectory,
       change: (track, preview) => applyGuide({ ...sequence,
         objects: sequence.objects?.map(o => o.id === track.id && !o.part ? track : o) }, preview),

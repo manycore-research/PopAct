@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+export const productionRoutingSkillName = 'studio-production-routing';
 export const skillName = z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 export const generationTarget = z.strictObject({
   provider: z.enum(['tripo', 'meshy', 'fal', 'ark', 'custom']).optional(),
@@ -21,6 +22,7 @@ export type SkillCopy = 'bundled' | 'imported';
 export interface InstalledSkill extends SkillSummary {
   source: 'local';
   bundled?: boolean;
+  alwaysEnabled?: true;
   enabled: boolean;
 }
 

@@ -10,7 +10,8 @@ import { ZipFile } from 'yazl';
 import { maxProjectNameLength, type StudioProject } from '../shared/project';
 import { parseProject } from './project';
 import { assignEditorIds, saveProject } from './project-library';
-import { readProjectGlb, removeProjectGlbs, storeProjectGlb } from './project-resources';
+import { readProjectGlb, removeProjectResources, storeProjectGlb } from './project-resources';
+import { verifyArchiveEntry } from './web-validation';
 import { validateDecalPng } from './decal-image';
 import { encodeScene } from './scene-file';
 
@@ -49,6 +50,11 @@ export async function writeProjectPackage(project: StudioProject, projectFile: s
     const written = pipeline(archive.outputStream, output);
     archive.end();
     await written;
+    if (project.webScene) {
+      const saved = parseProject(json.toString('utf8'), temporary);
+      if (saved.webScene?.sourceHash !== project.webScene.sourceHash) throw new Error('Web source mismatch.');
+      await verifyArchiveEntry(temporary, sceneEntry, json);
+    }
     await rename(temporary, destination);
   } finally {
     await rm(temporary, { force: true });
@@ -92,11 +98,12 @@ export async function importProjectPackage(
     const name = namePrefix + scene.name;
     if (namePrefix && name.length > maxProjectNameLength) throw new Error('Project name is too long.');
     const project: StudioProject = { schemaVersion: 1, projectId, revision: 0, name, boxes, modeling, island,
-      savedViews, cinematography, projectAspect: scene.projectAspect, assetResources, assetInstances };
+      savedViews, cinematography, projectAspect: scene.projectAspect, assetResources, assetInstances,
+      ...(scene.webScene && { webScene: scene.webScene, webSource: scene.webSource, webOverrides: scene.webOverrides }) };
     assignEditorIds(project);
     return { project, path, file: await saveProject(path, project) };
   } catch (error) {
-    await Promise.all([rm(path, { force: true }), removeProjectGlbs(path)]);
+    await Promise.all([rm(path, { force: true }), removeProjectResources(path)]);
     throw error;
   } finally {
     zip.close();

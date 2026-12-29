@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Canvas motion study</title>
+  <style>
+    body { margin: 0; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas width="640" height="360" aria-label="Animated circle"></canvas>
+  <script id="popact-web" type="application/json">
+    {
+      "version": 1,
+      "width": 640,
+      "height": 360,
+      "durationMs": 3000,
+      "mode": "seekable",
+      "camera": "page",
+      "renderers": ["Canvas 2D"],
+      "objects": [{
+        "objectId": "circle",
+        "name": "Circle",
+        "transform": false,
+        "properties": [{ "id": "fill", "name": "Fill", "type": "color", "value": "#38bdf8" }]
+      }]
+    }
+  </script>
+  <script>
+    const canvas = document.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const radius = 42;
+    let centerX = 112;
+
+    PopAct.register({
+      renderAt(timeMs, frame) {
+        centerX = 320 - 208 * Math.cos(2 * Math.PI * timeMs / 3000);
+        ctx.fillStyle = '#152238';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const circle = frame.objects.find(object => object.objectId === 'circle');
+        if (!circle.visible) return;
+        ctx.fillStyle = circle.properties.find(property => property.id === 'fill').value;
+        ctx.beginPath();
+        ctx.arc(centerX, 180, radius, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      pick(x, y) {
+        return Math.hypot(x * canvas.width - centerX, y * canvas.height - 180) <= radius ? 'circle' : null;
+      },
+      bounds(id) {
+        if (id !== 'circle') return null;
+        return [(centerX - radius) / 640, 138 / 360, (centerX + radius) / 640, 222 / 360];
+      }
+    });
+  </script>
+</body>
+</html>

@@ -19,6 +19,7 @@ interface Options {
   entity(id: string): Entity | undefined;
   subjects(): Iterable<Entity>;
   pick(x: number, y: number): string | undefined;
+  pickAsync?(x: number, y: number): Promise<string | undefined>;
   materialAt?(id: string, x: number, y: number): string | undefined;
   materialSurface?(selection: DisplayedProject['selectedMaterial'], subtree?: boolean): Entity | MeshInstance | undefined;
   lights?: {
@@ -133,6 +134,13 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     if (edit && (edit.revision !== project.revision || unavailable() || edit.ids.length !== selection.length ||
         edit.ids.some((id, i) => id !== selection[i] || !options.entity(id)))) cancel();
     ids = selection.filter(id => options.entity(id));
+    if (project.webScene && ids.length) {
+      const scene = project.webScene;
+      // A partial transform would not match the selection used by the shared commit command.
+      const editable = scene.camera === 'studio' && ids.length === selection.length &&
+        ids.every(id => scene.objects.some(o => o.objectId === id && o.transform && o.visible));
+      if (!editable) ids = [];
+    }
     nodes = ids.map(id => options.entity(id)!);
     light = options.lights && project?.modeling?.softboxes?.find(box => box.objectId === ids[0]);
     updatePivot();
@@ -193,7 +201,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
         const base = new Quat().setFromEulerAngles(...(object.rotation ?? [0, 0, 0] as const));
         change.rotation = tuple(turn.mul(base).getEulerAngles());
       }
-      if (!scale.equalsApprox(start.scale)) change['size' in object ? 'size' : 'scale'] = tuple(scale);
+      if (!scale.equalsApprox(start.scale)) change['size' in object && !('scale' in object) ? 'size' : 'scale'] = tuple(scale);
       return Object.keys(change).length > 1 ? [change] : [];
     });
   }
@@ -335,7 +343,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     canvas.addEventListener('lostpointercapture', () => { if (press || edit) cancel(); }, listen);
     clicks = bindModelClicks(canvas, {
       blocked: () => locked || saving || !!options.project()?.generating,
-      pick: options.pick, select,
+      pick: options.pick, pickAsync: options.pickAsync, select,
       clearModels() {
         if (options.project().selectedObjectId || options.project().selectedMaterial) select(null);
       },
@@ -402,6 +410,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     },
     gizmos: Object.values(gizmos),
     get saving() { return saving; },
+    get dragging() { return !!edit; },
     get draggingLightId() { return edit && light?.objectId; },
     interacting: () => !!edit || !!press || saving || !!clicks?.pending(),
     sceneChanged(next: DisplayedProject) {

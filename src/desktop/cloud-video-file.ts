@@ -38,7 +38,7 @@ async function hasVideoTrack(file: FileHandle, start: number, end: number) {
 }
 
 // Read only the track headers. Fragmented video can omit the duration and sample count.
-export async function galleryVideoMetadata(path: string) {
+export async function galleryVideoMetadata(path: string, verifyFrames?: number) {
   const file = await open(path, 'r');
   type Box = { data: number; end: number };
   async function child(parent: Box | undefined, type: string) {
@@ -72,6 +72,8 @@ export async function galleryVideoMetadata(path: string) {
       const table = await child(await child(media, 'minf'), 'stbl');
       const sizes = await header(await child(table, 'stsz'), 12);
       const samples = sizes?.readUInt32BE(8);
+      if (verifyFrames !== undefined && samples !== verifyFrames)
+        throw new Error('Video frame count mismatch: ' + samples + ' / ' + verifyFrames);
       return { resolution: resolution ? Math.round(resolution) : undefined,
         durationMs: seconds ? Math.round(seconds * 1000) : undefined, fps: seconds && samples ? samples / seconds : undefined };
     }
