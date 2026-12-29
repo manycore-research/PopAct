@@ -1,4 +1,4 @@
-import { webChanges } from '../shared/web-scene';
+import { addWebObjects, webChanges } from '../shared/web-scene';
 import { cameraPlan } from './template-camera-input';
 import { projectAspectPresets, type ProjectAspect } from '../shared/shot-aspect';
 import { inspectorParameters } from '../shared/inspector-keys';
@@ -238,6 +238,7 @@ export const cinematography = sequenceEdit.superRefine(({ cameras, shots }, ctx)
 });
 export const updateScene = z.strictObject({
   webChanges: webChanges.optional(),
+  addWebObjects: addWebObjects.optional(),
   projectId,
   cinematography: sequenceEdit.optional(),
   cameraPlans: z.array(cameraPlan).min(1).max(256).optional().describe('Run the bundled PopAct camera template planner for the named keyframe shots in cinematography. Supply the subject object ID and motions; use Z-up world coordinates for template controls.'),

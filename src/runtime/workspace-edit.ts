@@ -277,7 +277,7 @@ export async function prepareWorkspaceEdit(
 ) {
   const hash = createHash('sha256').update(JSON.stringify(edit)).digest('hex');
   const generationTaskId = edit.addAssetInstances?.generationTaskId;
-  if (generationTaskId && (edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
+  if (generationTaskId && (edit.addWebObjects || edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
       edit.environment || edit.cinematography || edit.shotChanges || edit.renderer))
     throw new StudioError('invalid_input', 'Place a generated model in a separate scene edit.');
   const receipt = current.editReceipts?.find(item => item.requestId === edit.requestId);
@@ -360,7 +360,7 @@ export async function prepareWorkspaceEdit(
       (edit.expectedSelectedObjectId && edit.expectedSelectedObjectId !== selectedObjectId) ||
       (edit.expectedSelectedObjectIds && !isDeepStrictEqual(edit.expectedSelectedObjectIds, selection)))
     throw new StudioError('selection_conflict', 'Selection changed. Read the active scene again.');
-  if (!edit.webChanges && !edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
+  if (!edit.addWebObjects && !edit.webChanges && !edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
     throw new StudioError('invalid_input', 'Provide changes, addObjects or environment.');
   const removed = new Set([...(edit.removeAssetInstances ?? []), ...(edit.removeObjects ?? [])]);
   if (edit.removeObjects) {

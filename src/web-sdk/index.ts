@@ -1,3 +1,4 @@
+import { createContentLayer } from './content-layer';
 import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
 import type { WebFrameMessage } from '../shared/web-frame-message';
 import type { WebScene } from '../shared/web-scene';
@@ -53,7 +54,7 @@ interface WebAdapter {
 
 // This function is injected before author scripts in an opaque-origin sandbox.
 // Keep all runtime dependencies inside it so the same SDK works offline.
-export function installWebSDK(mode: WebScene['mode']) {
+export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof createContentLayer) {
   let adapter: WebAdapter | undefined;
   let session = '';
   let tick = -1;
@@ -89,6 +90,7 @@ export function installWebSDK(mode: WebScene['mode']) {
       for (const key of ['position', 'rotation', 'scale', 'size'] as const) {
         if (object[key]) copy[key] = [...object[key]];
       }
+      if (object.content) copy.content = { ...object.content };
       if (object.properties) copy.properties = object.properties.map(property => ({ ...property }));
       if (object.actions) copy.actions = object.actions.map(action => ({ ...action }));
       return copy;
@@ -98,7 +100,11 @@ export function installWebSDK(mode: WebScene['mode']) {
   window.addEventListener('error', event => fail(event.message || 'Resource load failed'), true);
   window.addEventListener('unhandledrejection', event => fail(event.reason));
   window.addEventListener('webglcontextlost', () => fail('WebGL context lost'), true);
-  window.addEventListener('pagehide', () => adapter?.dispose?.(), { once: true });
+  let contentLayer: ReturnType<typeof createContentLayer> | undefined;
+  window.addEventListener('pagehide', () => {
+    contentLayer?.dispose();
+    adapter?.dispose?.();
+  }, { once: true });
   const actions = new Map<string, (action: WebFrame['actions'][number] | null) => AsyncResult>();
   const bindings = new Map<string, Binding>();
   const nodes = new Map<string, ThreeNode>();
@@ -169,9 +175,12 @@ export function installWebSDK(mode: WebScene['mode']) {
     if (bindings.has(id)) throw new Error('Duplicate object binding: ' + id);
     bindings.set(id, update);
   }
+  function pickObject(x: number, y: number) {
+    return contentLayer?.pick(x, y) ?? (adapter?.pick ?? pick)?.(x, y) ?? null;
+  }
   window.addEventListener('click', event => {
-    const hit = adapter?.pick ?? pick;
-    if (session && hit) send(0, 'scene.picked', { objectId: hit(event.clientX / innerWidth, event.clientY / innerHeight) });
+    if (session && (contentLayer || adapter?.pick || pick))
+      send(0, 'scene.picked', { objectId: pickObject(event.clientX / innerWidth, event.clientY / innerHeight) });
   });
   type CameraBinding = (view: NonNullable<WebFrame['view']>, frame: WebFrame) => AsyncResult;
   let cameraBinding: CameraBinding | undefined;
@@ -282,10 +291,12 @@ export function installWebSDK(mode: WebScene['mode']) {
         await document.fonts.ready;
         send(id, 'scene.ready', adapter?.resizePreview ? { previewResize: true } : {});
       } else if (input.type === 'scene.pick') {
-        const hit = adapter?.pick ?? pick;
-        send(id, 'scene.picked', { objectId: hit?.(input.x, input.y) ?? null });
+        send(id, 'scene.picked', { objectId: pickObject(input.x, input.y) });
       } else if (input.type === 'frame.render') {
         const frame = frameFromMessage(input);
+        const contentObjects = frame.objects.filter(object => object.content);
+        // Existing pages can iterate every declared object and look up their own nodes by ID.
+        const pageFrame = contentObjects.length ? { ...frame, objects: frame.objects.filter(object => !object.content) } : frame;
         const size: WebPreviewSize | undefined = input.previewSize;
         if (size && adapter?.resizePreview && (size.width !== previewSize?.width || size.height !== previewSize?.height)) {
           await adapter.resizePreview(size.width, size.height);
@@ -301,8 +312,8 @@ export function installWebSDK(mode: WebScene['mode']) {
           }
           while (tick < target) await adapter.step(++tick * 1000 / 60, 1000 / 60);
         }
-        for (const object of frame.objects) {
-          const pending = bindings.get(object.objectId)?.(object, frame);
+        for (const object of pageFrame.objects) {
+          const pending = bindings.get(object.objectId)?.(object, pageFrame);
           if (pending) await pending;
         }
         const active = new Map(frame.actions?.map(action => [JSON.stringify([action.objectId, action.actionId]), action]));
@@ -310,11 +321,11 @@ export function installWebSDK(mode: WebScene['mode']) {
         for (const [key, action] of active) await actions.get(key)?.(action);
         if (frame.view) {
           const { view, follow, lookAt } = frame;
-          const target = follow && adapter?.target?.(follow.id, frame);
+          const target = follow && (contentObjects.find(object => object.objectId === follow.id)?.position ?? adapter?.target?.(follow.id, pageFrame));
           if (target && follow) {
             for (let i = 0; i < 3; i++) view.target[i] += target[i] - follow.position[i];
           }
-          const aim = lookAt && adapter?.target?.(lookAt, frame);
+          const aim = lookAt && (contentObjects.find(object => object.objectId === lookAt)?.position ?? adapter?.target?.(lookAt, pageFrame));
           if (aim) {
             const yaw = view.yaw * Math.PI / 180;
             const pitch = view.pitch * Math.PI / 180;
@@ -327,12 +338,14 @@ export function installWebSDK(mode: WebScene['mode']) {
             view.yaw = Math.atan2(x, z) * 180 / Math.PI;
             view.pitch = Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI;
           }
-          await cameraBinding?.(view, frame);
+          await cameraBinding?.(view, pageFrame);
         }
         const node = frame.previewObjectId && nodes.get(frame.previewObjectId);
         const restore = node ? isolate?.(node) : undefined;
         try {
-          await adapter?.renderAt(frame.timeMs, frame);
+          await adapter?.renderAt(frame.timeMs, pageFrame);
+          if (!contentLayer && contentObjects.length) contentLayer = createLayer?.();
+          await contentLayer?.render(frame);
         } finally {
           restore?.();
         }
@@ -343,9 +356,11 @@ export function installWebSDK(mode: WebScene['mode']) {
         }
         const subject = frame.previewObjectId ?? frame.selectedId;
         const box = frame.previewObjectId ? previewBox?.(frame.previewObjectId) : undefined;
-        const rect = subject && (adapter?.bounds ? adapter.bounds(subject) : bounds?.(subject, box));
+        const content = contentObjects.find(object => object.objectId === subject);
+        const rect = content ? contentLayer?.bounds(content.objectId) :
+          subject && (adapter?.bounds ? adapter.bounds(subject) : bounds?.(subject, box));
         const preview = frame.previewObjectId && {
-          previewType: previewType(frame.previewObjectId), previewCamera: !!cameraBinding
+          previewType: content?.content?.type ?? previewType(frame.previewObjectId), previewCamera: !!content || !!cameraBinding
         };
         send(id, 'frame.ready', { ...preview, ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
       }
@@ -356,7 +371,7 @@ export function installWebSDK(mode: WebScene['mode']) {
 }
 
 export function webDocument(source: string, mode: WebScene['mode']) {
-  const script = '<script>(' + installWebSDK.toString() + ')(' + JSON.stringify(mode) + ')</script>';
+  const script = '<script>(' + installWebSDK.toString() + ')(' + JSON.stringify(mode) + ',' + createContentLayer.toString() + ')</script>';
   const resources = source.match(/<script type="application\/json" id="popact-resources">[^<]*<\/script>$/)?.[0] ?? '';
   const body = resources ? source.slice(0, -resources.length) : source;
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? '';
