@@ -61,7 +61,7 @@ type Task = z.infer<typeof taskSchema>;
 type Stored = z.infer<typeof schema>;
 type Selected = Extract<SelectedSource, { kind: 'custom' }>;
 type Profiles = Pick<GenerationProfiles, 'isEnabled' | 'credentials'>;
-type Library = Pick<DesktopModelLibrary, 'exists' | 'importAsset'>;
+type Library = Pick<DesktopModelLibrary, 'exists' | 'storeOutput'>;
 
 function error(code: string, message: string) { return new ModelGenerationError(code, message); }
 
@@ -365,7 +365,7 @@ export class CustomModelGeneration implements Omit<ModelGenerationProvider, 'quo
     await this.journal.update(state => {
       const task = state.tasks.find(t => t.id === input.taskId);
       if (!task || task.localState !== 'STORED' || assetId(task) !== input.localAssetId)
-        throw error('LOCAL_ASSET_UNAVAILABLE', 'The model has not entered the local library.');
+        throw error('LOCAL_ASSET_UNAVAILABLE', 'The generated model is not available locally.');
       if (task.targetProjectId && task.targetProjectId !== input.projectId)
         throw error('PROJECT_CONFLICT', 'Place the model in its original target project.');
       task.targetProjectId = input.projectId;
@@ -398,7 +398,7 @@ export class CustomModelGeneration implements Omit<ModelGenerationProvider, 'quo
     const staged = join(directory, createHash('sha256').update(task.id).digest('hex') + '.glb');
     const localAssetId = assetId(task);
     const finish = async (bytes?: Uint8Array) => {
-      if (bytes) await this.library.importAsset(localAssetId, task.name, bytes, assetGeneration(task));
+      if (bytes) await this.library.storeOutput(localAssetId, task.name, bytes);
       await rm(staged, { force: true });
       await this.patch(task.id, { localState: 'STORED', reason: undefined, downloadIssue: undefined });
     };

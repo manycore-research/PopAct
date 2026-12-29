@@ -12,7 +12,7 @@ import { useLanguage } from './language';
 const labels = {
   submitting: 'assets.submitting', unconfirmed: 'assets.submissionUnconfirmed', queued: 'assets.queued', generating: 'assets.generating',
   awaitingDownload: 'assets.awaitingDownload', importing: 'assets.importingModel', retrying: 'assets.awaitingRetry',
-  failed: 'assets.generationFailed', importFailed: 'assets.libraryImportFailed', expired: 'assets.downloadExpired'
+  failed: 'assets.generationFailed', importFailed: 'assets.modelSaveFailed', expired: 'assets.downloadExpired'
 } as const satisfies Record<GeneratingAsset['phase'], Message>;
 
 export function canHideGeneration(phase: GeneratingAsset['phase']) {
