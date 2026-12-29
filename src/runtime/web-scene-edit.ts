@@ -1,21 +1,65 @@
+import { Script } from 'node:vm';
 import { webAssets } from './web-resources';
 import { applyWebOverrides } from './web-scene-state';
 import { reanchorTrajectory } from '../shared/character-trajectory';
-import type { WebObjectOverride } from '../shared/web-scene';
+import { webScene, type WebContent, type WebObject, type WebObjectOverride } from '../shared/web-scene';
 import type { StudioProject } from '../shared/project';
 import type { SceneEdit } from './edit';
+
+function hasSvgRoot(source: string) {
+  let markup = source.trimStart();
+  const declaration = /^<\?xml\s[^?]*\?>/i.exec(markup);
+  if (declaration) markup = markup.slice(declaration[0].length).trimStart();
+  // Consume each comment once before checking the document element.
+  while (markup.startsWith('<!--')) {
+    const end = markup.indexOf('-->', 4);
+    if (end < 0) return false;
+    markup = markup.slice(end + 3).trimStart();
+  }
+  return /^<svg(?=[\s/>])/i.test(markup);
+}
+
+function contentSize(content: WebContent): WebObject['size'] {
+  if (content.type === 'canvas') new Script('(function(ctx, timeMs, frame){\n' + content.source + '\n})');
+  if (content.type === 'svg' && !hasSvgRoot(content.source))
+    throw new Error('Expected an SVG root element.');
+  return [content.width / 100, content.height / 100, 0.01];
+}
+
+function editContentObjects(scene: NonNullable<StudioProject['webScene']>, edit: Partial<SceneEdit>) {
+  const objects = new Map(scene.objects.map(object => [object.objectId, object]));
+  for (const id of edit.removeObjects ?? []) {
+    if (!objects.get(id)?.content) throw new Error('Change Web bindings in the source document.');
+    objects.delete(id);
+  }
+  for (const addition of edit.addWebObjects ?? []) {
+    if (objects.has(addition.objectId) || edit.removeObjects?.includes(addition.objectId))
+      throw new Error('Duplicate Web object ID: ' + addition.objectId);
+    objects.set(addition.objectId, { ...addition, size: contentSize(addition.content),
+      transform: true, visible: true, properties: [], actions: [] });
+  }
+  for (const { objectId, content } of edit.webChanges ?? []) {
+    if (!content) continue;
+    const object = objects.get(objectId);
+    if (!object?.content) throw new Error('Content replacement requires an added Web object: ' + objectId);
+    objects.set(objectId, { ...object, content, size: contentSize(content) });
+  }
+  return webScene.parse({ ...scene, objects: [...objects.values()] });
+}
 
 export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
   const scene = project.webScene;
   if (!scene) {
-    if (edit.webChanges) throw new Error('Select a Web project.');
+    if (edit.webChanges || edit.addWebObjects) throw new Error('Select a Web project.');
     return [];
   }
-  if (edit.addObjects || edit.addModels || edit.removeObjects || edit.environment || edit.renderer)
+  if (edit.addObjects || edit.addModels || edit.environment || edit.renderer)
     throw new Error('Change Web bindings in the source document.');
-  if (!edit.changes?.length && !edit.webChanges?.length) return [];
+  const hasContentEdit = edit.addWebObjects || edit.removeObjects || edit.webChanges?.some(change => change.content);
+  if (!hasContentEdit && !edit.changes?.length && !edit.webChanges?.length) return [];
+  const updated = hasContentEdit ? editContentObjects(scene, edit) : scene;
 
-  const before = new Map(scene.objects.map(object => [object.objectId, object]));
+  const before = new Map(updated.objects.map(object => [object.objectId, object]));
   const transforms = (edit.changes ?? []).map(({ objectId, ...fields }) => {
     if (!before.get(objectId)?.transform || Object.keys(fields).some(k => !['position', 'rotation', 'scale'].includes(k)))
       throw new Error('Unknown or unsupported Web transform.');
@@ -25,10 +69,11 @@ export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
   const appearance = (edit.webChanges ?? []).map(({ objectId, visible, properties }) =>
     ({ objectId, ...(visible !== undefined && { visible }), ...(properties && { properties }) }));
   const patches: WebObjectOverride[] = [...transforms, ...appearance];
-  project.webScene = applyWebOverrides(scene, patches);
+  project.webScene = applyWebOverrides(updated, patches);
   if (project.webOverrides) {
     const overrides = new Map(project.webOverrides.map(patch => [patch.objectId, patch]));
     for (const patch of patches) {
+      if (before.get(patch.objectId)?.content) continue;
       const previous = overrides.get(patch.objectId);
       const next: WebObjectOverride = { ...previous, ...patch };
       if (patch.properties && previous?.properties) {
@@ -52,7 +97,7 @@ export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
     });
     project.cinematography = { ...sequence, objects: tracks };
   }
-  return [...new Set(patches.map(patch => patch.objectId))];
+  return [...new Set([...(edit.addWebObjects ?? []).map(object => object.objectId), ...patches.map(patch => patch.objectId)])];
 }
 
 export function bindWebPlacements(project: StudioProject, input: NonNullable<SceneEdit['addAssetInstances']>, bytes: Uint8Array) {

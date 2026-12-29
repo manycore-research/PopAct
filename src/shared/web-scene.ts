@@ -29,6 +29,18 @@ const binding = z.strictObject({
   actions: z.array(action).max(128).refine(distinct).default([])
 });
 
+// Content dimensions are authored pixels. The mounted surface uses 100 pixels per world metre.
+export const webContent = z.strictObject({
+  type: z.enum(['svg', 'html', 'canvas']),
+  source: z.string().min(1).max(262144),
+  width: z.int().positive().max(4096), height: z.int().positive().max(4096)
+});
+export type WebContent = z.infer<typeof webContent>;
+const contentBinding = binding.extend({ content: webContent });
+export const addWebObjects = z.array(contentBinding.pick({
+  objectId: true, name: true, position: true, rotation: true, scale: true, content: true
+})).min(1).max(32);
+
 export const webRenderer = z.enum(['Three.js', 'Babylon.js', 'PixiJS', 'PlayCanvas', 'WebGPU', 'WebGL', 'Canvas 2D', 'SVG', 'HTML']);
 export type WebRenderer = z.infer<typeof webRenderer>;
 export const webRendererList = z.array(webRenderer).min(1).max(webRenderer.options.length);
@@ -50,7 +62,10 @@ export const webManifest = z.strictObject({
     ids.add(object.objectId);
   }
 });
-export const webScene = webManifest.safeExtend({ sourceHash: z.string().regex(/^[a-f0-9]{64}$/) });
+export const webScene = webManifest.safeExtend({
+  objects: z.array(binding.extend({ content: webContent.optional() })).max(4096).default([]),
+  sourceHash: z.string().regex(/^[a-f0-9]{64}$/)
+});
 export type WebScene = z.infer<typeof webScene>;
 export type WebObject = WebScene['objects'][number];
 const propertyChanges = z.array(z.strictObject({ id, value })).min(1).max(128).refine(distinct);
@@ -58,7 +73,8 @@ const visibilityAndProperties = z.strictObject({
   objectId: id, visible: z.boolean().optional(),
   properties: propertyChanges.optional()
 });
-export const webChanges = z.array(visibilityAndProperties.refine(item => item.properties || item.visible !== undefined)).min(1).max(256);
+export const webChanges = z.array(visibilityAndProperties.extend({ content: webContent.optional() })
+  .refine(item => item.content || item.properties || item.visible !== undefined)).min(1).max(256);
 
 const objectOverride = visibilityAndProperties.extend({
   position: point3.optional(), rotation: point3.optional(), scale: instanceScale.optional()
@@ -66,6 +82,7 @@ const objectOverride = visibilityAndProperties.extend({
 export type WebObjectOverride = z.infer<typeof objectOverride>;
 export const webProjectState = z.strictObject({
   sourceHash: webScene.shape.sourceHash,
+  additions: z.array(contentBinding).max(4096).optional(),
   overrides: z.array(objectOverride).max(4096).refine(items =>
     new Set(items.map(item => item.objectId)).size === items.length).optional()
 });

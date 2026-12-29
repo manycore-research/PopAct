@@ -64,7 +64,9 @@ function projectRenderers(scene: NonNullable<StudioProject['webScene']>, source?
 
 export function summarizeProject(project: StudioProject, updatedAt: number): ProjectSummary {
   const { projectId, name, revision, webScene, webSource } = project;
-  const webRenderers = webScene && projectRenderers(webScene, webSource);
+  const types = { svg: 'SVG', html: 'HTML', canvas: 'Canvas 2D' } as const;
+  const webRenderers = webScene && [...new Set([...projectRenderers(webScene, webSource),
+    ...webScene.objects.flatMap(object => object.content ? [types[object.content.type]] : [])])];
   return {
     projectId, name, revision, updatedAt, objectCount: sceneObjects(project).length,
     ...(webRenderers && { webRenderer: webRenderers[0], webRenderers })

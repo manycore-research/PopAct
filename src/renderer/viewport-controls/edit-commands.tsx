@@ -67,8 +67,11 @@ export function useViewportEditCommands(state: CameraWorkspaceState, edits: Came
 
   // A bound object stays addressable by the page and its animation tracks.
   function remove(ids: string[]) {
-    return project.webScene ? { webChanges: ids.map(objectId => ({ objectId, visible: false })) }
-      : { removeObjects: ids };
+    if (!project.webScene) return { removeObjects: ids };
+    const addedIds = new Set(project.webScene.objects.filter(object => object.content).map(object => object.objectId));
+    const removeObjects = ids.filter(id => addedIds.has(id));
+    const webChanges = ids.filter(id => !addedIds.has(id)).map(objectId => ({ objectId, visible: false }));
+    return { ...(removeObjects.length && { removeObjects }), ...(webChanges.length && { webChanges }) };
   }
 
   function deleteObject(id: string) {
