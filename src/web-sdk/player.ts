@@ -22,7 +22,10 @@ window.addEventListener('message', event => {
 frame.onload = async () => {
   try {
     await session.request('scene.init', 'scene.ready');
-    if (scene.mode === 'preview') return;
+    if (scene.mode === 'preview') {
+      if (scene.objects.some(object => object.content)) await session.render(webFrame(project, 0));
+      return;
+    }
     const start = performance.now();
     let time = 0;
     do {

@@ -8,7 +8,7 @@ import type { ShootingCamera } from '../shared/cinematography';
 import { camera, cameraTransform, cameraViewFromTransform, dimensions, geometry, localId, poseKeys, ref, shot, track, vector } from './scene-coordinates';
 import type { Block, Scene, SceneFile, Surface, Table } from '../shared/scene-file';
 import { webProjectState } from '../shared/web-scene';
-import { applyWebOverrides, readWebDeclaration, recoverWebOverrides } from './web-scene-state';
+import { addedWebObjects, withAddedWebObjects, applyWebOverrides, readWebDeclaration, recoverWebOverrides } from './web-scene-state';
 
 function table<T>(): Table<T> { return Object.create(null); }
 
@@ -77,8 +77,9 @@ function modelBlocks(model: ModelObject): ModelBlocks {
 export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject, ModelBlocks>): SceneFile {
   const { schemaVersion, projectId, name, revision, boxes, modeling, island, cinematography, webScene, webOverrides, ...extensions } = project;
   const overrides = webOverrides ?? (webScene && extensions.webSource && recoverWebOverrides(webScene, extensions.webSource));
+  const additions = webScene && addedWebObjects(webScene);
   const web = webScene && (overrides ? {
-    webState: { sourceHash: webScene.sourceHash, ...(overrides.length > 0 && { overrides }) }
+    webState: { sourceHash: webScene.sourceHash, ...(additions?.length && { additions }), ...(overrides.length > 0 && { overrides }) }
   } : { webScene });
   const scene: Scene = { collection: 'root', environment: environment(project) };
   const members: string[] = [];
@@ -197,9 +198,9 @@ export function decodeScene(value: unknown): StudioProject {
     name: file.name, boxes: [] };
   if (webState !== undefined) {
     if (project.webScene !== undefined || typeof project.webSource !== 'string') throw new Error('Invalid stored Web project.');
-    const { sourceHash, overrides = [] } = webProjectState.parse(webState);
+    const { sourceHash, additions = [], overrides = [] } = webProjectState.parse(webState);
     const { manifest } = readWebDeclaration(project.webSource);
-    project.webScene = applyWebOverrides({ ...manifest, sourceHash }, overrides);
+    project.webScene = withAddedWebObjects(applyWebOverrides({ ...manifest, sourceHash }, overrides), additions);
     project.webOverrides = overrides;
   }
   if (kind === 'modeling') project.modeling = { ...settings, objects: [] } as ModelScene;

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { webManifest, webScene, type WebObjectOverride, type WebScene } from '../shared/web-scene';
+import { webManifest, webScene, type WebObjectOverride, type WebScene, type WebObject } from '../shared/web-scene';
 import { cinematography } from './edit';
 
 const declaration = webManifest.safeExtend({
@@ -27,6 +27,15 @@ export function readWebDeclaration(source: string) {
   return { manifest, resources, sequence, markup, declaration: script };
 }
 
+export function addedWebObjects(scene: WebScene) {
+  return scene.objects.filter((object): object is WebObject & { content: NonNullable<WebObject['content']> } => !!object.content);
+}
+
+export function withAddedWebObjects(scene: WebScene, additions: WebObject[]) {
+  if (!additions.length) return scene;
+  return webScene.parse({ ...scene, objects: [...scene.objects, ...additions] });
+}
+
 export function applyWebOverrides(scene: WebScene, overrides: readonly WebObjectOverride[]) {
   if (!overrides.length) return scene;
   const objects = new Map(scene.objects.map(object => [object.objectId, object]));
@@ -48,6 +57,7 @@ export function changedWebFields(scene: WebScene, defaults: Pick<WebScene, 'obje
   const base = new Map(defaults.objects.map(object => [object.objectId, object]));
   const overrides: WebObjectOverride[] = [];
   for (const object of scene.objects) {
+    if (object.content) continue;
     const original = base.get(object.objectId);
     const patch: WebObjectOverride = { objectId: object.objectId };
     for (const field of ['position', 'rotation', 'scale'] as const) {
@@ -66,14 +76,14 @@ export function recoverWebOverrides(scene: WebScene, source: string) {
   try {
     const { manifest } = readWebDeclaration(source);
     const defaults = { ...manifest, sourceHash: scene.sourceHash };
-    const hasUnknownBindings = scene.objects.some((object, index) => {
+    const hasUnknownBindings = scene.objects.filter(object => !object.content).some((object, index) => {
       const original = defaults.objects[index];
       return original?.objectId !== object.objectId ||
         object.properties.some((property, slot) => original.properties[slot]?.id !== property.id);
     });
     if (hasUnknownBindings) return;
     const overrides = changedWebFields(scene, defaults);
-    if (isDeepStrictEqual(applyWebOverrides(defaults, overrides), scene)) return overrides;
+    if (isDeepStrictEqual(withAddedWebObjects(applyWebOverrides(defaults, overrides), addedWebObjects(scene)), scene)) return overrides;
   } catch (error) {
     // Old files could contain a Web projection that cannot be represented by their source declaration.
     if (!(error instanceof z.ZodError || error instanceof SyntaxError)) throw error;

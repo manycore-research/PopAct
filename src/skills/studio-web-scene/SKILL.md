@@ -17,6 +17,20 @@ Use `get_web_source` at the saved revision for changes to page geometry, shaders
 
 Use the revision from the scene read as `expectedRevision` and a unique `requestId` for each write. On `revision_conflict`, reread the current state and reapply the requested change. Fetch a fresh source copy as well when editing HTML. Read back the intended fields and sample affected playback times with `preview_timeline` or `export_viewport`.
 
+## Add independent SVG, HTML and Canvas objects
+
+On an existing Web project, pass `addWebObjects` to `update_scene` with the current revision and a request ID. For example:
+
+```json
+{"addWebObjects":[{"objectId":"label","name":"Label","position":[0,0,0],"content":{"type":"svg","width":200,"height":80,"source":"<svg viewBox='0 0 200 80'><circle cx='100' cy='40' r='36' fill='gold'/></svg>"}}]}
+```
+
+Use SVG or HTML markup for `svg` and `html`. For `canvas`, supply a JavaScript drawing function body such as `ctx.fillRect(timeMs / 100, 0, 10, 10)`. The SDK clears the 2D context and calls it with `ctx`, absolute `timeMs` and `frame` on each visible frame.
+
+Dimensions are authored pixels, at 100 pixels per scene metre. Position the centre using the usual Y-up object pose. These surfaces are composited over the page in addition order. Studio cameras control their projection. With a page or offset camera they use a fixed front view. The original page keeps its existing camera and picking callbacks.
+
+Move an added object with `changes`, animate it with ordinary object keys, replace its entire `content` via `webChanges`, or delete it with `removeObjects`. Added objects and edits persist independently of the page source. Preview-only HTML projects display a static sample in the exported player.
+
 ## Author the page and its bindings
 
 Use the user's visual and editing requirements to make five independent choices. Prefer a built-in option when it achieves the intended effect.

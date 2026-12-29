@@ -6,7 +6,7 @@ import { webBindingError } from '../shared/web-scene';
 import { aspectRatio, defaultProjectAspect, inheritProjectAspect, projectAspectPresets } from '../shared/shot-aspect';
 import { parseProject } from './project';
 import { unpackWebResources } from './web-resources';
-import { applyWebOverrides, changedWebFields, readWebDeclaration, splitWebMarkup } from './web-scene-state';
+import { addedWebObjects, withAddedWebObjects, applyWebOverrides, changedWebFields, readWebDeclaration, splitWebMarkup } from './web-scene-state';
 import type { StudioProject } from '../shared/project';
 
 const mime = new Map(Object.entries({
@@ -125,6 +125,7 @@ export function mergeWebSource(current: StudioProject, incoming: StudioProject) 
   if (old && (fresh.camera !== old.camera || fresh.mode === 'preview' && old.mode !== 'preview'))
     throw new Error('Incompatible Web camera or timeline.');
   for (const item of old?.objects ?? []) {
+    if (item.content) continue;
     const next = objects.get(item.objectId);
     if (!next || next.parentId !== item.parentId || (item.transform && !next.transform))
       throw new Error('Missing Web binding: ' + item.objectId);
@@ -140,8 +141,9 @@ export function mergeWebSource(current: StudioProject, incoming: StudioProject) 
   const sequence = current.cinematography ?? incoming.cinematography;
   const sequenceAspect = current.cinematography ? current.projectAspect : incoming.projectAspect;
   const overrides = current.webOverrides ?? (old ? changedWebFields(old, readWebDeclaration(current.webSource ?? '').manifest) : []);
+  const webScene = withAddedWebObjects(applyWebOverrides(fresh, overrides), old ? addedWebObjects(old) : []);
   const next = {
-    ...current, modeling: undefined, webSource: incoming.webSource, webScene: applyWebOverrides(fresh, overrides),
+    ...current, modeling: undefined, webSource: incoming.webSource, webScene,
     webOverrides: overrides, projectAspect,
     cinematography: sequence && projectAspect !== sequenceAspect ? inheritProjectAspect(sequence, aspectRatio(projectAspect)) : sequence
   };
