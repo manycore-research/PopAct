@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const { speakerProject } = require('../../test/fixtures/project-inputs.cjs');
 
 const root = resolve(process.argv.slice(2).find(arg => !arg.startsWith('--')) || '.');
+const scanExport = process.argv.includes('--scan-export');
 const hold = process.argv.includes('--hold');
 const preview = process.argv.includes('--preview');
 const edit = process.argv.includes('--edit');
@@ -49,7 +50,7 @@ async function bundle() {
   const compiler = rspack({
     mode: 'development', target: 'web', devtool: false,
     optimization: playback || sceneFile ? { nodeEnv: 'production' } : undefined,
-    entry: join(__dirname, sceneFile ? 'scene-playback.tsx' : playback ? 'timeline-playback.tsx' : edit ? 'edit.js' : preview ? 'preview.js' : 'renderer.js'), output: { path: dir, filename: 'fixture.js' },
+    entry: join(__dirname, scanExport ? 'export-confirm.tsx' : sceneFile ? 'scene-playback.tsx' : playback ? 'timeline-playback.tsx' : edit ? 'edit.js' : preview ? 'preview.js' : 'renderer.js'), output: { path: dir, filename: 'fixture.js' },
     resolve: {
       extensions: ['.tsx', '.ts', '.js'],
       alias: {
@@ -107,14 +108,30 @@ async function benchmark() {
   await bundle();
   const html = join(dir, 'fixture.html');
   writeFileSync(html, '<meta charset="utf-8"><canvas width="960" height="540"></canvas><script src="fixture.js"></script>');
+  let preload = join(desktop, 'preload.js');
+  if (scanExport) {
+    const bridge = `
+;{ const { ipcRenderer, contextBridge } = require('electron');
+      contextBridge.exposeInMainWorld('perfExport', {
+        confirm: () => ipcRenderer.sendSync('benchmark:confirm-export'),
+        openFinal: id => ipcRenderer.invoke('benchmark:open-export', id)
+      }); }`;
+    const source = readFileSync(preload, 'utf8');
+    preload = join(dir, 'perf-preload.js');
+    writeFileSync(preload, source + bridge);
+  }
   const win = new BrowserWindow({ show: false, ...(sceneFile && { width: 1465, height: 1043 }), webPreferences: {
-    additionalArguments: ['--studio-release=benchmark'], partition: 'video-benchmark', sandbox: true, contextIsolation: true, backgroundThrottling: false, preload: join(desktop, 'preload.js')
+    additionalArguments: ['--studio-release=benchmark'], partition: 'video-benchmark', sandbox: true, contextIsolation: true, backgroundThrottling: false, preload
   } });
   win.webContents.on('console-message', event => {
     if (event.level === 'error') console.error(event.message);
   });
   await win.loadFile(html, { query: { verifyActors: String(verifyActors), expandedTracks: String(expandedTracks), previewDpr: previewDpr ?? '', previewImage: String(!!previewImage), msaa: String(msaa), effects: String(effects), verifyEditor: String(verifyEditor) } });
   if (sceneFile) {
+    ipcMain.handle('studio:agent-connections', () => []);
+    ipcMain.handle('studio:list-gallery-videos', () => []);
+    ipcMain.handle('studio:list-frames', () => []);
+    ipcMain.handle('studio:blender-export-state', () => ({}));
     const { decodeScene } = require(join(root, 'dist/node/runtime/scene-file'));
     const { readProjectGlb } = require(join(root, 'dist/node/runtime/project-resources'));
     const { ProjectCoverStore } = require(join(desktop, 'project-cover-store'));
@@ -205,45 +222,61 @@ async function benchmark() {
     }
     exporter.complete(id, result, failure);
   });
+  const trace = scanExport ? require('./export-trace.cjs').exportTrace(ipcMain, win) : undefined;
+  let captureIndex = 0;
   let finished;
   const movies = new TimelineVideoExporter(dir, async () => scene, async (...args) => {
     const start = performance.now();
     peakInFlight = Math.max(peakInFlight, ++inFlight);
     try {
-      return await exporter.capture(...args);
+      const index = captureIndex++;
+      const image = await exporter.capture(...args);
+      if (index === 0) trace?.firstReady();
+      return image;
     } finally {
       captures.push(performance.now() - start);
       inFlight--;
     }
   }, job => {
     win.webContents.send('studio:video-export', job);
-    if (job.state !== 'rendering') finished.resolve(job);
+    if (job.state !== 'rendering') {
+      trace?.finished(job);
+      finished.resolve(job);
+    }
   });
+  if (scanExport) ipcMain.handle('studio:export-timeline', (_, request) => movies.start(request));
   const percentile = (values, p) => values.toSorted((a,b) => a-b)[Math.ceil(values.length*p)-1];
-  for (let run = 0; run < (mixed ? 1 : 4); run++) {
+  const samples = mixed ? [30] : [30, 30, 30, 30];
+  if (scanExport) samples.push(900);
+  for (const [run, expectedFrames] of samples.entries()) {
+    captureIndex = 0;
+    if (scanExport) scene.cinematography.shots[0].durationMs = expectedFrames * 1000 / 30;
     renders = 0; resizes = 0; sync = []; captures = []; bytes = 0; peakInFlight = 0; overlappingFrames = 0;
     finished = Promise.withResolvers();
     const start = performance.now();
-    await movies.start({ projectId: scene.projectId, revision: scene.revision, resolution: 1080, fps: 30, format: 'mp4' });
+    if (scanExport) await win.webContents.executeJavaScript('window.benchmarkExport(' + JSON.stringify(scene) + ')');
+    else await movies.start({ projectId: scene.projectId, revision: scene.revision, resolution: 1080, fps: 30, format: 'mp4' });
     const job = await finished.promise;
     const totalMs = performance.now() - start;
     assert.equal(job.state, 'completed', job.error);
-    assert.equal(job.frames, 30);
+    assert.equal(job.frames, expectedFrames, 'Video quality check: exported frame count');
     assert.equal(inFlight, 0);
     assert.ok(peakInFlight <= 2);
     const frameReport = execFileSync(process.env.STUDIO_TEST_FFMPEG || 'ffmpeg', ['-loglevel', 'error', '-i', job.path,
       '-f', 'framemd5', 'pipe:1'], { encoding: 'utf8' });
-    assert.match(frameReport, portrait ? /#dimensions 0: 1080x1920/ : /#dimensions 0: 1920x1080/);
-    assert.match(frameReport, /#tb 0: 1\/30/);
+    assert.match(frameReport, portrait ? /#dimensions 0: 1080x1920/ : /#dimensions 0: 1920x1080/, 'Video quality check: decoded dimensions');
+    assert.match(frameReport, /#tb 0: 1\/30/, 'Video quality check: frame rate');
     const hashes = frameReport.split('\n').filter(line => /^\d/.test(line));
-    assert.deepEqual(hashes.map(line => Number(line.split(',')[2])), Array.from({ length: 30 }, (_, i) => i));
+    assert.deepEqual(hashes.map(line => Number(line.split(',')[2])), Array.from({ length: expectedFrames }, (_, i) => i), 'Video quality check: decoded frame order');
     if (mixed) checkCut(job.path);
-    if (!hold) assert.ok(new Set(hashes.map(line => line.split(',').pop())).size > 1, 'orbit must render distinct frames');
-    console.log(JSON.stringify({ run, totalMs, bytes, syncP50: percentile(sync,.5), syncP95: percentile(sync,.95),
+    if (!hold) assert.ok(new Set(hashes.map(line => line.split(',').pop())).size > 1, 'Video quality check: orbit must render distinct frames');
+    console.log(JSON.stringify({ run, totalMs, events: trace?.result(expectedFrames), bytes, syncP50: percentile(sync,.5), syncP95: percentile(sync,.95),
       captureP50: percentile(captures,.5), captureP95: percentile(captures,.95), timing: job.timing,
       renders, resizes, peakInFlight, overlappingFrames, frameMd5: hashes,
       decodedHash: createHash('sha256').update(hashes.join('\n')).digest('hex') }));
   }
+  trace?.close();
+  if (scanExport) ipcMain.removeHandler('studio:export-timeline');
   win.destroy();
 }
 
@@ -259,5 +292,5 @@ function finish(code) {
 function benchmarkTimeout(ms) {
   return setTimeout(() => { console.error('Benchmark timed out'); finish(1); }, ms);
 }
-let timeout = benchmarkTimeout(120000);
+let timeout = benchmarkTimeout(scanExport ? 600000 : 120000);
 app.whenReady().then(benchmark).then(() => finish(0), err => { console.error(err); finish(1); });

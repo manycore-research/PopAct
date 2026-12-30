@@ -9,6 +9,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "perf:scan": "node .agents/skills/studio-perf-scan/scripts/scan.cjs",
     "build:node": "node scripts/build-node.cjs && rspack build --config scripts/asset-worker.config.cjs && rspack build --config scripts/web-player.config.cjs",
     "typecheck:renderer": "tsc -p tsconfig.renderer.json",
     "verify:i18n": "npm run typecheck:renderer && node --test test/i18n.test.cjs",

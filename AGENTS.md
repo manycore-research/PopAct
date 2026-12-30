@@ -1,5 +1,6 @@
 When editing or reviewing this repository's source code, follow the [PopAct code style skill](.agents/skills/studio-code-style/SKILL.md).
 When reviewing code, use the [studio-code-review skill](.agents/skills/studio-code-review/SKILL.md).
+When preparing a commit or checking local performance, use the [local performance scan skill](.agents/skills/studio-perf-scan/SKILL.md).
 
 For camera keyframe edits, follow the [camera keyframe continuity design](docs/architecture/camera-keyframe-continuity.md). Recompute the affected frames around the edit and verify motion through the next retained key and at shared stations.
 
