@@ -5,7 +5,7 @@ const { runInNewContext } = require('node:vm');
 const ts = require('typescript');
 
 function start() {
-  const fileName = require.resolve('../src/renderer/pro-render-promo.ts');
+  const fileName = require.resolve('../src/renderer/export/pro-render-promo.ts');
   const code = ts.transpileModule(readFileSync(fileName, 'utf8'), {
     fileName, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText;

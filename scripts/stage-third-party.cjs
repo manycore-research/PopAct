@@ -130,7 +130,7 @@ function stagePackages(stage, destination, zip) {
   for (const dir of ['src/renderer/components/ui', 'src/renderer/assets/agents', 'src/renderer/island/ltc']) {
     for (const file of readdirSync(join(root, dir))) zip.addFile(join(root, dir, file), dir + '/' + file, zipOptions);
   }
-  zip.addFile(join(root, 'src/renderer/theme.css'), 'src/renderer/theme.css', zipOptions);
+  zip.addFile(join(root, 'src/renderer/styles/theme.css'), 'src/renderer/styles/theme.css', zipOptions);
   zip.addFile(join(root, 'package-lock.json'), 'package-lock.json', zipOptions);
 }
 

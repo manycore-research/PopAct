@@ -22,10 +22,10 @@ async function renderSkills(t, bundled = true, fixtures) {
   };
   const modules = {
     'react/jsx-runtime': { jsx: render.bind(null, jsx.jsx), jsxs: render.bind(null, jsx.jsxs), Fragment: React.Fragment },
-    './language': { useLanguage: () => ({ t: (key, values) =>
+    '../i18n/language': { useLanguage: () => ({ t: (key, values) =>
       key === 'skills.examplePrompt' ? 'Use ' + values.name + ' for this task.' : values?.name ?? key }) },
-    './components/ui/sidebar': { SidebarInset: pass },
-    './components/ui/tabs': {
+    '../components/ui/sidebar': { SidebarInset: pass },
+    '../components/ui/tabs': {
       TabsRoot: props => {
         controls.tabs = props;
         cards.length = 0;
@@ -35,7 +35,7 @@ async function renderSkills(t, bundled = true, fixtures) {
       },
       TabsPanel: ({ value, children }) => value === controls.tabs.value ? children : null
     },
-    './components/ui/button': { Button: props => {
+    '../components/ui/button': { Button: props => {
       if (React.Children.toArray(props.children).includes('skills.addLocal')) controls.add = props;
       if (props['aria-haspopup'] === 'dialog') cards.push(props);
       if (props.children === 'skills.import' || props.children === 'skills.removeSkill') controls.confirm = props;
@@ -44,20 +44,20 @@ async function renderSkills(t, bundled = true, fixtures) {
       if (React.Children.toArray(props.children).includes('start.copy')) controls.copyPrompt = props;
       return null;
     } },
-    './components/ui/switch': { Switch: props => { controls.toggle = props; return null; } },
-    './components/ui/dialog': {
+    '../components/ui/switch': { Switch: props => { controls.toggle = props; return null; } },
+    '../components/ui/dialog': {
       Dialog: props => { controls.dialog = props; return pass(props); },
       DialogContent: pass, DialogIconClose: () => null, DialogDescription: () => null, DialogTitle: () => null, DialogFooter: pass
     },
-    './workspace-page-header': {
+    '../workspace/workspace-page-header': {
       WorkspacePageHeader: ({ actions, search, children }) => {
         controls.input = search;
         return React.createElement(React.Fragment, null, actions, children);
       },
       WorkspaceTabs: () => null
     },
-    './components/ui/toast': { WindowToast: () => null },
-    './components/ui/empty': { Empty: props => { controls.empty = props.title; return null; } },
+    '../components/ui/toast': { WindowToast: () => null },
+    '../components/ui/empty': { Empty: props => { controls.empty = props.title; return null; } },
     'lucide-react': { PuzzleIcon: () => null, MessageSquareQuoteIcon: () => null, PlusIcon: () => null, CopyIcon: () => null },
     'markdown-to-jsx/react': { default: () => null },
     './skill-details.css': {}
@@ -91,11 +91,11 @@ async function renderSkills(t, bundled = true, fixtures) {
     runInNewContext(outputText, { exports, window, navigator: { clipboard }, require: id => modules[id] ?? require(id) });
     return exports;
   }
-  const prompts = load(require.resolve('../src/renderer/skill-prompt.ts'));
+  const prompts = load(require.resolve('../src/renderer/skills/skill-prompt.ts'));
   modules['./skill-prompt'] = prompts;
-  const details = t.mock.fn(load(require.resolve('../src/renderer/skill-details.tsx')).SkillDetails);
+  const details = t.mock.fn(load(require.resolve('../src/renderer/skills/skill-details.tsx')).SkillDetails);
   modules['./skill-details'] = { SkillDetails: details };
-  const { default: SkillsPage } = load(require.resolve('../src/renderer/skills-panel.tsx'));
+  const { default: SkillsPage } = load(require.resolve('../src/renderer/skills/skills-panel.tsx'));
   global.window = window;
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: new EventTarget() }));

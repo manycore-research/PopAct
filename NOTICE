@@ -42,7 +42,7 @@ src/desktop/example-projects/. The Blender source, camera GLB and guide images
 are provided with the repository.
 
 * shadcn/ui — base-luma preset beEgoEQi, adapted in src/renderer/components/ui
-  and src/renderer/theme.css — MIT, Copyright (c) 2023 shadcn. Local import
+  and src/renderer/styles/theme.css — MIT, Copyright (c) 2023 shadcn. Local import
   db84210cfcdae524c9982b652f8562524fc2412d; upstream https://ui.shadcn.com/
 * LobeHub Icons — four SVG brand marks in src/renderer/assets/agents — MIT.
   Local import d6dff6a41c8e71d207b12c71f56c271f9feab4c9; no upstream

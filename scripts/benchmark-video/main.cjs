@@ -45,11 +45,22 @@ const dir = mkdtempSync(join(tmpdir(), 'studio-video-benchmark-'));
 app.dock?.hide();
 
 async function bundle() {
+  const renderer = join(root, 'src/renderer');
   const compiler = rspack({
     mode: 'development', target: 'web', devtool: false,
     optimization: playback || sceneFile ? { nodeEnv: 'production' } : undefined,
     entry: join(__dirname, sceneFile ? 'scene-playback.tsx' : playback ? 'timeline-playback.tsx' : edit ? 'edit.js' : preview ? 'preview.js' : 'renderer.js'), output: { path: dir, filename: 'fixture.js' },
-    resolve: { extensions: ['.tsx', '.ts', '.js'], alias: { '@': join(root, 'src/renderer'), 'bench-renderer': join(root, 'src/renderer') } },
+    resolve: {
+      extensions: ['.tsx', '.ts', '.js'],
+      alias: {
+        '@': renderer,
+        'bench-renderer': renderer,
+        // Also benchmark checkouts that kept these modules directly under src/renderer.
+        'bench-camera': [join(renderer, 'camera'), renderer],
+        'bench-preview': [join(renderer, 'preview'), renderer],
+        'bench-viewport': [join(renderer, 'viewport'), renderer]
+      }
+    },
     module: { rules: [{ test: /\.glb$/, type: 'asset/resource' }, { test: /\.css$/, type: 'asset/source' }, { test: /\.tsx?$/, loader: 'builtin:swc-loader',
       options: { jsc: { parser: { syntax: 'typescript', tsx: true }, transform: { react: { runtime: 'automatic', development: false } } } } }] }
   });

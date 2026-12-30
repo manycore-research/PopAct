@@ -2,7 +2,7 @@ import {
   BLEND_NORMAL, CULLFACE_NONE, Entity, Mesh, MeshInstance, SEMANTIC_POSITION,
   ShaderMaterial, type AppBase
 } from 'playcanvas';
-import { particleInstances } from '../particle-capture';
+import { particleInstances } from '../export/particle-capture';
 
 export function particleQuads(app: AppBase, parent: Entity, name: string, count: number, vertexGLSL: string, fragmentGLSL: string) {
   const emitter = new Entity(name, app);

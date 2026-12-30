@@ -7,8 +7,8 @@ import { resizeClip, stretchLimits } from '../../shared/clip-edit';
 import { stationGroup } from '../../shared/station-timing';
 import { cameraPathLength } from '../../shared/camera-path-display';
 import { insertViewportStation } from '../../shared/viewport-path';
-import type { CameraWorkspaceState } from '../camera-workspace-state';
-import type { CameraWorkspaceEdits } from '../camera-workspace-edits';
+import type { CameraWorkspaceState } from '../camera/camera-workspace-state';
+import type { CameraWorkspaceEdits } from '../camera/camera-workspace-edits';
 
 export function useSegmentEditing(state: CameraWorkspaceState, edits: CameraWorkspaceEdits, range: ShotRange | undefined,
   editingTimeline: boolean, warnBinding: () => void) {

@@ -1,8 +1,8 @@
 // CLI fixture for the real PlayCanvas capture, context bridge and desktop encoder.
 import { CameraFrame, Color, Entity, TONEMAP_NEUTRAL } from 'playcanvas';
-import { createViewportApp } from 'bench-renderer/playcanvas-app';
-import { createBoxScene } from 'bench-renderer/box-scene';
-import { capturePng } from 'bench-renderer/shot-preview';
+import { createViewportApp } from 'bench-viewport/playcanvas-app';
+import { createBoxScene } from 'bench-viewport/box-scene';
+import { capturePng } from 'bench-preview/shot-preview';
 import { speakerProject } from '../../test/fixtures/project-inputs.cjs';
 import { decodeScene } from '../../src/runtime/scene-file';
 const project = decodeScene(speakerProject());

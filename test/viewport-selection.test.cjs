@@ -23,10 +23,10 @@ require.extensions['.css'] = () => {};
 const { bindModelClicks } = require('../src/renderer/viewport-controls/model-clicks.ts');
 const { modelLabels } = require('../src/renderer/viewport-controls/model-labels.ts');
 const { buildParts } = require('../src/renderer/island/model-object.ts');
-const { cameraSurfacePicker } = require('../src/renderer/camera-surface-pick.ts');
+const { cameraSurfacePicker } = require('../src/renderer/camera/guides/camera-surface-pick.ts');
 
 test('timeline playback keeps the playhead at the same screen position while the ruler scrolls', () => {
-  const { timelinePlayheadWindow } = require('../src/renderer/timeline-position.ts');
+  const { timelinePlayheadWindow } = require('../src/renderer/timeline/timeline-position.ts');
   const visibleWidth = 400, rightEdge = 378;
   let scrollLeft = 0;
   for (const marker of [320, 367.5, 378, 387.6, 397.1, 466.3, 502.7, 502.7]) {
@@ -46,7 +46,7 @@ test('timeline playback keeps the playhead at the same screen position while the
 });
 
 test('clip trim feedback distinguishes minimum duration, neighbouring clips and the start of the timeline', () => {
-  const { trimTiming } = require('../src/renderer/timeline-camera-clip.tsx');
+  const { trimTiming } = require('../src/renderer/timeline/timeline-camera-clip.tsx');
   const shot = { id: 'a', cameraId: 'camera' };
   const clip = { shot, start: 0, end: 1000 };
   const next = { shot: { ...shot, id: 'b' }, start: 1500, end: 1700 };
@@ -59,7 +59,7 @@ test('clip trim feedback distinguishes minimum duration, neighbouring clips and 
 
 test('dragging and entering a duration retime touching clips without changing their speed or keys', () => {
   const { resizeClip } = require('../dist/node/shared/clip-edit');
-  const { trimTiming } = require('../src/renderer/timeline-camera-clip.tsx');
+  const { trimTiming } = require('../src/renderer/timeline/timeline-camera-clip.tsx');
   const { shotRanges } = require('../dist/node/shared/cinematography');
   const view = { target: [1, 2, 3], yaw: 45, pitch: 10, distance: 6 };
   const shot = { id: 'a', cameraId: 'cam', startMs: 200, durationMs: 1000, motion: 'keyframes',
@@ -79,7 +79,7 @@ test('dragging and entering a duration retime touching clips without changing th
 });
 
 test('midpoint insertion only suppresses coincident motion keys on the selected clip', () => {
-  const { midpointObscures } = require('../src/renderer/camera-guide-picking.ts');
+  const { midpointObscures } = require('../src/renderer/camera/guides/camera-guide-picking.ts');
   const insert = { clipId: 'a', insert: true };
   const midpoint = { x: 100, y: 60 };
   assert.equal(midpointObscures({ clipId: 'a' }, { x: 124, y: 60 }, insert, midpoint), true);
@@ -89,7 +89,7 @@ test('midpoint insertion only suppresses coincident motion keys on the selected 
 });
 
 test('camera stations draw as dots until their camera or clip is selected', t => {
-  const { cameraGuideLabels } = require('../src/renderer/camera-guide-labels.ts');
+  const { cameraGuideLabels } = require('../src/renderer/camera/guides/camera-guide-labels.ts');
   const calls = [];
   const ctx = {
     save() {}, restore() {}, translate() {}, beginPath() {}, stroke() {},
@@ -224,7 +224,7 @@ test('outdoor water and clouds request ambient frames while a clear dry scene st
 });
 
 test('material picking and outlining identify the visible part in batched and articulated geometry', () => {
-  const { modelReference, resolvePartReference, serializeDraft } = require('../src/renderer/agent-references.ts');
+  const { modelReference, resolvePartReference, serializeDraft } = require('../src/renderer/agents/agent-references.ts');
   const canvas = { id: 'selection', width: 32, height: 32 };
   const app = new pc.AppBase(canvas);
   app.init({ graphicsDevice: new pc.NullGraphicsDevice(canvas), componentSystems: [pc.RenderComponentSystem], resourceHandlers: [] });
@@ -295,8 +295,8 @@ function objectControlsFixture(t, resourceHandlers = []) {
 
 test('camera and object controls pick the short rotation arrows and isolate the active drag', t => {
   const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
-  const { cameraGuideTransform } = require('../src/renderer/camera-guide-edit.ts');
-  const { hitsTransformHandle } = require('../src/renderer/camera-guide-picking.ts');
+  const { cameraGuideTransform } = require('../src/renderer/camera/guides/camera-guide-edit.ts');
+  const { hitsTransformHandle } = require('../src/renderer/camera/guides/camera-guide-picking.ts');
   const { transformDelta } = require('../src/renderer/viewport-controls/transform-gizmos.ts');
   const { app, camera, canvas, entities } = objectControlsFixture(t);
   const controls = objectControls(app, camera, canvas, {
@@ -383,7 +383,7 @@ test('the rotation dial uses the editor camera uniform block without redeclaring
 
 test('camera, light, character and model arrows face the viewer and highlight only the active handle', t => {
   const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
-  const { cameraGuideTransform } = require('../src/renderer/camera-guide-edit.ts');
+  const { cameraGuideTransform } = require('../src/renderer/camera/guides/camera-guide-edit.ts');
   const { app, camera, canvas, objects, entities } = objectControlsFixture(t);
   const project = {
     modeling: { objects: [objects[0], { ...objects[1], parts: [], actions: [{}] }], softboxes: [{ objectId: 'light' }] }
@@ -571,7 +571,7 @@ test('light rotation and uniform scale round-trip through the authored fixture p
 test('viewport hover follows the visible target and the latest pointer position', async t => {
   require.extensions['.glb'] = (module, file) => { module.exports = file; };
   t.after(() => { delete require.extensions['.glb']; });
-  const { cameraGuides } = require('../src/renderer/camera-guides.ts');
+  const { cameraGuides } = require('../src/renderer/camera/guides/camera-guides.ts');
   const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
   const { app, camera, canvas, entities } = objectControlsFixture(t);
   const drawnText = [];
@@ -664,7 +664,7 @@ test('viewport hover follows the visible target and the latest pointer position'
     });
 
     await t.test('a camera model stays visible at a shared station while the station keeps its hit target', () => {
-      const { cameraGuideVisuals } = require('../src/renderer/camera-guide-visuals.ts');
+      const { cameraGuideVisuals } = require('../src/renderer/camera/guides/camera-guide-visuals.ts');
       const root = new pc.Entity('Camera body test', app);
       app.root.addChild(root);
       const visuals = cameraGuideVisuals(app, camera, root);
@@ -952,7 +952,7 @@ test('viewport travel changes speed on Shift transitions and Q/E keep their own 
 });
 
 test('draft references distinguish an independent movement segment from an action with the same id', () => {
-  const { ownerKey, referenceKey, restoreDraft, sceneReferences, serializeDraft } = require('../src/renderer/agent-references.ts');
+  const { ownerKey, referenceKey, restoreDraft, sceneReferences, serializeDraft } = require('../src/renderer/agents/agent-references.ts');
   const action = { id: 'walk', actionId: 'walk', startMs: 0, durationMs: 1000 };
   const track = { id: 'actor', keys: [], clips: [action], segments: [
     { id: 'walk', startMs: 1000, durationMs: 2000, keys: [], preset: 'straight' }
@@ -973,8 +973,8 @@ test('draft references distinguish an independent movement segment from an actio
 });
 
 test('a picked GLB part keeps both the primitive and the instance through a saved Agent draft', async t => {
-  const { placedAssets } = require('../src/renderer/placed-assets.ts');
-  const { modelReference, resolvePartReference, serializeDraft, restoreDraft, ownerKey } = require('../src/renderer/agent-references.ts');
+  const { placedAssets } = require('../src/renderer/viewport/placed-assets.ts');
+  const { modelReference, resolvePartReference, serializeDraft, restoreDraft, ownerKey } = require('../src/renderer/agents/agent-references.ts');
   const { app } = objectControlsFixture(t, [pc.ContainerHandler]);
   const bytes = readFileSync(require.resolve('../src/renderer/assets/shooting-camera.glb'));
   window.studio.readProjectResource = async () => bytes;
@@ -1026,8 +1026,8 @@ test('a picked GLB part keeps both the primitive and the instance through a save
 
 test('Agent picking confirms the model on one click and enters just one branch per double-click', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  const { referenceDrill } = require('../src/renderer/agent-reference-drill.ts');
-  const { referencePath, serializeDraft } = require('../src/renderer/agent-references.ts');
+  const { referenceDrill } = require('../src/renderer/agents/agent-reference-drill.ts');
+  const { referencePath, serializeDraft } = require('../src/renderer/agents/agent-references.ts');
   const parts = [{ key: 'door' }, { key: 'latch', attachTo: 'door' }, { key: 'pin', attachTo: 'latch' },
     { key: 'hinge', attachTo: 'door' }, { key: 'other-door' }];
   const project = { modeling: { objects: ['a', 'b'].map(objectId => ({ objectId, name: 'Cabinet', parts })) } };
@@ -1072,8 +1072,8 @@ test('Agent picking confirms the model on one click and enters just one branch p
 });
 
 test('GLB picking follows tagged parent nodes and references the exact primitives in a picked group', () => {
-  const { assetReferenceParts } = require('../src/renderer/placed-assets.ts');
-  const { referencePath, resolvePartReference, serializeDraft } = require('../src/renderer/agent-references.ts');
+  const { assetReferenceParts } = require('../src/renderer/viewport/placed-assets.ts');
+  const { referencePath, resolvePartReference, serializeDraft } = require('../src/renderer/agents/agent-references.ts');
   function node(parent, index, name) {
     const item = new pc.GraphNode(name);
     item.tags.add('glb-node/' + index);
@@ -1098,7 +1098,7 @@ test('GLB picking follows tagged parent nodes and references the exact primitive
 });
 
 test('ordinary reference picking excludes only enabled transform handles under the pointer', () => {
-  const { hitsTransformHandle } = require('../src/renderer/camera-guide-picking.ts');
+  const { hitsTransformHandle } = require('../src/renderer/camera/guides/camera-guide-picking.ts');
   const triangle = new pc.Tri(new pc.Vec3(-1, -1, 0), new pc.Vec3(1, -1, 0), new pc.Vec3(0, 1, 0));
   const shape = {
     entity: { enabled: true, getWorldTransform: () => new pc.Mat4().setTranslate(5, 0, 0) },
@@ -1118,9 +1118,9 @@ test('ordinary reference picking excludes only enabled transform handles under t
 });
 
 test('a scene path click selects every clip on its camera while a clip selection stays local', async t => {
-  const { useCameraWorkspaceState } = require('../src/renderer/camera-workspace-state.ts');
-  const { useCameraWorkspaceGuides } = require('../src/renderer/camera-workspace-guides.ts');
-  const { cameraWorkspaceEdits } = require('../src/renderer/camera-workspace-edits.ts');
+  const { useCameraWorkspaceState } = require('../src/renderer/camera/camera-workspace-state.ts');
+  const { useCameraWorkspaceGuides } = require('../src/renderer/camera/camera-workspace-guides.ts');
+  const { cameraWorkspaceEdits } = require('../src/renderer/camera/camera-workspace-edits.ts');
   const { eye, orientation, withCameraRoll, withEye } = require('../dist/node/shared/camera-geometry');
   const { createElement, act } = require('react');
   const { createRoot } = require('react-dom/client');
@@ -1288,7 +1288,7 @@ test('a scene path click selects every clip on its camera while a clip selection
 test('light rows show a clip for each keyed interval and keep the expanded motion markers editable', async t => {
   const { Children, act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
-  const { SoftboxTimelineRows } = require('../src/renderer/softbox-timeline-rows.tsx');
+  const { SoftboxTimelineRows } = require('../src/renderer/timeline/softbox-timeline-rows.tsx');
   const { moveSoftboxKey, setSoftboxKey } = require('../src/shared/softbox-motion.ts');
   global.window = { HTMLIFrameElement: class {} };
   global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -1392,8 +1392,8 @@ test('light rows show a clip for each keyed interval and keep the expanded motio
 test('object clips select without expanding, and disclosures keep multiple motion rows open', async t => {
   const { Children, act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows.tsx');
-  const { TimelineTime } = require('../src/renderer/timeline-position.ts');
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows.tsx');
+  const { TimelineTime } = require('../src/renderer/timeline/timeline-position.ts');
   global.window = { HTMLIFrameElement: class {} };
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: new EventTarget() }));
@@ -1506,9 +1506,9 @@ test('object clips select without expanding, and disclosures keep multiple motio
 test('a prop selected in the timeline exposes editable base transforms beside its motion controls', t => {
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { PropInspector } = require('../src/renderer/object-motion-inspector.tsx');
-  const fields = require('../src/renderer/camera-inspector-fields.tsx');
-  const language = require('../src/renderer/language.ts');
+  const { PropInspector } = require('../src/renderer/inspector/object-motion-inspector.tsx');
+  const fields = require('../src/renderer/inspector/camera-inspector-fields.tsx');
+  const language = require('../src/renderer/i18n/language.ts');
   t.mock.method(language, 'useLanguage', () => ({ t: key => key }));
   const inputs = t.mock.method(fields, 'NumberField');
   const lamp = { objectId: 'lamp', name: 'Lamp', position: [1, 2, -3], rotation: [10, 20, 30], scale: [2, 3, 4] };
@@ -1539,8 +1539,8 @@ test('a prop selected in the timeline exposes editable base transforms beside it
 test('recording on a prop timeline saves a playable pose and adds position beside existing rotation', async t => {
   const { act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows.tsx');
-  const { TimelineTime } = require('../src/renderer/timeline-position.ts');
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows.tsx');
+  const { TimelineTime } = require('../src/renderer/timeline/timeline-position.ts');
   const { cinematography } = require('../dist/node/runtime/edit');
   const { encodeScene, decodeScene } = require('../dist/node/runtime/scene-file');
   const { objectFrames } = require('../dist/node/shared/object-animation');
@@ -1610,13 +1610,13 @@ test('recording on a prop timeline saves a playable pose and adds position besid
 test('the prop inspector shows one position and rotation group and plays independently edited keyframe values', t => {
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { PropInspector } = require('../src/renderer/object-motion-inspector.tsx');
+  const { PropInspector } = require('../src/renderer/inspector/object-motion-inspector.tsx');
   const { cinematography } = require('../dist/node/runtime/edit');
   const { encodeScene, decodeScene } = require('../dist/node/runtime/scene-file');
   const { objectFrames } = require('../dist/node/shared/object-animation');
-  const fields = require('../src/renderer/camera-inspector-fields.tsx');
-  const keyActions = require('../src/renderer/inspector-motion-controls.tsx');
-  const language = require('../src/renderer/language.ts');
+  const fields = require('../src/renderer/inspector/camera-inspector-fields.tsx');
+  const keyActions = require('../src/renderer/inspector/inspector-motion-controls.tsx');
+  const language = require('../src/renderer/i18n/language.ts');
   t.mock.method(language, 'useLanguage', () => ({ t: key => key }));
   const inputs = t.mock.method(fields, 'NumberField');
   const actions = t.mock.method(keyActions, 'InspectorKeyActions');
@@ -1685,7 +1685,7 @@ test('switching between camera, prop, character and light edits retains the chos
   const { tmpdir } = require('node:os');
   const { join } = require('node:path');
   const { Workspace } = require('../dist/node/runtime/workspace');
-  const { useCameraWorkspaceState } = require('../src/renderer/camera-workspace-state.ts');
+  const { useCameraWorkspaceState } = require('../src/renderer/camera/camera-workspace-state.ts');
   const { createElement, act } = require('react');
   const { createRoot } = require('react-dom/client');
 
@@ -1763,7 +1763,7 @@ test('switching between camera, prop, character and light edits retains the chos
   await pick(() => state.selectTrajectory({ id: lampId }));
   assert.equal(state.inspectedObjectId, lampId, 'Picking the prop row keeps its base transforms available');
   window.studio.moveObject = request => workspace.update(request, true);
-  const { cameraWorkspaceEdits } = require('../src/renderer/camera-workspace-edits.ts');
+  const { cameraWorkspaceEdits } = require('../src/renderer/camera/camera-workspace-edits.ts');
   await act(() => cameraWorkspaceEdits(state).editSelectedTransform({ objectId: lampId, scale: [2, 3, 4] }));
   assert.deepEqual(state.project.assetInstances.find(instance => instance.objectId === lampId).scale, [2, 3, 4]);
   assert.equal(state.shooting.id, 'second');
@@ -1814,7 +1814,7 @@ test('switching between camera, prop, character and light edits retains the chos
 });
 
 test('scrubbing across shots advances the preview without changing the clip selection', async t => {
-  const { useCameraWorkspaceState } = require('../src/renderer/camera-workspace-state.ts');
+  const { useCameraWorkspaceState } = require('../src/renderer/camera/camera-workspace-state.ts');
   const { createElement, act } = require('react');
   const { createRoot } = require('react-dom/client');
   const doc = Object.assign(new EventTarget(), { nodeType: 9 });
@@ -1886,8 +1886,8 @@ test('scrubbing across shots advances the preview without changing the clip sele
 });
 
 test('camera inspector saves keep controls, handles and the preview stable until the revision arrives', async t => {
-  const { useCameraWorkspaceState } = require('../src/renderer/camera-workspace-state.ts');
-  const { cameraWorkspaceEdits } = require('../src/renderer/camera-workspace-edits.ts');
+  const { useCameraWorkspaceState } = require('../src/renderer/camera/camera-workspace-state.ts');
+  const { cameraWorkspaceEdits } = require('../src/renderer/camera/camera-workspace-edits.ts');
   const { createElement, act } = require('react');
   const { createRoot } = require('react-dom/client');
   const doc = Object.assign(new EventTarget(), { nodeType: 9 });
@@ -1960,8 +1960,8 @@ test('camera inspector saves keep controls, handles and the preview stable until
 });
 
 test('selection saves a portable light preset and preserves animated Studio model definitions', async t => {
-  const { saveSelectionAsset } = require('../src/renderer/save-selection-asset.ts');
-  const storage = require('../src/renderer/asset-storage.ts');
+  const { saveSelectionAsset } = require('../src/renderer/asset-library/save-selection-asset.ts');
+  const storage = require('../src/renderer/asset-library/asset-storage.ts');
   const entries = [];
   t.mock.method(storage, 'changeStoredAsset', async (id, entry) => entries.push(entry));
   const project = { projectId: 'room', revision: 7 };
@@ -1981,8 +1981,8 @@ test('selection saves a portable light preset and preserves animated Studio mode
 });
 
 test('the project asset picker lists only Mesh entries backed by a GLB file', async t => {
-  const { placeableAssets } = require('../src/renderer/model-library.ts');
-  const storage = require('../src/renderer/asset-storage.ts');
+  const { placeableAssets } = require('../src/renderer/asset-library/model-library.ts');
+  const storage = require('../src/renderer/asset-library/asset-storage.ts');
   const files = new Map([['lamp', new File(['glb'], 'Lamp.GLB')], ['mesh', new File(['obj'], 'mesh.obj')]]);
   t.mock.method(storage, 'storedFile', async id => files.get(id));
   const assets = [
@@ -1994,8 +1994,8 @@ test('the project asset picker lists only Mesh entries backed by a GLB file', as
 });
 
 test('generated and reduced GLBs can be read by ID while only explicit imports enter the library', async t => {
-  const { modelLibrary } = require('../src/renderer/model-library.ts');
-  const storage = require('../src/renderer/asset-storage.ts');
+  const { modelLibrary } = require('../src/renderer/asset-library/model-library.ts');
+  const storage = require('../src/renderer/asset-library/asset-storage.ts');
   const files = new Map();
   const catalog = new Map();
   t.mock.method(storage, 'storeModelOutput', async (id, file) => files.set(id, file));
@@ -2029,8 +2029,8 @@ test('a placed camera GLB can replace and tint its picked shell without changing
   const { tmpdir } = require('node:os');
   const { join } = require('node:path');
   const { Workspace } = require('../dist/node/runtime/workspace');
-  const { loadLocalAsset } = require('../src/renderer/local-container.ts');
-  const { placedMaterialParts } = require('../src/renderer/placed-assets.ts');
+  const { loadLocalAsset } = require('../src/renderer/viewport/local-container.ts');
+  const { placedMaterialParts } = require('../src/renderer/viewport/placed-assets.ts');
   const { NodeIO } = require('@gltf-transform/core');
   const { exportSceneGlb } = require('../dist/node/runtime/glb-export');
   const bytes = await readFile(join(__dirname, '../src/renderer/assets/shooting-camera.glb'));
@@ -2139,10 +2139,10 @@ test('a placed camera GLB can replace and tint its picked shell without changing
 test('lighting inspector edits a sampled disk radius and independent rotation without overwriting the base light', t => {
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { SoftboxInspector } = require('../src/renderer/softbox-inspector.tsx');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
-  const inputs = t.mock.method(require('../src/renderer/camera-inspector-fields.tsx'), 'NumberField');
-  const actions = t.mock.method(require('../src/renderer/inspector-motion-controls.tsx'), 'InspectorKeyActions');
+  const { SoftboxInspector } = require('../src/renderer/inspector/softbox-inspector.tsx');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const inputs = t.mock.method(require('../src/renderer/inspector/camera-inspector-fields.tsx'), 'NumberField');
+  const actions = t.mock.method(require('../src/renderer/inspector/inspector-motion-controls.tsx'), 'InspectorKeyActions');
   const box = { name: 'Disk', type: 'disk', position: [2,3,4], target: [0,0,0], size: [1,2],
     diskRadius: 0.25, color: '#ffffff', intensity: 1, range: 5,
     animation: { radius: [{ time: 0, value: 0.25 }, { time: 1000, value: 0.75 }] } };
@@ -2166,7 +2166,7 @@ test('lighting inspector edits a sampled disk radius and independent rotation wi
 test('adjacent model keys separate in pixels and their selected line follows and cancels a drag', async t => {
   const { act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
-  const { TimelineModelKeys } = require('../src/renderer/timeline-model-keys.tsx');
+  const { TimelineModelKeys } = require('../src/renderer/timeline/timeline-model-keys.tsx');
   global.window = { HTMLIFrameElement: class {} };
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: new EventTarget() }));
@@ -2201,11 +2201,11 @@ test('adjacent model keys separate in pixels and their selected line follows and
 test('expanded timeline key parity with camera', async t => {
   const { Children, act, createElement } = require('react');
   const { createRoot } = require('react-dom/client');
-  const { CharacterMotionRow } = require('../src/renderer/character-motion-row.tsx');
-  const { ObjectKeyRow } = require('../src/renderer/object-key-rows.tsx');
-  const { TimelineMotionKey } = require('../src/renderer/timeline-motion-key.tsx');
-  const { TimelineItemButton } = require('../src/renderer/timeline-item-button.tsx');
-  const { TimelineClipGroup, selectedClipKeys, useClipGroup } = require('../src/renderer/timeline-clip-group.ts');
+  const { CharacterMotionRow } = require('../src/renderer/timeline/character-motion-row.tsx');
+  const { ObjectKeyRow } = require('../src/renderer/timeline/object-key-rows.tsx');
+  const { TimelineMotionKey } = require('../src/renderer/timeline/timeline-motion-key.tsx');
+  const { TimelineItemButton } = require('../src/renderer/timeline/timeline-item-button.tsx');
+  const { TimelineClipGroup, selectedClipKeys, useClipGroup } = require('../src/renderer/timeline/timeline-clip-group.ts');
   const { objectKey, lightKey, shotKey } = require('../src/shared/timeline-clips.ts');
   const { editLightMotion } = require('../src/shared/light-motion-keys.ts');
 
@@ -2284,7 +2284,7 @@ test('expanded timeline key parity with camera', async t => {
         highlighted: id => chosen.has(objectKey({ id: 'actor', clipId: id })), select: m => { selection = m.segmentId; } }),
       createElement(ObjectKeyRow, { ...base, selected, model, track: { id: 'actor', clips, keys: [] }, row: row('action'),
         select: m => { selection = m.clipId; } })));
-    const { SoftboxTimelineRows } = require('../src/renderer/softbox-timeline-rows.tsx');
+    const { SoftboxTimelineRows } = require('../src/renderer/timeline/softbox-timeline-rows.tsx');
     const stationTimes = [0, 100, 200, 300];
     const light = { objectId: 'lamp', name: 'Lamp', size: [1, 1], intensity: 1, color: '#ffffff', position: [0, 0, 0],
       positionKeys: stationTimes.map(time => ({ time, position: [0, 0, 0] })),
@@ -2371,10 +2371,10 @@ test('expanded timeline key parity with camera', async t => {
       assert.equal(selection.time, shown);
     }
   });
-  const { TimelineSnapHint, TimelineTime } = require('../src/renderer/timeline-position.ts');
-  const { SoftboxTimelineRows } = require('../src/renderer/softbox-timeline-rows.tsx');
-  const { KeyMarker } = require('../src/renderer/timeline-key-strip.tsx');
-  const { TimelineModelKeys } = require('../src/renderer/timeline-model-keys.tsx');
+  const { TimelineSnapHint, TimelineTime } = require('../src/renderer/timeline/timeline-position.ts');
+  const { SoftboxTimelineRows } = require('../src/renderer/timeline/softbox-timeline-rows.tsx');
+  const { KeyMarker } = require('../src/renderer/timeline/timeline-key-strip.tsx');
+  const { TimelineModelKeys } = require('../src/renderer/timeline/timeline-model-keys.tsx');
   const { encodeScene, decodeScene } = require('../dist/node/runtime/scene-file');
   const light = { objectId: 'lamp', name: 'Lamp', size: [1, 1], intensity: 1, range: 8, color: '#ffffff',
     position: [0, 0, 0], target: [0, 1, 0], positionKeys: [0, 100, 200].map(time => ({ time, position: [time, 0, 0] })) };
@@ -2616,7 +2616,7 @@ test('expanded timeline key parity with camera', async t => {
   });
 
   await t.test('a selected diamond and its parent have separate focus for clip right-click and additive selection', async () => {
-    const { TimelineSpanButton } = require('../src/renderer/timeline-span-button.tsx');
+    const { TimelineSpanButton } = require('../src/renderer/timeline/timeline-span-button.tsx');
     const group = { shown: new Map(), selection: new Set(['clip']), choose: () => false };
     let props, chosen = 0;
     function Harness({ keySelected }) {
@@ -2638,7 +2638,7 @@ test('expanded timeline key parity with camera', async t => {
   });
 
   await t.test('a camera trim projects its selected diamond and line while preserving its authored time', async () => {
-    const { ShotKeyStrip } = require('../src/renderer/timeline-key-strip.tsx');
+    const { ShotKeyStrip } = require('../src/renderer/timeline/timeline-key-strip.tsx');
     let handle, line;
     function Harness({ duration }) {
       const strip = ShotKeyStrip({ ...base, startPx: 0, shownDuration: duration, range: { start: 10, end: 110, shot: { durationMs: 100 } },
@@ -2656,7 +2656,7 @@ test('expanded timeline key parity with camera', async t => {
   });
 
   await t.test('framing preview markers route Delete on endpoints without exposing their delete menu', async () => {
-    const { PreviewKeyMarker, ShotKeyStrip } = require('../src/renderer/timeline-key-strip.tsx');
+    const { PreviewKeyMarker, ShotKeyStrip } = require('../src/renderer/timeline/timeline-key-strip.tsx');
     const selections = [], removals = [], protectedAttempts = [];
     let marker;
     function Harness({ lane, at, editable = true, locked, sourceLocked = false }) {
@@ -2699,7 +2699,7 @@ test('expanded timeline key parity with camera', async t => {
   });
 
   await t.test('timeline name input limits completed Chinese text and saves only on blur', async () => {
-    const { TimelineNameInput } = require('../src/renderer/timeline-name-input.tsx');
+    const { TimelineNameInput } = require('../src/renderer/timeline/timeline-name-input.tsx');
     const changes = [];
     let field;
     function Harness({ name }) {
@@ -2731,7 +2731,7 @@ test('expanded timeline key parity with camera', async t => {
 });
 
 test('transmissive GLB materials share one scene color request and release it after the last removal', t => {
-  const { trackMaterialRefraction } = require('../src/renderer/material-refraction.ts');
+  const { trackMaterialRefraction } = require('../src/renderer/viewport/material-refraction.ts');
   const { app, camera } = objectControlsFixture(t);
   function material(name, refraction, textured = false) {
     const asset = new pc.Asset(name, 'material');

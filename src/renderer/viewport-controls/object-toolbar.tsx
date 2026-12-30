@@ -4,8 +4,8 @@ import { Menu } from '@base-ui/react/menu';
 import { ArrowDownToLine, Check, ChevronDown, ChevronRight, CircleAlert, Combine, Crosshair, EyeOff, GripVertical, Library, LoaderCircle, Move3d, Scaling, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '../components/ui/button';
-import type { CameraPort } from '../shot-preview';
-import { useLanguage } from '../language';
+import type { CameraPort } from '../preview/shot-preview';
+import { useLanguage } from '../i18n/language';
 import { ViewportTooltip } from './viewport-tooltip';
 
 type Transform = 'simple' | 'scale' | 'combined';

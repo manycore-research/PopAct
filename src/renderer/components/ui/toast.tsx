@@ -2,7 +2,7 @@ import { XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
-import { useLanguage } from '../../language';
+import { useLanguage } from '../../i18n/language';
 import { ViewportTooltip } from '../../viewport-controls/viewport-tooltip';
 import { Button } from './button';
 

@@ -7,7 +7,7 @@ const { createRoot } = require('react-dom/client');
 const ts = require('typescript');
 
 test('an open gallery stays mounted while completed exports refresh the video list', async t => {
-  const file = require.resolve('../src/renderer/project-gallery.tsx');
+  const file = require.resolve('../src/renderer/gallery/project-gallery.tsx');
   const { outputText } = ts.transpileModule(readFileSync(file, 'utf8'), { fileName: file,
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
   let exportChanged;
@@ -28,11 +28,11 @@ test('an open gallery stays mounted while completed exports refresh the video li
     onFramesChanged: () => off
   } };
   const modules = {
-    '../shared/frame-render': require('../dist/node/shared/frame-render'),
+    '../../shared/frame-render': require('../dist/node/shared/frame-render'),
     './gallery-arrival': { useGalleryArrivals: () => ({ unseen: 0 }) },
-    './components/ui/dialog': { Dialog: props => { if (props.open) dialog = props; return null; } },
-    './language': { useLanguage: () => ({ t: key => key, language: 'en' }) },
-    './card-time': { cardTimeRefreshDelay: () => 60_000 }
+    '../components/ui/dialog': { Dialog: props => { if (props.open) dialog = props; return null; } },
+    '../i18n/language': { useLanguage: () => ({ t: key => key, language: 'en' }) },
+    '../lib/card-time': { cardTimeRefreshDelay: () => 60_000 }
   };
   const exports = {};
   runInNewContext(outputText, { exports, window, document: new EventTarget(), require: id =>

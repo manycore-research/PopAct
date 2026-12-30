@@ -1,8 +1,8 @@
-import type { CameraReady } from '../shot-preview';
-import { useExitCover } from '../use-exit-cover';
+import type { CameraReady } from '../preview/shot-preview';
+import { useExitCover } from '../projects/use-exit-cover';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CameraView, DisplayedProject } from '../../shared/project';
-import { useLanguage } from '../language';
+import { useLanguage } from '../i18n/language';
 import { openSceneEditor } from './editor';
 
 export default function ModelViewport({ project, initialCamera, onCameraReady, onCaptureError }: {

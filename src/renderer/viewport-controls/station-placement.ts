@@ -6,8 +6,8 @@ import { stationPathMode } from '../../shared/station-curve';
 import { isStationHold, translateView } from '../../shared/station-edit';
 import type { CameraView, Vector3 } from '../../shared/project';
 import { stationShot, stationShotDurationMs } from '../../shared/station-shot';
-import type { CameraWorkspaceState } from '../camera-workspace-state';
-import type { CameraWorkspaceEdits } from '../camera-workspace-edits';
+import type { CameraWorkspaceState } from '../camera/camera-workspace-state';
+import type { CameraWorkspaceEdits } from '../camera/camera-workspace-edits';
 
 export interface Placement {
   cameraId: string; groupId: string; base: CameraView; aspect?: number; points: Vector3[]; clips: string[];

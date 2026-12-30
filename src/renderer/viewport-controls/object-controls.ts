@@ -2,14 +2,14 @@ import {
   BoundingBox, Color, Entity, Gizmo, Layer, MeshInstance, LAYERID_IMMEDIATE, OutlineRenderer, Quat, Ray,
   ScaleGizmo, TransformGizmo, Vec3, type AppBase
 } from 'playcanvas';
-import type { ReferenceTarget } from '../agent-references';
+import type { ReferenceTarget } from '../agents/agent-references';
 import { isSpatialObject, sceneObjects, type CameraView, type DisplayedProject, type Vector3 } from '../../shared/project';
 import { canScaleLight } from '../../shared/studio-light';
 import type { Softbox } from '../../shared/softbox-motion';
 import { configureScaleHandles, dragReadout, isolateDraggedHandle, transformDelta, transformGizmos, type TransformOperation } from './transform-gizmos';
 import { positionViewportToolbar } from './toolbar-position';
 import { bindModelClicks } from './model-clicks';
-import { cameraSurfacePicker } from '../camera-surface-pick';
+import { cameraSurfacePicker } from '../camera/guides/camera-surface-pick';
 import { subjectBounds, contentCorners } from './subject-bounds';
 import { fitEditorSelection } from '../../shared/editor-framing';
 

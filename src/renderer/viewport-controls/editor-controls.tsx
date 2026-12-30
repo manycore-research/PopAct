@@ -3,8 +3,8 @@ import { boxZoomView, resetEditorView, type ViewRect, type ViewportSize } from '
 import type { Vector3 } from '../../shared/project';
 import { maxStudioLights } from '../../shared/studio-light';
 import { maxEditorCameras } from '../../shared/cinematography';
-import { useLanguage } from '../language';
-import type { CameraPort } from '../shot-preview';
+import { useLanguage } from '../i18n/language';
+import type { CameraPort } from '../preview/shot-preview';
 import { ViewportTooltip } from './viewport-tooltip';
 import { Button } from '../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';

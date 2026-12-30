@@ -1,4 +1,4 @@
-import type { CameraPort } from '../shot-preview';
+import type { CameraPort } from '../preview/shot-preview';
 
 // Match LuxReal's View3D rotation per full viewport width or height.
 const degreesPerViewport = 180 * 2.5;

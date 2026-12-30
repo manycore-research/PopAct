@@ -1,8 +1,8 @@
 // Measure an actual four-camera refresh, including copying each result into its visible tile.
 import { CameraFrame, Color, Entity, TONEMAP_NEUTRAL } from 'playcanvas';
-import { createViewportApp } from 'bench-renderer/playcanvas-app';
-import { createBoxScene } from 'bench-renderer/box-scene';
-import { createShotPreview, withShotPose } from 'bench-renderer/shot-preview';
+import { createViewportApp } from 'bench-viewport/playcanvas-app';
+import { createBoxScene } from 'bench-viewport/box-scene';
+import { createShotPreview, withShotPose } from 'bench-preview/shot-preview';
 import { atDisplaySize, quality, comparisonImage } from './preview-quality';
 import { speakerProject } from '../../test/fixtures/project-inputs.cjs';
 import { decodeScene } from '../../src/runtime/scene-file';

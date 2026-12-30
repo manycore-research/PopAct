@@ -94,7 +94,7 @@ async function workspace(t) {
 }
 
 test('adding a shot on the timeline captures the live pose as an editable key after pending keys and clips', async t => {
-  const { cameraWorkspaceEdits } = require('../src/renderer/camera-workspace-edits.ts');
+  const { cameraWorkspaceEdits } = require('../src/renderer/camera/camera-workspace-edits.ts');
   const { state, live } = await workspace(t);
   const owner = state.sequence.cameras[0];
   owner.pending = [{ time: 800, framing: owner.view }];
@@ -374,7 +374,7 @@ function stationComponents() {
   const labels = { 'camera.bindingWarning': '请先解除镜头绑定', 'camera.station': '机位', 'camera.stationHold': '拍摄', 'camera.prependShot': '向前延长镜头',
     'camera.appendShot': '向后延长镜头', 'camera.holdDuration': '停留时长' };
   component.require = id => {
-    if (id === '../language') return { useLanguage: () => ({ t: (key, args) => labels[key] ?? args.seconds + 's' }) };
+    if (id === '../i18n/language') return { useLanguage: () => ({ t: (key, args) => labels[key] ?? args.seconds + 's' }) };
     if (id === './viewport-tooltip') return { ViewportTooltip: ({ children }) => children };
     if (id === './viewport-panel-grip') return { ViewportPanelGrip: () => React.createElement('span', { 'data-test-grip': true }) };
     if (id === './viewport-panel-position') return require('../src/renderer/viewport-controls/viewport-panel-position.ts');

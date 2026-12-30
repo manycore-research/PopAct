@@ -1,6 +1,6 @@
 import { BloomEffect, FramePass, type CameraFrameEffectContext, type CameraFrameEffectPasses,
   type CameraFrameEffectResources } from 'playcanvas';
-import type { ViewportGraphicsDevice } from '../playcanvas-app';
+import type { ViewportGraphicsDevice } from '../viewport/playcanvas-app';
 
 // Both views use PlayCanvas bloom. Keep a separate pyramid of render targets
 // for each view so switching dimensions doesn't rebuild every blur level.

@@ -31,16 +31,16 @@ test('settings shows the short version and origin; only the official check actio
       return React.createElement('button', null, children);
     };
     const modules = {
-      './language': { useLanguage: () => ({ t: key => key }) },
-      './components/ui/popover': { Popover: content, PopoverContent: content, PopoverTrigger: () => null },
-      './components/ui/sidebar': { SidebarMenuButton: button },
-      './components/ui/label': { Label: content },
-      './language-select': { LanguageSelect: () => null },
-      './lib/utils': { cn: () => '' },
+      '../i18n/language': { useLanguage: () => ({ t: key => key }) },
+      '../components/ui/popover': { Popover: content, PopoverContent: content, PopoverTrigger: () => null },
+      '../components/ui/sidebar': { SidebarMenuButton: button },
+      '../components/ui/label': { Label: content },
+      '../i18n/language-select': { LanguageSelect: () => null },
+      '../lib/utils': { cn: () => '' },
       'lucide-react': new Proxy({}, { get: () => () => null })
     };
-    modules['./client-update-panel'] = loadRenderer('client-update-panel', studio, modules);
-    const { AccountMenu } = loadRenderer('account-menu', studio, modules);
+    modules['./client-update-panel'] = loadRenderer('account/client-update-panel', studio, modules);
+    const { AccountMenu } = loadRenderer('account/account-menu', studio, modules);
     const html = renderToStaticMarkup(React.createElement(AccountMenu, { collapsed: false }));
     assert.ok(html.includes('1.0.1 · updates.' + label), source);
     assert.ok(!html.includes(version), 'Keep the build stamp in version details');
