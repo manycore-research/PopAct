@@ -23,6 +23,10 @@ export interface GuidePoint {
   doubleSelect?(): void;
   change?(point: Vector3, preview: boolean, hitObjectId?: string): void;
 }
+export function isTrajectoryDot(point: GuidePoint) {
+  return !point.insert && !point.snapToScene && !(point.station && (point.active || point.selected));
+}
+
 export interface GuideTransform {
   id: string;
   mode: 'move' | 'rotate' | 'station';

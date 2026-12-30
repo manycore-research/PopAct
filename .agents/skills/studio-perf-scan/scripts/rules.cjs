@@ -29,7 +29,7 @@ const retest = { kind: '复测线', absolute: 2, percent: 15 };
 const maxGap = { kind: '候选值', max: 40 };
 const maxPause = { kind: '候选值', max: 100 };
 const minFps = { kind: '候选值', min: 29 };
-const stat = (key, unit, rule = recording) => ({ key, unit, rule });
+const stat = (key, unit, rule = recording, label) => ({ key, unit, rule, label });
 const row = (priority, label, stats, note = '') => ({ priority, label, stats, note });
 const views = [['editor', '主视口'], ['shooting', '镜头预览']];
 const coverage = {
@@ -49,7 +49,10 @@ const coverage = {
         stat('timing.perFrame.' + id + '.p95', 'ms', retest)])),
     row('P1', '首帧 → 末帧持续输出速度', [stat('inputFps', 'fps', { kind: '候选值', min: 22 })], '900 帧样片；899 ÷ 首末帧写入 FFmpeg 的间隔（秒）'),
     row('P1', '编码管线总耗时（含等待供帧）', [stat('timing.encoderPipelineMs', 'ms')]),
-    row('P1', '末帧送完 → 编码器退出', [stat('timing.encoderTailMs', 'ms')], '本分段单独记录')
+    row('P1', '末帧送完 → 成片可用', [
+      stat('lastInputToFileP95Ms', 'ms', { kind: '候选值', max: 2000 }, '合计 P95'),
+      stat('timing.encoderTailMs', 'ms', recording, '其中：末帧送完 → 编码器退出')
+    ])
   ]
 };
 module.exports = { select, coverage };

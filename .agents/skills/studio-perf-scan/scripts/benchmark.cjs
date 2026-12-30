@@ -31,15 +31,26 @@ function summarize(name, rows) {
     const short = rows.filter(r => r.run < 4 && r.timing?.frames === 30);
     const first = short.find(r => r.run === 0);
     const repeated = short.filter(r => r.run > 0);
-    const elapsed = (r, end) => r?.events?.[end] - r?.events?.confirmedAt;
+    const elapsed = (r, end, start = 'confirmedAt') => {
+      const from = r?.events?.[start], to = r?.events?.[end];
+      if (Number.isFinite(from) && Number.isFinite(to)) return to - from;
+    };
     const usable = ms => Number.isFinite(ms) && ms >= 0;
     const cold = elapsed(first, 'fileOpenedAt');
     if (usable(cold)) summary.coldMs = cold;
     const warm = repeated.map(r => elapsed(r, 'fileOpenedAt'));
     if (warm.length === 3 && warm.every(usable)) summary.repeatMs = median(warm);
-    const ready = short.map(r => elapsed(r, 'firstReadyAt'));
-    // Nearest-rank P95 over four independent short jobs is their maximum.
-    if (ready.length === 4 && ready.every(usable)) summary.firstReadyP95Ms = Math.max(...ready);
+    if (short.length === 4 && [0, 1, 2, 3].every(run => short.some(r => r.run === run))) {
+      // Nearest-rank P95 over four independent short jobs is their maximum.
+      const ready = short.map(r => elapsed(r, 'firstReadyAt'));
+      if (ready.every(usable)) summary.firstReadyP95Ms = Math.max(...ready);
+      const delivery = short.map(r => {
+        const tail = r.timing.encoderTailMs;
+        const file = elapsed(r, 'fileOpenedAt', 'encoderExitedAt');
+        if (usable(tail) && usable(file)) return tail + file;
+      });
+      if (delivery.every(usable)) summary.lastInputToFileP95Ms = Math.max(...delivery);
+    }
     const long = rows.find(r => r.run === 4 && r.timing?.frames === 900)?.events;
     if (long?.inputFrames === 900 && long.lastInputAt > long.firstInputAt) {
       summary.inputFps = 899000 / (long.lastInputAt - long.firstInputAt);

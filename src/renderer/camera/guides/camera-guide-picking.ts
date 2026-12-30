@@ -1,7 +1,7 @@
 import { type Entity, type Gizmo, Mat4, Ray, Vec3 } from 'playcanvas';
 import type { CameraGuide } from './camera-guides';
 import type { cameraGuideVisuals } from './camera-guide-visuals';
-import type { GuidePoint } from './camera-guide-edit';
+import { isTrajectoryDot, type GuidePoint } from './camera-guide-edit';
 import type { cameraSurfacePicker } from './camera-surface-pick';
 import { shotPlacementPoint, perspectivePlacementBoundaryPoint } from '../../../shared/station-placement';
 import type { Vector3 } from '../../../shared/project';
@@ -40,7 +40,7 @@ export function midpointObscures(marker: GuidePoint, point: ScreenPoint, insert?
 
 export function cameraGuidePicking(
   editor: Entity, canvas: HTMLCanvasElement, visuals: ReturnType<typeof cameraGuideVisuals>,
-  pickSurface: ReturnType<typeof cameraSurfacePicker>
+  pickSurface: ReturnType<typeof cameraSurfacePicker>, hidden?: (x: number, y: number, depth: number) => boolean
 ) {
   const depth = (p: Vec3) => p.clone().sub(editor.getPosition()).dot(editor.forward);
   function project(p: Vector3) {
@@ -60,6 +60,7 @@ export function cameraGuidePicking(
   }
 
   function hitPoint(candidates: CameraGuide[], x: number, y: number): GuideHit | undefined {
+    let surfaceDepth: number | undefined;
     const handles = candidates
       .flatMap(guide => {
         const insert = guide.points.find(marker => marker.insert);
@@ -75,7 +76,16 @@ export function cameraGuidePicking(
           return { guide, target, screen: p, distance: inside && p && !midpointObscures(target, p, insert, midpoint) ? Math.hypot(dx, dy) : Infinity, depth: depth(new Vec3(...target.point)) };
         });
       })
-      .filter((h) => Number.isFinite(h.distance))
+      .filter(h => {
+        if (!Number.isFinite(h.distance)) return false;
+        if (!isTrajectoryDot(h.target)) return true;
+        if (hidden) return !hidden(x, y, h.depth);
+        if (surfaceDepth === undefined) {
+          const surface = pickSurface(pointerRay(x, y));
+          surfaceDepth = surface ? depth(surface.point) + 0.001 : Infinity;
+        }
+        return h.depth <= surfaceDepth;
+      })
       .sort((a, b) => Number(!!b.target.insert) - Number(!!a.target.insert) || a.distance - b.distance || Number(!!b.target.selected) - Number(!!a.target.selected) || a.depth - b.depth);
     const first = handles[0];
     if (first) {
@@ -141,7 +151,8 @@ export function cameraGuidePicking(
               const surface = pickSurface(ray);
               surfaceDepth = surface ? depth(surface.point) + 0.001 : Infinity;
             }
-            if (depth(position) > Math.min(lens.farClip, surfaceDepth)) continue;
+            const pathDepth = depth(position);
+            if (pathDepth > Math.min(lens.farClip, surfaceDepth) || hidden?.(x, y, pathDepth)) continue;
             closest = d;
             best = { guide, index, segment: i - 1, position };
           }

@@ -187,7 +187,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
     observe(canvas) { resize.set(canvas, this.callback); }
     disconnect() {}
   };
-  global.document = { createElement: () => ({
+  global.document = Object.assign(new EventTarget(), { createElement: () => ({
     style: {}, sandbox: { add() {} }, children: [], append(child) { this.children.push(child); },
     remove() { this.removed = true; },
     contentWindow: { postMessage(request) {
@@ -203,7 +203,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
       if (holdPreview && request.frame?.view?.yaw === 20) held.push(reply);
       else queueMicrotask(reply);
     } }
-  }) };
+  }) });
   const canvas = (width, height) => ({ width, height, offsetTop: 0, offsetLeft: 0,
     getBoundingClientRect() { return { left: 0, top: 0, right: this.width, bottom: this.height, width: this.width, height: this.height }; },
     getAttribute() {}, before(element) { this.layer = element; } });
@@ -250,6 +250,58 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
     'orbiting a paused editor only redraws the editor at the same playhead');
   assert.deepEqual(requests.at(-1).objectUpdates, [], 'an editor camera change carries no unchanged object data');
   assert.equal(completed, 1);
+  await t.test('a busy Web editor draws trajectory guides only from completed orbit frames', async () => {
+    const { createWebOverlayCamera } = require('../src/renderer/web-scene/web-editor-camera');
+    const { eye } = require('../dist/node/shared/camera-geometry');
+    const page = canvas(1600, 700);
+    const deviceCanvas = { id: 'guide-camera', width: 1600, height: 700, addEventListener() {} };
+    const app = new pc.AppBase(deviceCanvas);
+    app.init({ graphicsDevice: new pc.NullGraphicsDevice(deviceCanvas), resourceHandlers: [],
+      componentSystems: [pc.CameraComponentSystem] });
+    const orbit = new pc.Entity('Orbit', app);
+    orbit.addComponent('camera', { fov: view.fov });
+    app.root.addChild(orbit);
+    orbit.setPosition(...eye(view));
+    const overlay = createWebOverlayCamera(app, orbit);
+    const shown = [];
+    app.render = () => shown.push({ position: overlay.camera.getPosition().clone(), fov: overlay.camera.camera.fov });
+    let requested = view;
+    const stage = createWebViewport(page, scene.webScene, () => scene, () => requested, () => false,
+      () => undefined, assert.fail, overlay.resize, undefined, frame => overlay.present(frame.view));
+    async function orbitTo(yaw) {
+      requested = { ...view, yaw, fov: 35 };
+      orbit.setPosition(...eye(requested));
+      stage.invalidate();
+      await wait();
+      return orbit.getPosition().clone();
+    }
+    try {
+      await page.layer.children[0].onload();
+      stage.invalidate();
+      await wait();
+      assert.deepEqual(app.systems.camera.cameras, [overlay.camera.camera], 'Only the displayed pose renders the guides');
+      assert.equal(shown.length, 1);
+      holdPreview = true;
+      const pendingPosition = await orbitTo(20);
+      await orbitTo(27);
+      const finalPosition = await orbitTo(42);
+      assert.equal(held.length, 1);
+      assert.equal(shown.length, 1, 'Dragging ahead of the page keeps the previous trajectory projection');
+      assert.ok(overlay.camera.getPosition().equals(shown[0].position));
+      assert.equal(overlay.camera.camera.fov, shown[0].fov, 'A queued lens change must wait with its pose');
+      held.shift()();
+      await wait();
+      assert.deepEqual(shown.slice(1).map(f => f.position), [pendingPosition, finalPosition],
+        'Draw the acknowledged intermediate view, then the last view requested before release');
+      const expectedFov = Math.atan(Math.tan(35 * Math.PI / 360) * 7 / 9) * 360 / Math.PI;
+      assert.ok(shown.slice(1).every(f => Math.abs(f.fov - expectedFov) < 1e-6), 'Crop the acknowledged lens to the editor');
+      assert.ok(orbit.getPosition().equals(finalPosition), 'Frame replies preserve accumulated orbit input');
+    } finally {
+      holdPreview = false;
+      stage.destroy();
+      app.destroy();
+    }
+  });
   assert.equal(viewport.snapshot().editor.selectedId, 'lamp');
   assert.deepEqual([editor.layer.style.width, editor.layer.style.height, editor.layer.style.left, editor.layer.style.top],
     ['1280px', '720px', '-240px', '0px']);
@@ -891,12 +943,16 @@ test('dragging a selected canvas binding writes pixels or a planar key at the pl
   emit('pointerup', 40);
   await new Promise(setImmediate);
   assert.deepEqual(calls.pop().webChanges, [{ objectId: 'caption', canvas: { position: [60, 50] } }]);
+  assert.deepEqual(drag.pose().canvas.position, [60, 50], 'the release pose stays visible after IPC resolves but before the scene arrives');
+  scene.revision++;
+  assert.equal(drag.pose(), undefined, 'the new project revision takes over rendering');
   const original = { ...pose, timeMs: 0 };
   scene.cinematography.canvas = { objects: [{ id: 'caption', keys: [original] }] };
   emit('pointerdown', 0);
   emit('pointerup', 40);
   await new Promise(setImmediate);
   assert.deepEqual(calls.pop().cinematography.canvas.objects[0].keys, [original, { ...original, timeMs: 500, position: [60, 50] }]);
+  scene.revision++;
   emit('pointerdown', 0);
   scene.revision++;
   emit('pointerup', 40);
@@ -929,16 +985,76 @@ test('canvas rotation and scale grips pivot at the displayed selection and keep 
   element.dispatchEvent(pointer('pointerup', 60, 100));
   await new Promise(setImmediate);
   assert.deepEqual(calls.pop().webChanges, [{ objectId: 'lamp', canvas: { rotation: 105 } }]);
+  scene.revision++;
   const key = { timeMs: 0, position: base.position, scale: base.scale, rotation: base.rotation };
   scene.cinematography.canvas = { objects: [{ id: 'lamp', keys: [key] }] };
   drag.press(pointer('pointerdown', 80, 80), 'scale');
   element.dispatchEvent(pointer('pointerup', 90, 80));
   await new Promise(setImmediate);
   assert.deepEqual(calls.pop().cinematography.canvas.objects[0].keys, [key, { ...key, timeMs: 500, scale: [1.5, 3] }]);
+  scene.revision++;
   drag.press(pointer('pointerdown', 80, 80), 'rotate');
   element.dispatchEvent(pointer('pointercancel', 60, 100));
   element.dispatchEvent(pointer('pointerup', 60, 100));
   assert.equal(calls.length, 0);
+});
+
+test('planar rotation keeps the grabbed box and its grips around the rendered center through release', async t => {
+  const { bindCanvasDrag } = require('../src/renderer/web-scene/web-canvas-drag');
+  const { canvasHandleBox, webTransformHandles } = require('../src/renderer/web-scene/web-transform-handles');
+  const scene = project();
+  scene.webScene.cameraSpace = '2d';
+  const rect = { left: 10, top: 40, width: 80, height: 20 };
+  const updatedRect = { left: 40, top: 10, width: 20, height: 80 };
+  const canvas = Object.assign(new EventTarget(), { offsetLeft: 6, offsetTop: 8, after(box) { this.box = box; },
+    setPointerCapture() {}, hasPointerCapture: () => false, getBoundingClientRect: () => ({ left: 0, top: 0 }) });
+  global.document = { createElement: () => ({ style: {}, dataset: {}, append() {}, remove() {} }) };
+  let saved, failSave = false, errors = 0;
+  global.window = Object.assign(new EventTarget(), { studio: { async saveCinematography(edit) {
+    if (failSave) throw new Error('Save failed');
+    saved = edit.cinematography;
+  } } });
+  const handles = webTransformHandles(canvas, {}, () => {});
+  const drag = bindCanvasDrag(canvas, { project: () => scene, editable: () => true, time: () => 0, hit: () => 'lamp',
+    rect: () => rect, pixelsPerUnit: () => 1, pageScale: () => 2, redraw() {}, error() { errors++; },
+    plane: async () => ({ normal: 2, winding: -1 }) });
+  t.after(() => { handles.destroy(); drag.dispose(); delete global.document; delete global.window; });
+  function pointer(type, x, y) {
+    return Object.assign(new Event(type), { button: 0, pointerId: 1, isPrimary: true, clientX: x, clientY: y });
+  }
+  drag.press(pointer('pointerdown', 90, 40), 'rotate');
+  canvas.dispatchEvent(pointer('pointermove', 60, 90));
+  await new Promise(setImmediate);
+  const draft = drag.pose();
+  assert.deepEqual(draft.rotation.slice(0, 2), [0, 0]);
+  assert.ok(Math.abs(draft.rotation[2] + 90) < 1e-9, 'a clockwise quarter turn uses the projected screen winding');
+  const box = drag.legacyBox(draft, 0, scene.revision);
+  assert.deepEqual(box, { width: 80, height: 20, rotation: -draft.rotation[2] });
+  handles.update(updatedRect, true, box);
+  assert.deepEqual(canvas.box.style, { left: '16px', top: '48px', width: '80px', height: '20px', transform: `rotate(${box.rotation}deg)` });
+  const local = canvasHandleBox({ size: [40, 20], scale: [2, 1], rotation: 90 }, updatedRect);
+  assert.ok(Math.abs(local.width - 80) < 1e-9 && Math.abs(local.height - 20) < 1e-9);
+  assert.equal(local.rotation, 90);
+  assert.equal(canvasHandleBox({ size: [40, 20], scale: [2, 1], rotation: 90 }, rect), undefined,
+    'custom bounds with a different shape retain the page outline');
+
+  canvas.dispatchEvent(pointer('pointerup', 60, 90));
+  await new Promise(setImmediate);
+  assert.deepEqual(drag.pose().rotation, draft.rotation);
+  scene.cinematography = saved;
+  scene.revision++;
+  const rendered = webFrame(scene, 0).objects[0];
+  assert.equal(drag.pose(), undefined);
+  assert.deepEqual(drag.legacyBox(rendered, 0, scene.revision), box, 'the saved frame keeps the grips at their release angle');
+  assert.equal(drag.legacyBox(rendered, 500, scene.revision), undefined);
+
+  failSave = true;
+  drag.press(pointer('pointerdown', 60, 90), 'rotate');
+  canvas.dispatchEvent(pointer('pointerup', 10, 60));
+  await new Promise(setImmediate);
+  assert.equal(errors, 1);
+  assert.equal(drag.pose(), undefined, 'a rejected save immediately restores the committed pose');
+  assert.deepEqual(drag.legacyBox(rendered, 0, scene.revision), box);
 });
 
 test('legacy planar editing measures the page axes at the current frame and preserves depth', async () => {
@@ -981,6 +1097,7 @@ test('a quick planar drag waits for the page pick and commits at release even af
     emit('pointermove', 99, 99);
     resolveHit(id);
     await new Promise(setImmediate);
+    scene.revision++;
   }
   assert.deepEqual(pans, [[40, 20]], 'an empty corner of the selection pans the page');
   assert.equal(calls.length, 1);
@@ -988,4 +1105,44 @@ test('a quick planar drag waits for the page pick and commits at release even af
   assert.deepEqual(track.keys.find(k => k.time === 1000).position, [before[0]+2, before[1]-1, before[2]]);
   assert.deepEqual(track.clips, scene.cinematography.objects[0].clips);
   assert.deepEqual(track.keys.filter(k => k.time !== 1000), scene.cinematography.objects[0].keys);
+});
+
+test('trajectory picking and the Web line material use the cropped depth of the displayed editor frame', () => {
+  const { webGuideOcclusion } = require('../src/renderer/web-scene/web-guide-occlusion');
+  const { createWebOverlayCamera } = require('../src/renderer/web-scene/web-editor-camera');
+  const canvas = { id: 'trajectory-depth', width: 400, height: 200, clientWidth: 200, clientHeight: 100, addEventListener() {} };
+  const app = new pc.AppBase(canvas);
+  app.init({ graphicsDevice: new pc.NullGraphicsDevice(canvas), resourceHandlers: [],
+    componentSystems: [pc.CameraComponentSystem] });
+  const guides = webGuideOcclusion(app.graphicsDevice, canvas);
+  const ribbons = new pc.WideLineRenderer(app);
+  const orbit = new pc.Entity('Orbit', app);
+  orbit.addComponent('camera');
+  app.root.addChild(orbit);
+  const overlay = createWebOverlayCamera(app, orbit);
+  const view = { yaw: 0, pitch: 0, target: [0, 0, 0], distance: 8 };
+  const frames = [];
+  app.render = () => frames.push(guides.hidden(100, 24, 6));
+  try {
+    guides.attach(ribbons.material);
+    guides.layout({ left: 0, top: -50, width: 200, height: 200 });
+    const samples = new Float32Array(16);
+    samples[6] = 0.2;
+    const map = { width: 4, height: 4, samples };
+    overlay.present(view, guides.update(map));
+    assert.ok(guides.hidden(100, 24, 6), 'The foreground surface hides the guide behind it');
+    assert.equal(guides.hidden(100, 24, 4), false, 'A closer guide remains visible and pickable');
+    assert.equal(guides.hidden(48, 24, 6), false, 'Visible pixels outside the silhouette stay pickable');
+    assert.equal(guides.hidden(100, 75, 6), false, 'The depth mask uses a top-left origin through the crop');
+    const shader = ribbons.material.shaderDesc.fragmentGLSL;
+    assert.match(shader, /gl_FragCoord\.w/, 'Use perspective fragment depth across the width of lines and round caps');
+    assert.equal(ribbons.material.getParameter('guideDepthMap').data.width, 4);
+    overlay.present(view, guides.update(undefined));
+    assert.deepEqual(frames, [true, false], 'Removing the occluder redraws the static camera and clears its old mask');
+    assert.equal(ribbons.material.getParameter('guideDepthMap').data.width, 1);
+  } finally {
+    ribbons.destroy();
+    guides.destroy();
+    app.destroy();
+  }
 });

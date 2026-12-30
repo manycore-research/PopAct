@@ -248,3 +248,57 @@ test('a page samples edited trails and contact at arbitrary times after two reti
   assert.equal(messages.filter(message => message.poseHistory).length, 3, 'refresh once per edit, including a same-revision track preview');
   session.close();
 });
+
+test('the Web editor samples the drawn silhouette and keeps its depth out of shooting frames', async () => {
+  const { webDocument } = require('../dist/node/web-sdk');
+  const { webReply } = require('../dist/node/shared/web-scene-protocol');
+  const replies = [], listeners = {};
+  const parent = { postMessage: reply => replies.push(structuredClone(reply)) };
+  const window = { parent, addEventListener: (name, fn) => { listeners[name] = fn; } };
+  const script = webDocument('', 'seekable').slice('<script>'.length, -'</script>'.length);
+  vm.runInNewContext(script, { window, document: { fonts: { ready: Promise.resolve() } }, innerWidth: 32, innerHeight: 16 });
+  let pickCount = 0, drawn = false, nativeDepth;
+  window.PopAct.register({
+    async renderAt() { await Promise.resolve(); drawn = true; },
+    bounds() { return [0, 0, 1, 1]; },
+    pick(u, v) {
+      assert.ok(drawn, 'The mask must sample after the page has finished rendering');
+      pickCount++;
+      return u < 0.5 && v > 0.25 ? 'panel' : null;
+    },
+    guideDepth() { return nativeDepth; }
+  });
+  listeners.load();
+  let requestId = 0;
+  const send = (type, frame) => listeners.message({ source: parent, data: { version: 1, session: 's',
+    realtime: true, requestId: ++requestId, type, frame } });
+  await send('scene.init');
+  const object = { objectId: 'panel', visible: true, position: [0, 0, 0], scale: [1, 1, 1],
+    rotation: [0, 90, 0], size: [2, 4, 6] };
+  const frame = { timeMs: 0, revision: 1, objects: [object, { ...object, objectId: 'other' }], actions: [],
+    camera: 'studio', view: { yaw: 0, pitch: 0, target: [0, 0, 0], distance: 8, fov: 45 } };
+  await send('frame.render', frame);
+  assert.equal(pickCount, 0, 'A shooting frame must not query the editor silhouette');
+  drawn = false;
+  await send('frame.render', { ...frame, guideDepth: true });
+  const map = webReply.parse(replies.at(-1)).guideDepth;
+  assert.equal(pickCount, 32 * 16, 'Overlapping object bounds share a single pick per pixel');
+  assert.ok(Math.abs(map.samples[8 * 32 + 15] - 1 / 7) < 1e-6, 'Use the front of the rotated object along the camera axis');
+  assert.equal(map.samples[8 * 32 + 16], 0, 'The opening inside the bounds shows the trajectory');
+  assert.equal(map.samples[15], 0, 'The top row of the silhouette stays at the top');
+  nativeDepth = { width: 1, height: 1, samples: new Float32Array([0.25]) };
+  await send('frame.render', { ...frame, guideDepth: true });
+  assert.deepEqual(webReply.parse(replies.at(-1)).guideDepth, nativeDepth, 'An adapter can return exact fragment depth');
+  assert.equal(pickCount, 512, 'Exact depth needs no silhouette sampling');
+});
+
+test('legacy depth sampling bounds scene picks on a full-screen object', () => {
+  const { sampleGuideDepth } = require('../dist/node/web-sdk/guide-depth');
+  const object = { objectId: 'panel', visible: true, position: [0, 0, 0], scale: [1, 1, 1],
+    rotation: [0, 0, 0], size: [1, 1, 1] };
+  const frame = { objects: [object], view: { target: [0, 0, 0], yaw: 0, pitch: 0, distance: 5 } };
+  let picks = 0;
+  const depth = sampleGuideDepth(frame, 1920, 1080, () => [0, 0, 1, 1], () => { picks++; return 'panel'; });
+  assert.ok(depth && depth.samples.length === picks);
+  assert.ok(picks <= 1024, 'A fully covered viewport stays within the per-frame raycast budget');
+});

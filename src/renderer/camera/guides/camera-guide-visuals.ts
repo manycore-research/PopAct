@@ -27,6 +27,9 @@ import { cameraPalette } from '../../../shared/camera-palette';
 import type { CameraGuide, GuideCameraView } from './camera-guides';
 import { cameraSurfacePicker } from './camera-surface-pick';
 import { motionGuideColors } from './motion-guide-colors';
+import type { WebGuideOcclusion } from '../../web-scene/web-guide-occlusion';
+import { isTrajectoryDot, type GuidePoint } from './camera-guide-edit';
+import { midpointObscures } from './camera-guide-picking';
 
 // The film set shades the mesh in view space before tinting its material luminance.
 function cameraMaterial() {
@@ -127,7 +130,7 @@ function fitCameraModel(model: Entity, editor: Entity) {
   return bounds(scale);
 }
 
-export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
+export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity, occlusion?: WebGuideOcclusion) {
   const canvas = app.graphicsDevice.canvas as HTMLCanvasElement;
   const layer = Gizmo.createLayer(app, 'Editor camera bodies');
   editor.camera!.layers = [...editor.camera!.layers, layer.id];
@@ -137,8 +140,30 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
     return new Vec3(0.12 * Math.cos(angle), 0, 0.12 * Math.sin(angle));
   });
   bodyMaterial.cull = CULLFACE_NONE;
+  // Keep the insertion handle clear before the ribbon batch uploads its instance widths.
+  const suppressed = new Set<GuidePoint>();
+  let insertHandles: { insert: GuidePoint; points: GuidePoint[] }[] = [];
+  const syncInsert = app.on('prerender', () => {
+    for (const { insert, points } of insertHandles) {
+      const lens = editor.camera!;
+      const world = new Vec3(...insert.point);
+      const distance = world.clone().sub(editor.getPosition()).dot(editor.forward);
+      const midpoint = distance >= lens.nearClip && distance <= lens.farClip ? lens.worldToScreen(world) : undefined;
+      for (const point of points) {
+        const line = dots.get(point);
+        if (!line) continue;
+        const hide = midpointObscures(point, lens.worldToScreen(new Vec3(...point.point)), insert, midpoint);
+        if (hide === suppressed.has(point)) continue;
+        if (hide) suppressed.add(point);
+        else suppressed.delete(point);
+        sizeDot(point, line);
+      }
+    }
+  });
   const ribbons = new WideLineRenderer(app);
   ribbons.depthWrite = false;
+  occlusion?.attach(ribbons.material);
+  const dots = new Map<GuidePoint, WideLine>();
   let previewRibbons: WideLineRenderer | undefined;
   function previewBatch() {
     if (previewRibbons) return previewRibbons;
@@ -151,6 +176,7 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
         '\n#undef main\nvoid main(void) { drawRibbon(); gl_FragColor.a = 0.5; }',
       fragmentWGSL: undefined };
     material.blendType = BLEND_NORMAL;
+    occlusion?.attach(material);
     return previewRibbons;
   }
   const asset = new Asset('Shooting camera', 'container', { url: cameraModelUrl });
@@ -167,6 +193,10 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
   let guides: CameraGuide[] = [];
   let hovered: string | undefined;
   let ratio = 1;
+  function sizeDot(point: GuidePoint, line: WideLine) {
+    const radius = point.station ? (hovered === point.id ? 6 : 5) : (point.selected ? 9 : 8);
+    line.setWidths(suppressed.has(point) ? 0 : 2 * radius * ratio);
+  }
   function stylePaths(g: CameraGuide) {
     g.paths.forEach((points, index) => {
       const path = paths.get(points);
@@ -196,6 +226,7 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
     if (ratio !== nextRatio) {
       ratio = nextRatio;
       guides.forEach(stylePaths);
+      for (const [point, line] of dots) sizeDot(point, line);
       app.renderNextFrame = true;
     }
   });
@@ -237,6 +268,29 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
   }
   function update(next: CameraGuide[]) {
     guides = next;
+    insertHandles = next.flatMap(g => {
+      const insert = g.points.find(point => point.insert);
+      return insert?.clipId ? [{ insert, points: g.points.filter(point => point.clipId === insert.clipId && !point.station && isTrajectoryDot(point)) }] : [];
+    });
+    for (const point of suppressed) {
+      suppressed.delete(point);
+      sizeDot(point, dots.get(point)!);
+    }
+    const markers = new Set(next.flatMap(g => g.points.filter(isTrajectoryDot)));
+    for (const [point, line] of dots) {
+      if (markers.has(point)) continue;
+      ribbons.remove(line);
+      dots.delete(point);
+    }
+    for (const point of markers) {
+      if (dots.has(point)) continue;
+      // Round caps on a zero-length ribbon form a screen-sized dot at the key depth.
+      const line = new WideLine().set([...point.point, ...point.point], point.active || point.selected ? pathActive : pathInactive);
+      line.cap = LINECAP_ROUND;
+      sizeDot(point, line);
+      ribbons.add(line);
+      dots.set(point, line);
+    }
     cameraGuides.clear();
     const ids = new Set(next.map((g) => g.id));
     for (const [id, model] of models)
@@ -299,6 +353,7 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
       if (hovered === id) return;
       const old = hovered;
       hovered = id;
+      for (const [point, line] of dots) if (point.station && (point.id === old || point.id === id)) sizeDot(point, line);
       for (const g of guides) {
         stylePaths(g);
         if (g.id !== id && g.id !== old) continue;
@@ -349,6 +404,7 @@ export function cameraGuideVisuals(app: AppBase, editor: Entity, root: Entity) {
     },
     destroy() {
       syncWidth.off();
+      syncInsert.off();
       asset.off();
       root.destroy();
       app.assets.remove(asset);

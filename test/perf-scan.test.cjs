@@ -1,8 +1,11 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const { select } = require('../.agents/skills/studio-perf-scan/scripts/rules.cjs');
 const { summarize } = require('../.agents/skills/studio-perf-scan/scripts/benchmark.cjs');
-const { compare, conclude } = require('../.agents/skills/studio-perf-scan/scripts/report.cjs');
+const { compare, conclude, save } = require('../.agents/skills/studio-perf-scan/scripts/report.cjs');
 
 test('selects exclusive and shared cases, with a conservative default for unknown paths', () => {
   assert.deepEqual(select(['src/desktop/video-encoder.ts']).cases, ['export']);
@@ -17,7 +20,7 @@ test('selects exclusive and shared cases, with a conservative default for unknow
 function exportRun(renderTime, captureTime = 4) {
   const rows = [1100, 260, 240, 250].map((totalMs, run) => ({
     totalMs: totalMs - 7, run,
-    events: { confirmedAt: 100, fileOpenedAt: 100 + totalMs, firstReadyAt: 110 + run },
+    events: { confirmedAt: 100, fileOpenedAt: 100 + totalMs, firstReadyAt: 110 + run, encoderExitedAt: 100 + totalMs - 30 },
     timing: { frames: 30, encoderTailMs: 20, encoderPipelineMs: 200,
       perFrame: { renderMs: { p50: renderTime / 2, p95: renderTime }, captureMs: { p50: captureTime / 2, p95: captureTime } } }
   }));
@@ -48,6 +51,47 @@ test('both delta limits must be exceeded, and a candidate threshold stays adviso
   assert.equal(first.comparison.status, '提醒');
   assert.equal(conclude([first, result(14)]), '提醒（复测仍超线）');
   assert.equal(conclude([first, result(10)]), '通过（首次超线未复现）');
+});
+
+test('delivery P95 uses paired timestamps from all four short jobs and includes the two-second boundary', () => {
+  const head = exportRun(10);
+  const rows = structuredClone(head.rows);
+  const events = rows[0].events;
+  events.fileOpenedAt = events.encoderExitedAt + 1980;
+  rows[1].timing.encoderTailMs = 1970;
+  const compareDelivery = () => compare('export', head, { ...head, summary: summarize('export', rows) });
+  const value = result => result.values.find(sample => sample.key === 'lastInputToFileP95Ms');
+  assert.equal(value(compareDelivery()).current, 2000);
+  assert.equal(compareDelivery().status, '通过');
+  events.fileOpenedAt++;
+  assert.equal(compareDelivery().status, '提醒');
+  for (const invalid of [undefined, null, events.fileOpenedAt + 1]) {
+    events.encoderExitedAt = invalid;
+    assert.ok(value(compareDelivery()).missing);
+    assert.equal(compareDelivery().status, '扫描未完成');
+  }
+  events.encoderExitedAt = head.rows[0].events.encoderExitedAt;
+  delete rows[0].timing.encoderTailMs;
+  assert.ok(value(compareDelivery()).missing);
+  assert.equal(summarize('export', head.rows.slice(1)).lastInputToFileP95Ms, undefined);
+  assert.equal(summarize('export', [head.rows[1], ...head.rows.slice(1)]).lastInputToFileP95Ms, undefined);
+});
+
+test('reports thresholds and conclusions separately for each statistic, including record-only and missing data', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'perf-report-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const head = exportRun(10), candidate = exportRun(10);
+  delete candidate.summary.repeatMs;
+  const comparison = compare('export', head, candidate);
+  const suite = { status: comparison.status, rounds: [{ head, candidate, comparison }] };
+  save(dir, { status: suite.status, scope: '暂存快照', results: { export: suite } });
+  const md = fs.readFileSync(path.join(dir, 'report.md'), 'utf8');
+  assert.match(md, /规范阈值 \| HEAD \| 本次值 \| 结论/);
+  assert.match(md, /末帧送完 → 成片可用 合计 P95 \| 候选值 ≤ 2000 ms \| 50 ms \| 50 ms \| ✅通过/);
+  assert.match(md, /短片重复导出完成耗时 \| 无阈值 \| 250 ms \| — \| 待补采样/);
+  assert.match(md, /单帧渲染耗时 P50 \| 无阈值 \| 5 ms \| 5 ms \| 仅记录/);
+  assert.match(md, /编码器退出 \| 无阈值 \| 20 ms \| 20 ms \| 仅记录/);
+  assert.doesNotMatch(md, /无阈值[^\n]*通过/);
 });
 
 test('separates baseline failures, correctness failures and incomparable runs', () => {

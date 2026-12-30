@@ -31,6 +31,9 @@ function exportTrace(ipcMain, win) {
     child.once('spawn', () => {
       if (!run || !child.spawnargs.includes('image2pipe') || !child.spawnargs.includes('pipe:0')) return;
       const trace = run;
+      child.once('close', code => {
+        if (code === 0) trace.encoderExitedAt = performance.now();
+      });
       const write = child.stdin.write;
       child.stdin.write = function(chunk, ...args) {
         const at = performance.now();
@@ -51,7 +54,8 @@ function exportTrace(ipcMain, win) {
     result(expectedFrames) {
       assert.equal(run.inputFrames, expectedFrames, 'Expected one encoder input write per decoded frame');
       assert.ok(run.confirmedAt <= run.firstReadyAt && run.firstReadyAt <= run.firstInputAt &&
-        run.firstInputAt < run.lastInputAt && run.lastInputAt <= run.fileOpenedAt, 'Invalid export event order');
+        run.firstInputAt < run.lastInputAt && run.lastInputAt <= run.encoderExitedAt &&
+        run.encoderExitedAt <= run.fileOpenedAt, 'Invalid export event order');
       return { ...run, jobId: finalJob.id };
     },
     close() {
