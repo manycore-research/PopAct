@@ -29,6 +29,35 @@ function sample(project, time) {
   };
 }
 
+test('v2 custom areas extension round trips independently of the editable areas', async t => {
+  const path = await filename(t);
+  const file = encodeScene(characterAnimation());
+  const custom = { layout: ['north', 42], metadata: null };
+  file.extensions = { ...file.extensions, areas: custom, fileExtensions: 'previous extension', other: false };
+  await writeFile(path, JSON.stringify(file));
+  const legacy = await loadProject(path);
+  assert.equal(legacy.areas, undefined);
+  await saveProject(path, legacy);
+  assert.deepEqual(JSON.parse(await readFile(path, 'utf8')).extensions.areas, custom);
+  const areas = [{ id: 'room', name: 'Room' }];
+  const edited = { ...await loadProject(path), areas };
+  edited.modeling.objects[0].areaId = 'room';
+  await saveProject(path, edited);
+  const encoded = JSON.parse(await readFile(path, 'utf8'));
+  assert.deepEqual(encoded.extensions.areas, custom);
+  assert.equal(encoded.extensions.fileExtensions, 'previous extension');
+  assert.equal(encoded.extensions.other, false);
+  assert.deepEqual(encoded.scenes[encoded.activeScene].areas, areas);
+  const reopened = await loadProject(path);
+  assert.deepEqual(reopened.areas, areas);
+  assert.equal(reopened.modeling.objects[0].areaId, 'room');
+
+  const v1 = { ...characterAnimation(), fileExtensions: 'older application data' };
+  await writeFile(path, JSON.stringify(v1));
+  await saveProject(path, await loadProject(path));
+  assert.equal(JSON.parse(await readFile(path, 'utf8')).extensions.fileExtensions, v1.fileExtensions);
+});
+
 test('v2 binds camera, trajectory and joint actions across cuts, gaps and retimed motion', async t => {
   const path = await filename(t);
   const scene = characterAnimation();

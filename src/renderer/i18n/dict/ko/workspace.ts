@@ -1,6 +1,17 @@
 import type { Dictionary } from '../../locale';
 
 export default {
+  "objectList.unassigned": "미지정 구역",
+  "objectList.tab": "장면 객체",
+  "objectList.properties": "객체 속성",
+  "objectList.count": "객체 / {count}",
+  "objectList.restore": "모두 표시",
+  "objectList.inherited": "{name}와 함께 숨겨짐",
+  "objectList.invisible": "장면에서 보이지 않음",
+  "objectList.focus": "{name}에 초점 맞추기",
+  "objectList.hide": "{name} 숨기기",
+  "objectList.show": "{name} 표시",
+  "objectList.noBounds": "이 객체의 범위를 찾을 수 없습니다",
   "web.check": "내보내기 검사",
   "web.visual": "화면",
   "web.editable": "편집",

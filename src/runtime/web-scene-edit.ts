@@ -1,3 +1,4 @@
+import { hierarchyError, promoteAfterRemoval } from '../shared/object-hierarchy';
 import { Script } from 'node:vm';
 import { webAssets } from './web-resources';
 import { applyWebOverrides } from './web-scene-state';
@@ -32,6 +33,12 @@ function editContentObjects(scene: NonNullable<StudioProject['webScene']>, edit:
     if (!objects.get(id)?.content) throw new Error('Change Web bindings in the source document.');
     objects.delete(id);
   }
+  if (edit.removeObjects?.length) {
+    const promote = promoteAfterRemoval(scene.objects, new Set(edit.removeObjects));
+    for (const [id, object] of objects) {
+      if (object.content) objects.set(id, promote(object));
+    }
+  }
   for (const addition of edit.addWebObjects ?? []) {
     if (objects.has(addition.objectId) || edit.removeObjects?.includes(addition.objectId))
       throw new Error('Duplicate Web object ID: ' + addition.objectId);
@@ -44,7 +51,12 @@ function editContentObjects(scene: NonNullable<StudioProject['webScene']>, edit:
     if (!object?.content) throw new Error('Content replacement requires an added Web object: ' + objectId);
     objects.set(objectId, { ...object, content, size: contentSize(content) });
   }
-  return webScene.parse({ ...scene, objects: [...objects.values()] });
+  const updated = webScene.parse({ ...scene, objects: [...objects.values()] });
+  if (edit.addWebObjects) {
+    const error = hierarchyError(updated.objects, new Set(scene.objects.map(o => o.objectId)));
+    if (error) throw new Error(error);
+  }
+  return updated;
 }
 
 export function applyWebEdit(project: StudioProject, edit: Partial<SceneEdit>) {
@@ -109,6 +121,8 @@ export function bindWebPlacements(project: StudioProject, input: NonNullable<Sce
     const object = objects.get(objectId);
     if (!object?.assetId || !assets.get(object.assetId)?.equals(bytes))
       throw new Error('Web binding must use the selected local GLB: ' + objectId);
+    if (instances[index].objectId || instances[index].parentId || instances[index].areaId || instances[index].frontDirection)
+      throw new Error('Declare the Web object ID, parent and front in its source binding.');
     const { position, rotation, scale } = instances[index];
     return { objectId, position, rotation: rotation ?? object.rotation, scale: scale ?? object.scale };
   });

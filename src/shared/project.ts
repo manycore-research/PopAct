@@ -46,6 +46,9 @@ export interface BlenderExportState {
 }
 
 export interface SceneBox {
+  areaId?: string;
+  parentId?: string;
+  frontDirection?: Vector3;
   objectId?: string; // Older project files acquire IDs when first opened.
   name: string;
   position: Vector3;
@@ -57,6 +60,9 @@ export interface SceneBox {
 export type ProjectTemplate = 'empty';
 
 export interface IslandObject {
+  areaId?: string;
+  parentId?: string;
+  frontDirection?: Vector3;
   objectId: string;
   asset: 'beach-chair';
   name: string;
@@ -73,6 +79,9 @@ export interface IslandScene {
 
 // Editable scene projection used by the renderer and MCP. The persisted v2 schema is SceneFile.
 export interface StudioProject {
+  /** Opaque v2 extension values whose names also occur on the editable projection. */
+  fileExtensions?: { areas?: unknown; fileExtensions?: unknown };
+  areas?: import('./object-hierarchy').SceneArea[];
   webScene?: import('./web-scene').WebScene;
   /** Private source retained in the saved project, omitted from editor broadcasts and MCP. */
   webSource?: string;

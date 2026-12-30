@@ -10,16 +10,18 @@ export type Table<T> = Record<string, T>;
 type Material = { baseColor: string; surface?: ModelPart['material'] };
 export type Mesh = Exclude<ModelGeometry, { kind: 'primitive' }> | { kind: 'primitive'; form: 'box' | 'sphere' | 'cylinder' };
 export type Surface = { data: string; material: string; scale?: Vector3 };
+type ObjectMetadata = { areaId?: string; parentObject?: string; frontDirection?: Vector3 };
 export type Block =
-  | ({ type: 'MESH'; rotation?: Vector3; name: string; location: Vector3 } & Surface)
+  | ({ type: 'MESH'; rotation?: Vector3; name: string; location: Vector3 } & Surface & ObjectMetadata)
   | ({ type: 'PART'; name: string; parent: string; anchor: 'origin' | 'tip'; decal?: ModelPart['decal']; location?: Vector3; rotation?: Vector3 } & Surface)
-  | { type: 'EMPTY'; characterBinding?: ModelObject['characterBinding']; staticPoses?: ModelObject['staticPoses']; scale?: Vector3; name: string; role?: ModelObject['role']; smokeEmitter?: ModelObject['smokeEmitter']; particleField?: ModelObject['particleField']; location: Vector3; rotation: Vector3; parts: string[]; actions?: string[] }
-  | { type: 'INSTANCE'; scale?: Vector3; name: string; asset: 'beach-chair'; location: Vector3; rotation: Vector3 }
+  | ObjectMetadata & { type: 'EMPTY'; characterBinding?: ModelObject['characterBinding']; staticPoses?: ModelObject['staticPoses']; scale?: Vector3; name: string; role?: ModelObject['role']; smokeEmitter?: ModelObject['smokeEmitter']; particleField?: ModelObject['particleField']; location: Vector3; rotation: Vector3; parts: string[]; actions?: string[] }
+  | ObjectMetadata & { type: 'INSTANCE'; scale?: Vector3; name: string; asset: 'beach-chair'; location: Vector3; rotation: Vector3 }
   | (Omit<ShootingCamera, 'id' | 'view'> & { type: 'CAMERA'; data: string; location: Vector3;
     rotationQuaternion: [number, number, number, number]; // Component order: W, X, Y, Z
     orbit: Pick<CameraView, 'target' | 'distance' | 'yaw' | 'pitch' | 'up'> });
 type Lens = Omit<CameraView, 'target' | 'distance' | 'yaw' | 'pitch' | 'up'>;
 export type Scene = {
+  areas?: import('./object-hierarchy').SceneArea[];
   collection: string;
   environment: { kind: 'boxes' } | ({ kind: 'island' } & Omit<IslandScene, 'objects'>)
     | ({ kind: 'modeling' } & Omit<ModelScene, 'objects'>);

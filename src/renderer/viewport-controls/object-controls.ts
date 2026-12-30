@@ -71,6 +71,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   let mode: ObjectMode = 'simple';
   let proportional = false;
   let ids: string[] = [], nodes: Entity[] = [];
+  let visibleSelection: Entity[] = [];
   let hover: string | undefined, locked = false, pathEditing = false, saving = false, disposed = false, cleaning = false;
   let light: Softbox | undefined;
   let edit: { operation: TransformOperation; revision: number; ids: string[]; nodes: Pose[]; pivot: Pose } | undefined;
@@ -82,10 +83,14 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   const unavailable = () => locked || pathEditing || options.project()?.generating;
   const supportPicker = cameraSurfacePicker(() => Array.from(options.subjects()).filter(entity => !nodes.includes(entity)));
 
+  let inspectionId: string | undefined;
   let reference: ReferenceTarget | undefined;
   function refreshOutline() {
     outline.removeAllEntities();
-    if (!unavailable()) {
+    if (options.project()?.generating) {
+      const inspected = inspectionId && options.entity(inspectionId);
+      if (inspected && inspected.enabled) outline.addEntity(inspected, selectedColor);
+    } else if (!unavailable()) {
       const hovered = hover && options.entity(hover);
       const part = reference?.ownerId && (reference.kind === 'part' || reference.kind === 'node')
         ? { objectId: reference.ownerId, part: reference.id } : undefined;
@@ -100,8 +105,8 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
         const whole = reference.kind === 'object' && options.entity(reference.id);
         if (whole) outline.addEntity(whole, hoverColor);
       } else {
-        if (hovered && !nodes.includes(hovered) && hover !== options.project().selectedMaterial?.objectId) outline.addEntity(hovered, hoverColor);
-        for (const entity of nodes) outline.addEntity(entity, selectedColor);
+        if (hovered && !visibleSelection.includes(hovered) && hover !== options.project().selectedMaterial?.objectId) outline.addEntity(hovered, hoverColor);
+        for (const entity of visibleSelection) outline.addEntity(entity, selectedColor);
       }
     }
     outline.outlineCameraEntity.enabled = outline.outlinedMeshInstances.size > 0;
@@ -133,15 +138,19 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     if (press && (selection.length !== 1 || selection[0] !== press.objectId || !options.entity(press.objectId))) cancel();
     if (edit && (edit.revision !== project.revision || unavailable() || edit.ids.length !== selection.length ||
         edit.ids.some((id, i) => id !== selection[i] || !options.entity(id)))) cancel();
-    ids = selection.filter(id => options.entity(id));
+    // A transform commits against the full selection, including temporarily hidden members.
+    visibleSelection = selection.map(id => options.entity(id)).filter(entity => entity !== undefined);
+    ids = visibleSelection.length === selection.length ? selection : [];
     if (project.webScene && ids.length) {
       const scene = project.webScene;
-      // A partial transform would not match the selection used by the shared commit command.
-      const editable = scene.cameraSpace !== '2d' && scene.camera === 'studio' && ids.length === selection.length &&
+      const editable = scene.cameraSpace !== '2d' && scene.camera === 'studio' &&
         ids.every(id => scene.objects.some(o => o.objectId === id && o.transform && o.visible));
-      if (!editable) ids = [];
+      if (!editable) {
+        ids = [];
+        visibleSelection = [];
+      }
     }
-    nodes = ids.map(id => options.entity(id)!);
+    nodes = ids.length ? visibleSelection : [];
     light = options.lights && project?.modeling?.softboxes?.find(box => box.objectId === ids[0]);
     updatePivot();
     attach();
@@ -403,6 +412,11 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   });
   return {
     sync, cancel, select, bindInput, clearHover,
+    setInspectionObject(id?: string) {
+      if (disposed || inspectionId === id) return;
+      inspectionId = id;
+      refreshOutline();
+    },
     highlightReference(next?: ReferenceTarget) {
       if (disposed || (reference?.kind === next?.kind && reference?.id === next?.id && reference?.ownerId === next?.ownerId)) return;
       reference = next;
@@ -423,7 +437,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     },
     setToolbar(element: HTMLDivElement | null) { toolbar = element; toolbarOffset.x = toolbarOffset.y = 0; app.renderNextFrame = true; },
     moveToolbar(dx: number, dy: number) { toolbarOffset.x += dx; toolbarOffset.y += dy; app.renderNextFrame = true; },
-    isSelected: (entity: Entity) => nodes.includes(entity),
+    isSelected: (entity: Entity) => visibleSelection.includes(entity),
     configure(next: ObjectMode, disabled: boolean, equalRatio = false) {
       if (next === mode && disabled === locked && proportional === equalRatio) return;
       if (disabled) clicks?.reset();

@@ -78,24 +78,26 @@ test('the first completed build frames the subject once and preserves a manually
     } },
     './weather-particles': {}, './chimney-smoke': {}
   });
+  let drawShot;
   const { openSceneEditor } = loadRenderer('island/editor', {
+    '../viewport/editor-visibility': loadRenderer('viewport/editor-visibility', {}),
     '../agents/agent-references': {}, '../preview/shot-depth-of-field': { setupShotLens: noop },
     '../../shared/camera-targets': {},
     '../../shared/editor-framing': require('../dist/node/shared/editor-framing'),
     './light-transform': {}, './continuous-ground': { createGround: () => ({ apply: noop, destroy: noop }) },
     '../camera/guides/camera-surface-pick': { cameraSurfacePicker: noop },
     '../viewport-controls/object-controls': { objectControls: () => ({
-      bindInput: noop, sync: noop, sceneChanged: noop, cancel: noop, destroy: noop
+      bindInput: noop, sync: noop, sceneChanged: noop, cancel: noop, destroy: noop, clean: read => read()
     }) },
     '../viewport-controls/orbit-drag': loadRenderer('viewport-controls/orbit-drag', {}),
     '../viewport-controls/subject-bounds': subjectBounds,
     '../viewport/animated-objects': { animatedObjects: () => ({ resync: callback => callback() }) },
-    '../camera/guides/camera-guides': { cameraGuides: () => ({ destroy: noop }) },
+    '../camera/guides/camera-guides': { cameraGuides: () => ({ destroy: noop, clean: read => read() }) },
     '../viewport/playcanvas-app': { createViewportApp: () => app, trackViewportSize: noop },
-    '../preview/shot-preview': { createShotPreview: () => ({ invalidate: noop }) },
+    '../preview/shot-preview': { createShotPreview: (_app, _camera, clean) => { drawShot = clean; return { invalidate: noop }; } },
     '../lib/cover-image': {}, './model-object': {},
     '../viewport/placed-assets': { placedAssets: () => ({ ready: true, sync: noop, destroy: noop }) },
-    './studio-softboxes': { studioSoftboxes: () => ({ sync: noop, destroy: noop }) },
+    './studio-softboxes': { studioSoftboxes: () => ({ sync: noop, destroy: noop, withoutModels: read => read() }) },
     './environment': { studioEnvironment: () => ({ apply: noop, setOrbitDistance: noop, destroy: noop }) },
     './editor-objects': objects
   }, { AbortController });
@@ -125,6 +127,13 @@ test('the first completed build frames the subject once and preserves a manually
   assert.deepEqual(structuredClone(editor.readEditorView()), structuredClone(manual));
   editor.sync(edited);
   assert.deepEqual(structuredClone(editor.cameraPort.read()), structuredClone(manual));
+
+  editor.cameraPort.setEditorHidden(new Set(['subject']));
+  assert.equal(editor.cameraPort.objectPoints('subject').length, 0);
+  drawShot(() => assert.ok(editor.cameraPort.objectPoints('subject').length, 'Shooting sees the authored object'));
+  assert.equal(editor.cameraPort.objectPoints('subject').length, 0, 'The editor mask is restored after drawing a shot');
+  editor.cameraPort.setEditorHidden(new Set());
+  assert.ok(editor.cameraPort.objectPoints('subject').length);
 });
 
 function createFramingHarness(t, apply) {

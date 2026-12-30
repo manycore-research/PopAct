@@ -1,3 +1,4 @@
+import { editorVisibility, worldFront } from '../viewport/editor-visibility';
 import { modelReference } from '../agents/agent-references';
 import { setupShotLens } from '../preview/shot-depth-of-field';
 import { sceneTargets, type TargetLookup } from '../../shared/camera-targets';
@@ -89,6 +90,8 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
   });
   const { entities, objectIds, syncObject, syncTransform } = objects;
   let ground: ReturnType<typeof createGround> | undefined;
+  const visibility = editorVisibility(id => entities.get(id));
+  const visibleEntities = () => Array.from(entities.values()).filter(node => node.enabled);
   const actors = animatedObjects((id, part) => part ? objects.part(id, part) : entities.get(id));
   let timelineTime = 0;
   function sampleEnvironment(timeMs: number) {
@@ -127,8 +130,8 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     return modelReference(id, id ? partAt(id, mesh, x, y) : undefined);
   }
   const controls = objectControls(app, camera, canvas, {
-    project: () => latest, entity: id => entities.get(id) ?? (showLights ? rig.panel(id) : undefined),
-    subjects: () => entities.values(), pick,
+    project: () => latest, entity: id => visibility.entity(id) ?? (showLights ? rig.panel(id) : undefined),
+    subjects: visibleEntities, pick,
     lights: {
       previewMove: rig.updatePose,
       transform: (box, entity, operation) => transformedLight(box, entity, operation, Math.round(timelineTime), lightTargets),
@@ -141,6 +144,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     },
     materialAt: (id, x, y) => partAt(id, pickMesh(x, y), x, y),
     materialSurface(selection, subtree) {
+      if (selection && !visibility.entity(selection.objectId)) return;
       const branch = subtree && selection && objects.part(selection.objectId, selection.part);
       if (branch) return branch;
       const modeled = objects.materialSurface(selection);
@@ -151,6 +155,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
   const placed = placedAssets(app, {
     add(id, entity) { entities.set(id, entity); objectIds.set(entity, id); },
     loaded() {
+      visibility.sync();
       controls.sync();
       preview.invalidate();
       fitModels();
@@ -219,6 +224,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
       const trackedParts = new Set(project.cinematography?.objects?.filter(track => track.part).map(track => track.id));
       for (const object of updatedObjects) syncObject(object, trackedParts, attenuationDistance);
     });
+    visibility.sync();
     rig.sync(project.modeling?.softboxes, project.modeling?.pointLightFalloff);
     outdoor?.apply(project.modeling ?? (project.island ? { ...project.island, waterLevel: -0.62 }
       : { hour: 12, cloudCoverage: 0.2 }));
@@ -294,19 +300,19 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     fitted = true;
   }
 
-  const guides = cameraGuides(app, camera, () => entities.values(), entity => objectIds.get(entity), controls, {
-    selected: () => latest?.selectedObjectId ? entities.get(latest.selectedObjectId) ?? rig.panel(latest.selectedObjectId) : undefined,
+  const guides = cameraGuides(app, camera, visibleEntities, entity => objectIds.get(entity), controls, {
+    selected: () => latest?.selectedObjectId ? visibility.entity(latest.selectedObjectId) ?? rig.panel(latest.selectedObjectId) : undefined,
     isSelected: controls.isSelected,
     select(entity) {
       const id = objectIds.get(entity) ?? rig.ids.get(entity);
       if (id) controls.select(id);
     }
-  }, function* () { yield* entities.values(); yield* rig.panels(); });
+  }, function* () { yield* visibleEntities(); yield* rig.panels(); });
   controls.bindInput();
   const preview = createShotPreview(app, camera, withoutGizmos, id => {
     const binding = latest.modeling?.softboxes?.find(box => box.objectId === id)?.meshBinding;
     return entities.get(binding?.objectId ?? id) ?? rig.panel(id);
-  });
+  }, visibility.withAuthoredVisibility);
   const events = new AbortController();
   const listen = { signal: events.signal };
   bindOrbitDrag(canvas, { read: readCamera, apply: applyCamera }, events.signal);
@@ -322,6 +328,9 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
   const viewportSize = trackViewportSize(app, canvas, 1.5);
   app.start();
   function withoutGizmos<T>(read: () => T, showExterior = true) {
+    return visibility.withAuthoredVisibility(() => renderWithoutGizmos(read, showExterior));
+  }
+  function renderWithoutGizmos<T>(read: () => T, showExterior: boolean) {
     const hidden: Entity[] = [];
     if (!showExterior) {
       if (ground?.entity.enabled) hidden.push(ground.entity);
@@ -374,6 +383,16 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
       },
       read: readCamera,
       contentPoints: () => contentCorners(objects.framingEntities(latest)),
+      setEditorHidden(ids: ReadonlySet<string>) {
+        visibility.set(ids);
+        controls.sync();
+        app.renderNextFrame = true;
+      },
+      setInspectionObject: controls.setInspectionObject,
+      hoverObject(id?: string) {
+        controls.highlightReference(id ? { kind: 'object', id } : undefined);
+      },
+      objectFront: (id: string, local: Vector3) => worldFront(entities.get(id), local),
       objectPoints(id: string) {
         const meshLight = latest.modeling?.softboxes?.find(light => light.objectId === id)?.meshBinding;
         const entity = entities.get(meshLight?.objectId ?? id) ?? rig.panel(id);

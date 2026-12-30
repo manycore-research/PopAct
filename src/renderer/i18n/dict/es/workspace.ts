@@ -1,6 +1,17 @@
 import type { Dictionary } from '../../locale';
 
 export default {
+  "objectList.unassigned": "Sin zona asignada",
+  "objectList.tab": "Objetos",
+  "objectList.properties": "Propiedades",
+  "objectList.count": "Objetos / {count}",
+  "objectList.restore": "Mostrar todos",
+  "objectList.inherited": "Oculto con {name}",
+  "objectList.invisible": "Invisible en esta escena",
+  "objectList.focus": "Centrar {name}",
+  "objectList.hide": "Ocultar {name}",
+  "objectList.show": "Mostrar {name}",
+  "objectList.noBounds": "No se puede encuadrar este objeto",
   "web.check": "Revisión de exportación",
   "web.visual": "Aspecto",
   "web.editable": "Edición",

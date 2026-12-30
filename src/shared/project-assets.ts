@@ -1,3 +1,4 @@
+import { objectHierarchyFields, objectParentId } from './object-hierarchy';
 import { savedCloudMaterials } from './cloud-material';
 import { z } from 'zod';
 import { instanceScale, point3 } from './modeling';
@@ -9,6 +10,7 @@ export { instanceScale } from './modeling';
 const resourceId = z.string().regex(/^[a-f0-9]{64}$/);
 const localAssetId = z.string().min(1).max(256);
 const transform = z.strictObject({
+  ...objectHierarchyFields, objectId: objectParentId.optional(),
   name: z.string().trim().min(1).max(100),
   position: point3,
   rotation: point3.default([0, 0, 0]),

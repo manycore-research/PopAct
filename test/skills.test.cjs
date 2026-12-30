@@ -105,6 +105,12 @@ test('bundled skills are available offline on first use and honor overrides and 
   assert.deepEqual(bundled.map(item => item.name).sort(),
     ['product-video-orchestration', name, productionRoutingSkillName, 'studio-scene-build', 'studio-web-scene']);
   assert.ok(bundled.every(item => item.bundled && item.enabled && item.source === 'local'));
+  for (const skill of ['studio-scene-build', 'studio-web-scene']) {
+    const { instructions } = await registry.read(skill, true);
+    assert.match(instructions, /areas: \[\{id,name\}\]/, skill + ' documents how to declare locations');
+    assert.match(instructions, /areaId/, skill + ' documents root membership');
+    assert.match(instructions, /inherit.*area through parentId/i, skill + ' documents inherited membership');
+  }
   for (const [skill, files] of [
     ['product-video-orchestration', ['references/hard-tech/index.md', 'references/hard-tech/production-handoff.md',
       'references/hard-tech/cards/product-palette.md', 'references/hard-tech/palette-library.js',

@@ -1,3 +1,4 @@
+import { editorVisibility, worldFront } from './editor-visibility';
 import { createWebAnchors, createWebViewport } from '../web-scene/web-viewport';
 import { webCamera } from '../../shared/web-camera';
 import { modelReference } from '../agents/agent-references';
@@ -62,7 +63,8 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     let latest = initialProject;
     const roots = new Map<string, Entity>();
     const owners = new WeakMap<MeshInstance, string>();
-    const subjects = () => [...view.subjects(), ...roots.values()];
+    const visibility = editorVisibility(id => view.entity(id) ?? roots.get(id));
+    const subjects = () => [...view.subjects(), ...roots.values()].filter(node => node.enabled);
     const actors=animatedObjects((id,part)=>!part?(view.entity(id) ?? roots.get(id)):undefined);
     const camera = new Entity('Orbit camera', app);
     camera.addComponent('camera', { fov: savedCamera?.fov ?? 38, nearClip: savedCamera?.near ?? radius / 100,
@@ -111,13 +113,13 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       return modelReference(id, id ? placed.partAt(id, mesh) : undefined);
     }
     const models = objectControls(app, camera, element, {
-      project: () => latest, entity: id => view.entity(id) ?? roots.get(id), subjects, pick, pickAsync: web?.pick,
+      project: () => latest, entity: visibility.entity, subjects, pick, pickAsync: web?.pick,
       materialAt: (id, x, y) => placed.partAt(id, pickMesh(x, y)),
-      materialSurface: selection => selection && placed.surface(selection.objectId, selection.part),
+      materialSurface: selection => selection && visibility.entity(selection.objectId) && placed.surface(selection.objectId, selection.part),
       view: readCamera, focus: applyCamera, invalidate: () => { preview.invalidate(); web?.invalidate(); }, error: () => setEditFailed(true)
     });
     const guides = cameraGuides(app, camera, subjects, entityId, models, {
-      selected: () => latest.selectedObjectId ? view.entity(latest.selectedObjectId) ?? roots.get(latest.selectedObjectId) : undefined,
+      selected: () => latest.selectedObjectId ? visibility.entity(latest.selectedObjectId) : undefined,
       isSelected: models.isSelected,
       select(entity) {
         const id = entityId(entity);
@@ -149,11 +151,12 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     let renderedAt = 0;
     app.on('postrender', () => { if (!renderedAt) renderedAt = Date.now(); });
     if (!scene) setupShotLens(app, camera);
-    const clean = <T,>(render: () => T) => models.clean(() => guides.clean(render));
-    const preview = createShotPreview(app, camera, clean, id => view.entity(id) ?? roots.get(id));
+    const clean = <T,>(render: () => T) => visibility.withAuthoredVisibility(() => models.clean(() => guides.clean(render)));
+    const preview = createShotPreview(app, camera, clean, id => view.entity(id) ?? roots.get(id), visibility.withAuthoredVisibility);
     const placed = placedAssets(app, {
       add(id, root) { roots.set(id, root); },
       loaded(id, root) {
+        visibility.sync();
         for (const render of root.findComponents('render') as RenderComponent[])
           for (const mesh of render.meshInstances) owners.set(mesh, id);
         models.sync();
@@ -170,7 +173,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       models.sceneChanged(project);
       latest = project;
       if (project.revision !== revision) {
-        actors.resync(()=>{ view.sync(project); placed.sync(project); });
+        visibility.withAuthoredVisibility(() => actors.resync(()=>{ view.sync(project); placed.sync(project); }));
         preview.invalidate();
         revision = project.revision;
         renderedAt = 0;
@@ -255,6 +258,19 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       },
       read: readCamera,
       contentPoints: () => contentCorners(subjects()),
+      setEditorHidden(ids) {
+        visibility.set(ids);
+        web?.setHidden(ids);
+        models.sync();
+        app.renderNextFrame = true;
+      },
+      setInspectionObject: web?.setInspectionObject ?? models.setInspectionObject,
+      hoverObject(id) {
+        if (web) web.hover(id);
+        else models.highlightReference(id ? { kind: 'object', id } : undefined);
+      },
+      focusWebObjects: web && ((ids, direction) => web.focusObjects(ids, applyCamera, direction)),
+      objectFront: (id, local) => worldFront(visibility.entity(id), local),
       objectPoints(id) {
         const entity = view.entity(id) ?? roots.get(id);
         return entity ? contentCorners([entity]) : [];
