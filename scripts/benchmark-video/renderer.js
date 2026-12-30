@@ -3,9 +3,8 @@ import { CameraFrame, Color, Entity, TONEMAP_NEUTRAL } from 'playcanvas';
 import { createViewportApp } from 'bench-viewport/playcanvas-app';
 import { createBoxScene } from 'bench-viewport/box-scene';
 import { capturePng } from 'bench-preview/shot-preview';
-import { speakerProject } from '../../test/fixtures/project-inputs.cjs';
-import { decodeScene } from '../../src/runtime/scene-file';
-const project = decodeScene(speakerProject());
+import { legacySpeaker } from '../../test/fixtures/project-inputs.cjs';
+const project = legacySpeaker();
 
 const options = new URLSearchParams(location.search);
 const app = createViewportApp(document.querySelector('canvas'), options.get('msaa') === 'true');

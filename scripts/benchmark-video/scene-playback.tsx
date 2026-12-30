@@ -6,25 +6,11 @@ import { CameraWorkspace } from 'bench-camera/camera-workspace';
 import { openSceneEditor } from 'bench-renderer/island/editor';
 import { shotRanges, visibleShotRanges, timelineDuration } from 'bench-renderer/../shared/cinematography';
 import { objectTimelineEnd } from 'bench-renderer/../shared/object-animation';
+import { summarizePlayback } from './playback-samples.cjs';
 import styles from 'bench-camera/camera-workspace.css';
 
 type Sample = { time: number; rendered: number };
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-
-function summarize(samples: Sample[], duration: number) {
-  if (samples.length < 2) throw Error('Expected multiple rendered poses in each view');
-  const gaps = samples.slice(1).map((frame, i) => frame.rendered - samples[i].rendered).sort((a, b) => a - b);
-  const seconds = Array.from({ length: Math.floor(duration / 1000) }, () => 0);
-  for (const frame of samples) {
-    const second = Math.floor(frame.time / 1000);
-    if (second < seconds.length) seconds[second]++;
-  }
-  return {
-    frames: samples.length, fps: gaps.length * 1000 / (samples.at(-1)!.rendered - samples[0].rendered),
-    p95Ms: gaps[Math.ceil(gaps.length * 0.95) - 1], maxMs: gaps.at(-1),
-    overBudget: gaps.filter(ms => ms > 1000 / 30).length, framesPerSecond: seconds
-  };
-}
 
 window.benchmark = async () => {
   const { project, editorView } = await (await fetch('scene.json')).json();
@@ -48,7 +34,7 @@ window.benchmark = async () => {
   const base = editor.cameraPort;
   const port = { ...base, animate(frames, ms) { time = ms; base.animate(frames, ms); } };
   const request = (playing: boolean, timeMs = 0) => flushSync(() => root.render(<CameraWorkspace project={{ ...project,
-    requestedTimeline: { playing, timeMs, layout: 'dual', sequence: ++serial } }} port={port} children={null} metrics={null} />));
+    requestedTimeline: { playing, timeMs, layout: 'dual', sequence: ++serial } }} port={port} children={null} />));
   try {
     editor.sync(project, editorView);
     const deadline = performance.now() + 30000;
@@ -88,12 +74,18 @@ window.benchmark = async () => {
         await nextFrame();
       }
       await nextFrame();
+      const end = performance.now();
       listener.off();
       if (lostClarity) throw Error('Playback changed the resolution or anti-aliasing of a view');
-      passes.push({ firstFrameMs: shots[0]?.rendered - start, editor: summarize(main, duration),
-        shooting: summarize(shots, duration), shots: ranges.map(range => {
-          const samples = shots.filter(frame => frame.time >= range.start && frame.time < range.end);
-          return { id: range.shot.id, ...(samples.length >= 2 ? summarize(samples, 0) : { frames: samples.length }) };
+      const elapsedMs = end - start;
+      passes.push({ elapsedMs, firstFrameMs: shots[0]?.rendered - start,
+        editor: summarizePlayback(main, elapsedMs, 0, duration), shooting: summarizePlayback(shots, elapsedMs, 0, duration),
+        shots: ranges.map(range => {
+          const begin = range.start === 0 ? start : shots.find(s => s.time >= range.start)?.rendered;
+          const finish = range.end >= duration ? end : shots.find(s => s.time >= range.end)?.rendered;
+          const samples = shots.filter(s => s.time >= range.start && s.time < range.end);
+          if (begin === undefined || finish === undefined || finish <= begin) return { id: range.shot.id, frames: 0 };
+          return { id: range.shot.id, ...summarizePlayback(samples, finish - begin, range.start, range.end) };
         }) });
       request(false);
       await nextFrame();
