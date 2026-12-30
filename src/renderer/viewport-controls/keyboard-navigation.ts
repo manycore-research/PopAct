@@ -1,7 +1,7 @@
 import { readPreference } from '../lib/preferences';
 import { cameraBasis } from '../../shared/editor-framing';
 import { tuple, Vec3 } from '../../shared/spatial-math';
-import type { CameraPort } from '../shot-preview';
+import type { CameraPort } from '../preview/shot-preview';
 
 export const cameraHeightLockKey = 'viewport.lockCameraHeight';
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE']);

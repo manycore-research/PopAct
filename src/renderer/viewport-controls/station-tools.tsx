@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import type { ExtensionDirection, SelectedStation } from '../../shared/station-timing';
-import { useLanguage } from '../language';
+import { useLanguage } from '../i18n/language';
 import { ViewportPanelGrip } from './viewport-panel-grip';
 import { positionViewportPanel } from './viewport-panel-position';
 import { ViewportTooltip } from './viewport-tooltip';

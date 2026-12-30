@@ -10,9 +10,9 @@ require.extensions['.ts'] = (module, file) => {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
   }).outputText, file);
 };
-const { startTimelineDrag } = require('../src/renderer/timeline-pointer-drag.ts');
-const { useTimelineMarquee } = require('../src/renderer/timeline-marquee.ts');
-const { usePlaybackShortcut } = require('../src/renderer/timeline-position.ts');
+const { startTimelineDrag } = require('../src/renderer/timeline/timeline-pointer-drag.ts');
+const { useTimelineMarquee } = require('../src/renderer/timeline/timeline-marquee.ts');
+const { usePlaybackShortcut } = require('../src/renderer/timeline/timeline-position.ts');
 const { visibleSegment, layoutShotMode } = require('../src/renderer/viewport-controls/path-mode-position.ts');
 
 const { shotKey, lightKey, objectKey } = require('../src/shared/timeline-clips.ts');
@@ -219,7 +219,7 @@ test('the path mode toolbar follows visible path segments and hides after the la
 });
 
 test('a group snaps using the far end of a second clip, bypasses snapping with Alt and cancels every preview', async t => {
-  const { useClipGroup } = require('../src/renderer/timeline-clip-group.ts');
+  const { useClipGroup } = require('../src/renderer/timeline/timeline-clip-group.ts');
   const { timelineClipEdit, timelineClips } = require('../src/shared/timeline-clips.ts');
   installGlobals(t);
   global.IS_REACT_ACT_ENVIRONMENT = true;

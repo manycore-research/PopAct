@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useLanguage } from '../language';
+import { useLanguage } from '../i18n/language';
 import { startViewportPanelDrag } from './viewport-panel-position';
 import { ViewportTooltip } from './viewport-tooltip';
 

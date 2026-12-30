@@ -1,7 +1,7 @@
 import { FixedShotIcon, MotionShotIcon } from './camera-shot-icons';
 import { useRef, type RefObject } from 'react';
 import { Button } from '../components/ui/button';
-import { useLanguage } from '../language';
+import { useLanguage } from '../i18n/language';
 import { ViewportTooltip } from './viewport-tooltip';
 
 export function CameraShotToolbar({ menu, disabled, addFixed, addMotion }: {

@@ -79,22 +79,22 @@ test('the first completed build frames the subject once and preserves a manually
     './weather-particles': {}, './chimney-smoke': {}
   });
   const { openSceneEditor } = loadRenderer('island/editor', {
-    '../agent-references': {}, '../shot-depth-of-field': { setupShotLens: noop },
+    '../agents/agent-references': {}, '../preview/shot-depth-of-field': { setupShotLens: noop },
     '../../shared/camera-targets': {},
     '../../shared/editor-framing': require('../dist/node/shared/editor-framing'),
     './light-transform': {}, './continuous-ground': { createGround: () => ({ apply: noop, destroy: noop }) },
-    '../camera-surface-pick': { cameraSurfacePicker: noop },
+    '../camera/guides/camera-surface-pick': { cameraSurfacePicker: noop },
     '../viewport-controls/object-controls': { objectControls: () => ({
       bindInput: noop, sync: noop, sceneChanged: noop, cancel: noop, destroy: noop
     }) },
     '../viewport-controls/orbit-drag': loadRenderer('viewport-controls/orbit-drag', {}),
     '../viewport-controls/subject-bounds': subjectBounds,
-    '../animated-objects': { animatedObjects: () => ({ resync: callback => callback() }) },
-    '../camera-guides': { cameraGuides: () => ({ destroy: noop }) },
-    '../playcanvas-app': { createViewportApp: () => app, trackViewportSize: noop },
-    '../shot-preview': { createShotPreview: () => ({ invalidate: noop }) },
-    '../cover-image': {}, './model-object': {},
-    '../placed-assets': { placedAssets: () => ({ ready: true, sync: noop, destroy: noop }) },
+    '../viewport/animated-objects': { animatedObjects: () => ({ resync: callback => callback() }) },
+    '../camera/guides/camera-guides': { cameraGuides: () => ({ destroy: noop }) },
+    '../viewport/playcanvas-app': { createViewportApp: () => app, trackViewportSize: noop },
+    '../preview/shot-preview': { createShotPreview: () => ({ invalidate: noop }) },
+    '../lib/cover-image': {}, './model-object': {},
+    '../viewport/placed-assets': { placedAssets: () => ({ ready: true, sync: noop, destroy: noop }) },
     './studio-softboxes': { studioSoftboxes: () => ({ sync: noop, destroy: noop }) },
     './environment': { studioEnvironment: () => ({ apply: noop, setOrbitDistance: noop, destroy: noop }) },
     './editor-objects': objects
@@ -146,21 +146,21 @@ function createFramingHarness(t, apply) {
   const unbind = t.mock.fn();
   const bind = t.mock.fn(() => unbind);
   const Dialog = () => null;
-  const { FramingPreview } = loadRenderer('framing-preview.tsx', {
+  const { FramingPreview } = loadRenderer('preview/framing-preview.tsx', {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     'lucide-react': { X: () => null },
-    '../shared/camera-geometry': {},
-    '../shared/camera-sequence': {},
-    '../shared/camera-focus': { shootingView: view => view },
-    './components/ui/badge': { Badge: () => null },
-    './components/ui/button': { Button: () => null },
-    './language': { useLanguage: () => ({ t: key => key }) },
-    './components/ui/toast': { Toast: () => null },
-    './components/ui/dialog': { Dialog, DialogContent: () => null, DialogDescription: () => null,
+    '../../shared/camera-geometry': {},
+    '../../shared/camera-sequence': {},
+    '../../shared/camera-focus': { shootingView: view => view },
+    '../components/ui/badge': { Badge: () => null },
+    '../components/ui/button': { Button: () => null },
+    '../i18n/language': { useLanguage: () => ({ t: key => key }) },
+    '../components/ui/toast': { Toast: () => null },
+    '../components/ui/dialog': { Dialog, DialogContent: () => null, DialogDescription: () => null,
       DialogFooter: () => null, DialogTitle: () => null },
-    './viewport-controls/ground-pan': loadRenderer('viewport-controls/ground-pan', {}, { AbortController }),
-    './viewport-controls/keyboard-navigation': { bindViewportNavigation: bind }
+    '../viewport-controls/ground-pan': loadRenderer('viewport-controls/ground-pan', {}, { AbortController }),
+    '../viewport-controls/keyboard-navigation': { bindViewportNavigation: bind }
   }, {
     ResizeObserver: class { observe() {} disconnect() {} },
     WheelEvent: { DOM_DELTA_LINE: 1, DOM_DELTA_PAGE: 2 },
@@ -363,15 +363,15 @@ test('one click saves the current frame, blocks duplicate saves and allows retry
   const freezeFrame = t.mock.fn(async () => 'snapshot');
   const releaseFrame = t.mock.fn(async () => {});
   const storeScreenshot = t.mock.fn(() => firstSave.promise);
-  const { FrameCapture } = loadRenderer('frame-capture.tsx', {
-    './web-delivery': { useWebDelivery: () => null },
+  const { FrameCapture } = loadRenderer('preview/frame-capture.tsx', {
+    '../web-scene/web-delivery': { useWebDelivery: () => null },
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
-    '../shared/video-export': require('../dist/node/shared/video-export'),
-    './components/ui/button': { Button: () => null },
+    '../../shared/video-export': require('../dist/node/shared/video-export'),
+    '../components/ui/button': { Button: () => null },
     './preview-toolbar-icons': { PreviewCaptureIcon: () => null },
-    './language': { useLanguage: () => ({ t: key => key }) },
-    './viewport-controls/viewport-tooltip': { ViewportTooltip: ({ children }) => children }
+    '../i18n/language': { useLanguage: () => ({ t: key => key }) },
+    '../viewport-controls/viewport-tooltip': { ViewportTooltip: ({ children }) => children }
   }, { window: { studio: { freezeFrame, releaseFrame, storeScreenshot } } });
   const document = Object.assign(new EventTarget(), { nodeType: 9 });
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
@@ -421,25 +421,25 @@ test('the preview docks at the upper left and places the mode switch first in th
   const { PREVIEW_INSET } = require('../dist/node/shared/preview-layout');
   const content = ({ children }) => children;
   const button = ({ size, variant, ...props }) => React.createElement('button', props);
-  const { ShootingPreview } = loadRenderer('shooting-preview.tsx', {
+  const { ShootingPreview } = loadRenderer('preview/shooting-preview.tsx', {
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
-    '../shared/shot-aspect': require('../dist/node/shared/shot-aspect'),
-    '../shared/camera-palette': require('../dist/node/shared/camera-palette'),
-    '../shared/preview-layout': require('../dist/node/shared/preview-layout'),
-    './lib/preferences': { readPreference: () => null },
-    './preview-frame-rate': loadRenderer('preview-frame-rate', {}),
+    '../../shared/shot-aspect': require('../dist/node/shared/shot-aspect'),
+    '../../shared/camera-palette': require('../dist/node/shared/camera-palette'),
+    '../../shared/preview-layout': require('../dist/node/shared/preview-layout'),
+    '../lib/preferences': { readPreference: () => null },
+    './preview-frame-rate': loadRenderer('preview/preview-frame-rate', {}),
     './frame-capture': { FrameCapture: () => React.createElement('button', { 'aria-label': 'capture' }) },
     './preview-toolbar-icons': new Proxy({}, { get: () => () => null }),
-    './components/ui/button': { Button: button },
-    './components/ui/popover': {
+    '../components/ui/button': { Button: button },
+    '../components/ui/popover': {
       Popover: content,
       PopoverTrigger: ({ render, ...props }) => React.cloneElement(render, props),
       PopoverContent: () => null
     },
-    './components/ui/select': { Select: ({ label }) => React.createElement('button', { 'aria-label': label }) },
-    './language': { useLanguage: () => ({ t: key => key }) },
-    './viewport-controls/viewport-tooltip': { ViewportTooltip: content }
+    '../components/ui/select': { Select: ({ label }) => React.createElement('button', { 'aria-label': label }) },
+    '../i18n/language': { useLanguage: () => ({ t: key => key }) },
+    '../viewport-controls/viewport-tooltip': { ViewportTooltip: content }
   });
   const current = { id: 'wide', name: 'Wide' };
   const render = (layout, overrides = {}) => renderToStaticMarkup(React.createElement(ShootingPreview, {
@@ -475,7 +475,7 @@ test('the preview docks at the upper left and places the mode switch first in th
 });
 
 test('preview FPS uses the last second per camera and falls to zero when drawing stops', () => {
-  const { previewFrameRate } = loadRenderer('preview-frame-rate', {});
+  const { previewFrameRate } = loadRenderer('preview/preview-frame-rate', {});
   const wide = previewFrameRate();
   const close = previewFrameRate();
   for (let i = 0; i < 60; i++) {
@@ -501,23 +501,23 @@ test('the shooting preview skips idle draws and refreshes on scene edits, resize
   });
   const draws = [];
   const released = [];
-  const { createShotPreview } = loadRenderer('shot-preview', {
-    './object-preview-render': loadRenderer('object-preview-render', {
-      './object-preview-pose': loadRenderer('object-preview-pose', {}),
-      '../shared/spatial-math': require('../dist/node/shared/spatial-math'),
-      '../shared/editor-framing': require('../dist/node/shared/editor-framing'),
-      './viewport-controls/subject-bounds': loadRenderer('viewport-controls/subject-bounds', {})
+  const { createShotPreview } = loadRenderer('preview/shot-preview', {
+    './object-preview-render': loadRenderer('preview/object-preview-render', {
+      './object-preview-pose': loadRenderer('preview/object-preview-pose', {}),
+      '../../shared/spatial-math': require('../dist/node/shared/spatial-math'),
+      '../../shared/editor-framing': require('../dist/node/shared/editor-framing'),
+      '../viewport-controls/subject-bounds': loadRenderer('viewport-controls/subject-bounds', {})
     }),
-    './particle-capture': loadRenderer('particle-capture', {}),
+    '../export/particle-capture': loadRenderer('export/particle-capture', {}),
     './shot-depth-of-field': { requestShotLens() {} },
-    './playcanvas-app': {},
-    './video-render-target': { ShotRenderTarget: class {
+    '../viewport/playcanvas-app': {},
+    '../export/video-render-target': { ShotRenderTarget: class {
       constructor(device, width, height) { this.dimensions = [width, height]; }
       drawPreview() { draws.push(this.dimensions); }
       destroy() { released.push(this.dimensions); }
     } },
-    './video-png-encoder': {},
-    '../shared/video-export': {}
+    '../export/video-png-encoder': {},
+    '../../shared/video-export': {}
   }, { devicePixelRatio: 1 });
   const preview = createShotPreview(app, camera);
   const canvas = { clientWidth: 240, getContext: () => ({}), toDataURL: () => 'shot PNG' };
@@ -556,7 +556,7 @@ test('the shooting preview skips idle draws and refreshes on scene edits, resize
 test('resizing and restoring an idle viewport schedules a draw', () => {
   let resize;
   let disconnected = false;
-  const { trackViewportSize } = loadRenderer('playcanvas-app', {}, {
+  const { trackViewportSize } = loadRenderer('viewport/playcanvas-app', {}, {
     window: { devicePixelRatio: 2 },
     ResizeObserver: class {
       constructor(invalidate) { resize = invalidate; }
@@ -595,8 +595,8 @@ test('successive captures use the requested render target and release the previo
   t.after(() => device.destroy());
   const listeners = new Set();
   const studio = { onVideoExport(fn) { listeners.add(fn); return () => listeners.delete(fn); } };
-  const { videoRenderTarget } = loadRenderer('video-render-target', {
-    './playcanvas-app': { ViewportGraphicsDevice: pc.NullGraphicsDevice }
+  const { videoRenderTarget } = loadRenderer('export/video-render-target', {
+    '../viewport/playcanvas-app': { ViewportGraphicsDevice: pc.NullGraphicsDevice }
   }, { window: { studio } });
   const app = { graphicsDevice: device };
   const first = videoRenderTarget(app, 1280, 720);
@@ -633,7 +633,7 @@ test('a PNG worker keeps the requested dimensions for direct and letterboxed cap
       return new Blob([png]);
     }
   }
-  loadRenderer('video-png.worker', {}, { self, OffscreenCanvas, ImageData: class {} });
+  loadRenderer('export/video-png.worker', {}, { self, OffscreenCanvas, ImageData: class {} });
   const frames = [[128, 72], [192, 108], [108, 192], [192, 108, 1], [108, 192, 1]];
   await Promise.all(frames.map(([width, height, aspect], id) => self.onmessage({
     data: { id, width, height, aspect, pixels: new Uint8ClampedArray(width * height * 4) }
@@ -661,9 +661,9 @@ test('the frozen particle pass draws the shot geometry, smoke and weather in dep
   const solid = new pc.Entity('Chimney', app);
   app.root.addChild(solid);
   solid.addComponent('render', { type: 'box' });
-  const capture = loadRenderer('particle-capture', {});
+  const capture = loadRenderer('export/particle-capture', {});
   assert.equal(capture.captureParticleLayer(app, camera.camera, device, 32, 32), undefined);
-  const quads = loadRenderer('island/particle-quads', { '../particle-capture': capture });
+  const quads = loadRenderer('island/particle-quads', { '../export/particle-capture': capture });
   const { chimneySmoke } = loadRenderer('island/chimney-smoke', { './particle-quads': quads });
   const { weatherParticles } = loadRenderer('island/weather-particles', { './particle-quads': quads });
   chimneySmoke(app, solid, { offset: [0,1,0], wind: [1,0,0] }).setTime(1500);
@@ -690,7 +690,7 @@ test('project errors keep the shell mounted and retry only reloads a stale HMR r
   const { act, createElement, useEffect } = require('react');
   const { createRoot } = require('react-dom/client');
   const reload = t.mock.fn();
-  const { ProjectErrorBoundary } = loadRenderer('project-error-boundary.tsx', { react: require('react') },
+  const { ProjectErrorBoundary } = loadRenderer('projects/project-error-boundary.tsx', { react: require('react') },
     { Error, console: { error() {} }, window: { location: { reload } } });
   global.window = { HTMLIFrameElement: class {} };
   global.IS_REACT_ACT_ENVIRONMENT = true;

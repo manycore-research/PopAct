@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../components/ui/dialog';
 import { Button } from '../components/ui/button';
-import { useLanguage } from '../language';
+import { useLanguage } from '../i18n/language';
 import { maxDecalPngBytes, type ModelObject, type ModelPart, type PartDecal } from '../../shared/modeling';
 
 export function MaterialReplacement({ models, part, close, apply }: {

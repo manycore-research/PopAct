@@ -1,4 +1,4 @@
-import { useLanguage } from "../../language"
+import { useLanguage } from "../../i18n/language"
 import { cn } from "@/lib/utils"
 
 import { Loader2Icon } from "lucide-react"

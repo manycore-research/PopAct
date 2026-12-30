@@ -1,27 +1,27 @@
 import { subscribeScene } from '../shared/scene-subscription';
 import { recentProjects } from '../shared/recent-projects';
 import { pageLabels, type PageRequest, type StudioPage } from '../shared/navigation';
-import { useLanguage } from './language';
+import { useLanguage } from './i18n/language';
 import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import type { CameraPort } from './shot-preview';
+import type { CameraPort } from './preview/shot-preview';
 import type { CameraView, DisplayedProject, ProjectSummary, StudioBridge } from '../shared/project';
-import { ProjectErrorBoundary } from './project-error-boundary';
-import { ProjectList, type ProjectSort } from './project-list';
-import { forgetCover } from './project-cover-cache';
+import { ProjectErrorBoundary } from './projects/project-error-boundary';
+import { ProjectList, type ProjectSort } from './projects/project-list';
+import { forgetCover } from './projects/project-cover-cache';
 import { readPreference, removePreference, savePreference } from './lib/preferences';
-import { useStarActivity } from './use-star-activity';
-import { HomePage } from './home-page';
+import { useStarActivity } from './account/use-star-activity';
+import { HomePage } from './home/home-page';
 import { Alert, AlertAction, AlertDescription } from './components/ui/alert';
 import { Button } from './components/ui/button';
 import { SidebarInset } from './components/ui/sidebar';
 import { Spinner } from './components/ui/spinner';
-import { StudioSidebar } from './sidebar';
-import { WindowTabs } from './window-tabs';
+import { StudioSidebar } from './workspace/sidebar';
+import { WindowTabs } from './workspace/window-tabs';
 import { initialView, projectOpenRequestPrefix, workbenchPage, workspaceView, type TabProject, type WorkspaceTab } from '../shared/workspace-tabs';
 
-const AssetsPage = lazy(() => import('./assets-page'));
-const SkillsPage = lazy(() => import('./skills-panel'));
-const ApiPage = lazy(() => import('./plugins-page'));
+const AssetsPage = lazy(() => import('./asset-library/assets-page'));
+const SkillsPage = lazy(() => import('./skills/skills-panel'));
+const ApiPage = lazy(() => import('./api-settings/plugins-page'));
 const recentKey = (id: string) => 'studio.lastUsed.' + id;
 
 declare global {
@@ -39,9 +39,9 @@ function ProjectOpenFailure({ retry }: { retry(): void }) {
 function ProjectViewport({ project }: { project: DisplayedProject }) {
   // React.lazy caches rejected imports. Give a remounted project a fresh attempt.
   const [{ CameraWorkspace, ModelViewport, Viewport }] = useState(() => ({
-    CameraWorkspace: lazy(() => import('./camera-workspace').then(module => ({ default: module.CameraWorkspace }))),
+    CameraWorkspace: lazy(() => import('./camera/camera-workspace').then(module => ({ default: module.CameraWorkspace }))),
     ModelViewport: lazy(() => import('./island/viewport')),
-    Viewport: lazy(() => import('./viewport'))
+    Viewport: lazy(() => import('./viewport/viewport'))
   }));
   const { t } = useLanguage();
   const [camera, setCamera] = useState<CameraView | null>();

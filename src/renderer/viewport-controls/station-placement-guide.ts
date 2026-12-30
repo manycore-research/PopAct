@@ -5,7 +5,7 @@ import type { ShootingCamera, ShotRange } from '../../shared/cinematography';
 import type { Vector3 } from '../../shared/project';
 import { isStationHold } from '../../shared/station-edit';
 import { stationPositionKeys } from '../../shared/station-curve';
-import type { CameraGuide } from '../camera-guides';
+import type { CameraGuide } from '../camera/guides/camera-guides';
 import type { Placement } from './station-placement';
 
 export function stationPlacementGuide({ placement, camera, paths, track, points, targets, place, previewPoint, invalidPoint, finish, context, base }: {

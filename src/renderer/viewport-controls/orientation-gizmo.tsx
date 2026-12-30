@@ -3,8 +3,8 @@ import { Vec3 } from 'playcanvas';
 import { orientation } from '../../shared/camera-geometry';
 import { axisAngles, turnEditorView } from '../../shared/editor-framing';
 import type { CameraView } from '../../shared/project';
-import { useLanguage } from '../language';
-import type { CameraPort } from '../shot-preview';
+import { useLanguage } from '../i18n/language';
+import type { CameraPort } from '../preview/shot-preview';
 
 type Axis = keyof typeof axisAngles;
 const axes = Object.keys(axisAngles) as Axis[];

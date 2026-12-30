@@ -2,18 +2,18 @@ import type { PageRequest } from '../shared/navigation';
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeLanguage, prefetchLanguages } from './i18n/locale';
-import { legacyGenerationSettings } from './plugin-settings';
-import { settingsKey } from './public-services';
+import { legacyGenerationSettings } from './api-settings/plugin-settings';
+import { settingsKey } from './api-settings/public-services';
 import { Spinner } from './components/ui/spinner';
-import './theme.css';
-import './style.css';
+import './styles/theme.css';
+import './styles/style.css';
 
 const App = lazy(() => import('./app').then(module => ({ default: module.App })));
 document.documentElement.dataset.platform = window.studio.platform;
 
 if (window.studio.videoSnapshot) {
   const bridge = window.studio.videoSnapshot;
-  void import('./video-snapshot').then(module => module.mountVideoSnapshot(bridge))
+  void import('./export/video-snapshot').then(module => module.mountVideoSnapshot(bridge))
     .catch(error => bridge.ready(String(error)));
 } else {
   startEditor();
@@ -28,7 +28,7 @@ function startEditor() {
   } catch { /* The API editor can retry after local storage becomes available. */ }
 
   window.studio.onModelLibraryRequest(async request => {
-    const { modelLibrary } = await import('./model-library');
+    const { modelLibrary } = await import('./asset-library/model-library');
     return modelLibrary(request);
   });
 

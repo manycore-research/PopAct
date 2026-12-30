@@ -17,7 +17,7 @@ function compile(name) {
   }).outputText;
 }
 
-const code = compile('star-invitation.ts');
+const code = compile('account/star-invitation.ts');
 function start(settings = new Map(), openGitHub = async () => {}, environment = {}) {
   const exports = {};
   const prefs = {
@@ -25,7 +25,7 @@ function start(settings = new Map(), openGitHub = async () => {}, environment = 
     savePreference: (key, value) => Boolean(settings.set(key, value))
   };
   runInNewContext(code, { exports, window: { studio: { openGitHub } }, AbortController, ...environment,
-    require: id => { assert.equal(id, './lib/preferences'); return prefs; } });
+    require: id => { assert.equal(id, '../lib/preferences'); return prefs; } });
   return exports;
 }
 

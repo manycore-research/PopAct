@@ -2,11 +2,11 @@
 import { AppBase } from 'playcanvas';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { CameraWorkspace } from 'bench-renderer/camera-workspace';
+import { CameraWorkspace } from 'bench-camera/camera-workspace';
 import { openSceneEditor } from 'bench-renderer/island/editor';
 import { shotRanges, visibleShotRanges, timelineDuration } from 'bench-renderer/../shared/cinematography';
 import { objectTimelineEnd } from 'bench-renderer/../shared/object-animation';
-import styles from 'bench-renderer/camera-workspace.css';
+import styles from 'bench-camera/camera-workspace.css';
 
 type Sample = { time: number; rendered: number };
 const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));

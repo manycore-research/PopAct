@@ -1,25 +1,25 @@
-import { modelReference } from '../agent-references';
-import { setupShotLens } from '../shot-depth-of-field';
+import { modelReference } from '../agents/agent-references';
+import { setupShotLens } from '../preview/shot-depth-of-field';
 import { sceneTargets, type TargetLookup } from '../../shared/camera-targets';
 import { fitEditorSelection } from '../../shared/editor-framing';
 import { transformedLight } from './light-transform';
 import { createGround } from './continuous-ground';
-import { cameraSurfacePicker } from '../camera-surface-pick';
+import { cameraSurfacePicker } from '../camera/guides/camera-surface-pick';
 import { objectControls } from '../viewport-controls/object-controls';
 import { bindOrbitDrag } from '../viewport-controls/orbit-drag';
 import { contentCorners, subjectBounds } from '../viewport-controls/subject-bounds';
-import { animatedObjects } from '../animated-objects';
-import { cameraGuides, type CameraGuide } from '../camera-guides';
+import { animatedObjects } from '../viewport/animated-objects';
+import { cameraGuides, type CameraGuide } from '../camera/guides/camera-guides';
 import type { VideoFrameRequest } from '../../shared/video-export';
-import { createViewportApp, trackViewportSize } from '../playcanvas-app';
-import { createShotPreview, capturePng } from '../shot-preview';
-import { encodeCover } from '../cover-image';
+import { createViewportApp, trackViewportSize } from '../viewport/playcanvas-app';
+import { createShotPreview, capturePng } from '../preview/shot-preview';
+import { encodeCover } from '../lib/cover-image';
 import {
   AppBase, Color, Entity, LAYERID_WORLD, MeshInstance, Picker, Ray, Vec3
 } from 'playcanvas';
 import type { CameraView, DisplayedProject, Vector3, ViewPreset } from '../../shared/project';
 import { modelObjectId } from './model-object';
-import { placedAssets } from '../placed-assets';
+import { placedAssets } from '../viewport/placed-assets';
 import { studioSoftboxes } from './studio-softboxes';
 import { outdoorEnvironment, studioEnvironment } from './environment';
 import { editorObjects } from './editor-objects';

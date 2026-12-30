@@ -1,5 +1,5 @@
 import type { CameraView } from '../../shared/project';
-import type { CameraPort } from '../shot-preview';
+import type { CameraPort } from '../preview/shot-preview';
 
 export function bindGroundPan(canvas: HTMLCanvasElement, port: Pick<CameraPort, 'read' | 'apply'>, onPanEnd?: () => void) {
   const events = new AbortController();

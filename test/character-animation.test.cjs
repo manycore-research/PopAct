@@ -167,7 +167,7 @@ test('saved character-only projects reopen, preview and export the same retimed 
 
 async function loadAnimator(t) {
   const ts = require('typescript');
-  const source = await readFile(resolve(__dirname, '../src/renderer/animated-objects.ts'), 'utf8');
+  const source = await readFile(resolve(__dirname, '../src/renderer/viewport/animated-objects.ts'), 'utf8');
   const directory = await mkdtemp(join(__dirname, '.actor-animation-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const file = join(directory, 'animator.mjs');
@@ -242,10 +242,10 @@ test('retained joints skip identical poses and released joints recover the lates
 test('stage trajectory handles seek, preview and commit edits without changing action clips', async () => {
   const Module = require('node:module');
   const ts = require('typescript');
-  const filename = resolve(__dirname, '../dist/node/renderer/character-trajectory-guides.js');
+  const filename = resolve(__dirname, '../dist/node/renderer/camera/guides/character-trajectory-guides.js');
   const harness = new Module(filename, module);
   harness.filename = filename;
-  const source = await readFile(resolve(__dirname, '../src/renderer/character-trajectory-guides.ts'), 'utf8');
+  const source = await readFile(resolve(__dirname, '../src/renderer/camera/guides/character-trajectory-guides.ts'), 'utf8');
   harness._compile(ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }), filename);
   const { characterTrajectoryGuides } = harness.exports;
   const root = characterTrajectory(model.objectId, model, 'straight', 100, 600, track);

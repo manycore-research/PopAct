@@ -2,13 +2,13 @@
 import { AppBase } from 'playcanvas';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { CameraWorkspace } from 'bench-renderer/camera-workspace';
+import { CameraWorkspace } from 'bench-camera/camera-workspace';
 import { openSceneEditor } from 'bench-renderer/island/editor';
 import { getLanguageSnapshot } from 'bench-renderer/i18n/locale';
 import { actorProbe, measureActorSampling, measureActorUpdates } from './actor-playback';
 import { verifyKeyEdits } from './timeline-key-edits';
 import { objectPose } from 'bench-renderer/../shared/object-animation';
-import css from 'bench-renderer/camera-workspace.css';
+import css from 'bench-camera/camera-workspace.css';
 import { characterAnimation } from '../../test/fixtures/character-animation.cjs';
 
 const example = characterAnimation();

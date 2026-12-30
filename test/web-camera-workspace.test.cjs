@@ -18,7 +18,7 @@ require.extensions['.tsx'] = require.extensions['.ts'] = (module, file) => {
   }).outputText, file);
 };
 require.extensions['.css'] = () => {};
-const { CameraWorkspace } = require('../src/renderer/camera-workspace.tsx');
+const { CameraWorkspace } = require('../src/renderer/camera/camera-workspace.tsx');
 const { webScene } = require('../dist/node/shared/web-scene');
 const { webFrame } = require('../dist/node/shared/web-frame');
 const { timelineClips, timelineClipEdit } = require('../dist/node/shared/timeline-clips');
@@ -119,7 +119,7 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   assert.equal(timing.clip.actionId, 'glow');
   assert.equal(timing.model, scene.webScene.objects[0]);
   assert.equal(timing.webDurationMs, 6000);
-  const { CharacterClipTiming } = require('../src/renderer/character-action-controls');
+  const { CharacterClipTiming } = require('../src/renderer/inspector/character-action-controls');
   let fields;
   function Timing() {
     fields = Children.toArray(CharacterClipTiming(timing).props.children)
@@ -172,7 +172,7 @@ test('stretching an SDK clip keeps implicit source time and leaves its overlappi
 });
 
 test('the Web editor fills both viewport shapes and maps picks through the crop while previews fit the full frame', async t => {
-  const { createWebViewport } = require('../src/renderer/web-viewport');
+  const { createWebViewport } = require('../src/renderer/web-scene/web-viewport');
   const scene = project();
   const requests = [];
   const errors = [];
@@ -352,7 +352,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   pageBounds = [0, 0, 1, 1];
   viewport.invalidate();
   await wait();
-  const { initialPreviewPose } = require('../src/renderer/object-preview-pose');
+  const { initialPreviewPose } = require('../src/renderer/preview/object-preview-pose');
   pageBounds = [0.4, 0.3, 0.6, 0.7];
   chair.update({ ...initialPreviewPose, yaw: 90 });
   await wait();
@@ -430,7 +430,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
 });
 
 test('object thumbnails fit the measured pivot and reframe animated geometry on seeks without editing the source', () => {
-  const { webObjectPreview } = require('../src/renderer/web-object-preview');
+  const { webObjectPreview } = require('../src/renderer/web-scene/web-object-preview');
   const scene = project();
   const source = webFrame(scene, 1000);
   const lamp = source.objects[0];
@@ -462,7 +462,7 @@ test('object thumbnails fit the measured pivot and reframe animated geometry on 
 });
 
 test('native inspector draws only the selected hierarchy without sky or fog and restores the editor on failure', t => {
-  const { createObjectPreviewPass } = require('../src/renderer/object-preview-render');
+  const { createObjectPreviewPass } = require('../src/renderer/preview/object-preview-render');
   const canvas = { id: 'object-preview', width: 640, height: 360, addEventListener() {} };
   const app = new pc.AppBase(canvas);
   app.init({ graphicsDevice: new pc.NullGraphicsDevice(canvas), resourceHandlers: [],
@@ -521,10 +521,10 @@ test('native inspector draws only the selected hierarchy without sky or fog and 
 
 test('a selected object has a preview between the inspector title and visibility switch', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { ObjectTransformInspector } = require('../src/renderer/object-transform-inspector');
-  const { ObjectPreviewContext } = require('../src/renderer/object-preview');
-  const { WebProperties } = require('../src/renderer/web-inspector');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const { ObjectTransformInspector } = require('../src/renderer/inspector/object-transform-inspector');
+  const { ObjectPreviewContext } = require('../src/renderer/preview/object-preview');
+  const { WebProperties } = require('../src/renderer/web-scene/web-inspector');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
   const object = { ...project().webScene.objects[0], properties: [], transform: false };
   const render = inspect => renderToStaticMarkup(createElement(ObjectPreviewContext.Provider, { value: inspect },
     createElement(ObjectTransformInspector, { object, web: object },
@@ -536,8 +536,8 @@ test('a selected object has a preview between the inspector title and visibility
 });
 
 test('preview wheel zoom consumes scrolling, respects limits and resets on double-click', t => {
-  const { bindPreviewInput } = require('../src/renderer/object-preview');
-  const { initialPreviewPose } = require('../src/renderer/object-preview-pose');
+  const { bindPreviewInput } = require('../src/renderer/preview/object-preview');
+  const { initialPreviewPose } = require('../src/renderer/preview/object-preview-pose');
   const canvas = Object.assign(new EventTarget(), { clientHeight: 144 });
   const updates = [];
   const unbind = bindPreviewInput(canvas, pose => updates.push(pose));
@@ -571,8 +571,8 @@ test('preview wheel zoom consumes scrolling, respects limits and resets on doubl
 });
 
 test('preview orbit keeps the initial camera distance and wheel zoom through side and overhead views', () => {
-  const { initialPreviewPose, zoomPreview } = require('../src/renderer/object-preview-pose');
-  const { objectPreviewView } = require('../src/renderer/object-preview-render');
+  const { initialPreviewPose, zoomPreview } = require('../src/renderer/preview/object-preview-pose');
+  const { objectPreviewView } = require('../src/renderer/preview/object-preview-render');
   const points = [];
   for (const x of [-5, 7]) for (const y of [1, 3]) for (const z of [-4, 0]) points.push([x, y, z]);
   const initial = objectPreviewView(points, 16 / 9);
@@ -589,8 +589,8 @@ test('preview orbit keeps the initial camera distance and wheel zoom through sid
 });
 
 test('preview dragging rotates around the object, limits pitch, pans in screen space and leaves the fitted pose intact', () => {
-  const { dragPreview, initialPreviewPose } = require('../src/renderer/object-preview-pose');
-  const { objectPreviewView } = require('../src/renderer/object-preview-render');
+  const { dragPreview, initialPreviewPose } = require('../src/renderer/preview/object-preview-pose');
+  const { objectPreviewView } = require('../src/renderer/preview/object-preview-render');
   const points = [[-2, -2, -2], [2, 2, 2]];
   const orbit = dragPreview(initialPreviewPose, false, 0.5, 0.1);
   assert.deepEqual(orbit, { yaw: -96, pitch: 30, zoom: 1, x: 0, y: 0 });
@@ -614,7 +614,7 @@ test('preview dragging rotates around the object, limits pitch, pans in screen s
 });
 
 test('page cameras with an SDK camera binding can orbit independently and other pages retain their camera', () => {
-  const { webObjectPreview } = require('../src/renderer/web-object-preview');
+  const { webObjectPreview } = require('../src/renderer/web-scene/web-object-preview');
   const scene = project();
   scene.webScene.camera = 'page';
   const source = webFrame(scene, 0);
@@ -634,14 +634,14 @@ test('page cameras with an SDK camera binding can orbit independently and other 
 
 test('the project list and detail header display the same project type outside the editable name', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { ProjectList } = require('../src/renderer/project-list');
-  const { ProjectHeader } = require('../src/renderer/project-header');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({
+  const { ProjectList } = require('../src/renderer/projects/project-list');
+  const { ProjectHeader } = require('../src/renderer/projects/project-header');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({
     language: 'en', t: (key, params) => key === 'projects.type.web' ? 'Web project (' + params.name + ')' :
       key === 'projects.type.native' ? 'Native project' : key
   }));
-  t.mock.method(require('../src/renderer/project-cover.tsx'), 'ProjectCover', () => null);
-  t.mock.method(require('../src/renderer/shortcut-panel.tsx'), 'ShortcutPanel', () => null);
+  t.mock.method(require('../src/renderer/projects/project-cover.tsx'), 'ProjectCover', () => null);
+  t.mock.method(require('../src/renderer/components/shortcut-panel.tsx'), 'ShortcutPanel', () => null);
   for (const [renderers, label] of [
     [{}, 'Native project'],
     [{ webRenderer: 'WebGL' }, 'Web project (WebGL)'],
@@ -658,9 +658,9 @@ test('the project list and detail header display the same project type outside t
 });
 
 test('playback reuses locked object rows and restores editing at the paused cursor', async t => {
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows');
-  const { TimelineTime } = require('../src/renderer/timeline-position');
-  const { TimelineClipGroup } = require('../src/renderer/timeline-clip-group');
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows');
+  const { TimelineTime } = require('../src/renderer/timeline/timeline-position');
+  const { TimelineClipGroup } = require('../src/renderer/timeline/timeline-clip-group');
   global.window = { HTMLIFrameElement: class {} };
   global.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: new EventTarget() }));
@@ -693,8 +693,8 @@ test('playback reuses locked object rows and restores editing at the paused curs
 
 test('Web action templates stay available without existing clips and use object labels', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
   const scene = project();
   const tracks = [{ ...scene.cinematography.objects[0], clips: [] }];
   const props = { project: scene, tracks, scale: 20, endMs: 6000, locked: false, actions: { current: {} },
@@ -708,9 +708,9 @@ test('Web action templates stay available without existing clips and use object 
 
 test('Web clip context actions duplicate and trim the selected channel at the playhead', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows');
-  const { TimelineTime } = require('../src/renderer/timeline-position');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows');
+  const { TimelineTime } = require('../src/renderer/timeline/timeline-position');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
   const scene = project();
   scene.webScene.durationMs = 7000;
   const tracks = scene.cinematography.objects;
@@ -746,8 +746,8 @@ test('Web clip context actions duplicate and trim the selected channel at the pl
 
 test('the shared action library reserves character labels for explicit character bindings', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { CharacterMotionLibrary } = require('../src/renderer/character-action-controls');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const { CharacterMotionLibrary } = require('../src/renderer/inspector/character-action-controls');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
   const actions = [{ id: 'turn', name: 'Turn', durationMs: 1200 }];
   const models = [{ objectId: 'door', name: 'Door', actions },
     { objectId: 'actor', name: 'Actor', actions, characterBinding: { name: 'Actor' } }];
@@ -758,9 +758,9 @@ test('the shared action library reserves character labels for explicit character
 
 test('the shared track menu can add motion over a full-length effect and restore a hidden object', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
-  const { ObjectTimelineRows } = require('../src/renderer/object-timeline-rows');
-  const { TimelineTime } = require('../src/renderer/timeline-position');
-  t.mock.method(require('../src/renderer/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  const { ObjectTimelineRows } = require('../src/renderer/timeline/object-timeline-rows');
+  const { TimelineTime } = require('../src/renderer/timeline/timeline-position');
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
   const scene = project();
   const tracks = scene.cinematography.objects;
   tracks[0].keys = [];
@@ -834,7 +834,7 @@ test('an explicitly selected outgoing shot keeps its own target at a cut while p
 });
 
 test('only a studio-controlled Web scene gets an editable default camera when no sequence was supplied', async t => {
-  const { useCameraWorkspaceState } = require('../src/renderer/camera-workspace-state');
+  const { useCameraWorkspaceState } = require('../src/renderer/camera/camera-workspace-state');
   const scene = project();
   const authored = scene.cinematography;
   const port = { read: () => authored.cameras[0].view, showNames() {} };
@@ -862,7 +862,7 @@ test('only a studio-controlled Web scene gets an editable default camera when no
 });
 
 test('dragging a selected canvas binding writes pixels or a planar key at the playhead and cancels stale drags', async t => {
-  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const { bindCanvasDrag } = require('../src/renderer/web-scene/web-canvas-drag');
   const element = new EventTarget();
   let capture;
   element.setPointerCapture = id => { capture = id; };
@@ -904,7 +904,7 @@ test('dragging a selected canvas binding writes pixels or a planar key at the pl
 });
 
 test('canvas rotation and scale grips pivot at the displayed selection and keep edits on its track', async t => {
-  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const { bindCanvasDrag } = require('../src/renderer/web-scene/web-canvas-drag');
   const element = Object.assign(new EventTarget(), {
     setPointerCapture() {}, hasPointerCapture: () => false, getBoundingClientRect: () => ({ left: 10, top: 20 })
   });
@@ -942,7 +942,7 @@ test('canvas rotation and scale grips pivot at the displayed selection and keep 
 });
 
 test('legacy planar editing measures the page axes at the current frame and preserves depth', async () => {
-  const { measureObjectPlane } = require('../src/renderer/web-object-plane');
+  const { measureObjectPlane } = require('../src/renderer/web-scene/web-object-plane');
   const scene = project();
   const frame = webFrame(scene, 1054), obj = frame.objects[0];
   const plane = await measureObjectPlane(frame, obj.objectId, 1280, 720, async ({ objects }) => {
@@ -956,7 +956,7 @@ test('legacy planar editing measures the page axes at the current frame and pres
 });
 
 test('a quick planar drag waits for the page pick and commits at release even after pointer capture ends', async t => {
-  const { bindCanvasDrag } = require('../src/renderer/web-canvas-drag');
+  const { bindCanvasDrag } = require('../src/renderer/web-scene/web-canvas-drag');
   const scene = project(), calls = [], pans = [];
   scene.webScene.cameraSpace = '2d';
   const element = Object.assign(new EventTarget(), { setPointerCapture() {}, hasPointerCapture: () => false,

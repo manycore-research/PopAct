@@ -15,8 +15,8 @@ before(() => {
   output = path.join(temp, 'renderer');
   execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '--strict', '--target', 'ES2022',
     '--module', 'commonjs', '--resolveJsonModule', '--esModuleInterop', '--skipLibCheck', '--rootDir', 'src', '--outDir', temp,
-    'src/renderer/asset-library.ts', 'src/renderer/project-display.ts', 'src/renderer/codex-launch-message.ts',
-    'src/renderer/agent-connection-prompt.ts'], { cwd: root });
+    'src/renderer/asset-library/asset-library.ts', 'src/renderer/projects/project-display.ts', 'src/renderer/agents/codex-launch-message.ts',
+    'src/renderer/agents/agent-connection-prompt.ts'], { cwd: root });
 });
 after(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -42,7 +42,7 @@ test('Codex launch messages prompt installation only for a missing desktop and d
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
-  const { codexLaunchMessage } = require(path.join(output, 'codex-launch-message'));
+  const { codexLaunchMessage } = require(path.join(output, 'agents/codex-launch-message'));
   const format = (reason, detail) => codexLaunchMessage({ phase: 'error', reason, detail }, translate);
   assert.match(format('notInstalled'), /请先安装/);
   for (const reason of ['desktop', 'config', 'thread', 'studio']) {
@@ -68,7 +68,7 @@ test('every home connection prompt verifies Studio before starting a reference-i
 
 test('every project connection prompt uses the configured MCP to read the selected project', async t => {
   const studio = openStudio(t, 'en', null);
-  const { agentConnectionPrompt } = require(path.join(output, 'agent-connection-prompt'));
+  const { agentConnectionPrompt } = require(path.join(output, 'agents/agent-connection-prompt'));
   const connection = { command: '/Studio', args: ['mcp.js'], env: { STUDIO_USER_DATA: '/studio/profile' } };
   const config = JSON.stringify({ popact: connection }, null, 2);
   const projectId = 'project-123';
@@ -112,7 +112,7 @@ test('quick-start drafts use the saved language for both the connection instruct
 test('project update labels show local calendar dates for other days and include the year across years', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
-  const { projectUpdateLabel } = require(path.join(output, 'project-display'));
+  const { projectUpdateLabel } = require(path.join(output, 'projects/project-display'));
   const { language, t: translate } = studio.getLanguageSnapshot();
   const now = new Date(2026, 10, 27, 10, 5);
   const label = (date, reference = now) => projectUpdateLabel(date.getTime(), reference, language, translate);
@@ -129,7 +129,7 @@ test('project update labels show local calendar dates for other days and include
 test('asset cards use project time formatting and label the date by how the asset entered the library', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
-  const { assetSavedLabel } = require(path.join(output, 'asset-library'));
+  const { assetSavedLabel } = require(path.join(output, 'asset-library/asset-library'));
   const { language, t: translate } = studio.getLanguageSnapshot();
   const saved = new Date(2026, 10, 27, 9, 5);
   const upload = { id: 'uploaded-model', savedAt: saved.toISOString() };
@@ -145,7 +145,7 @@ test('asset cards use project time formatting and label the date by how the asse
 test('gallery dates use the shared card format without asset or project action labels', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
-  const { cardTimeLabel } = require(path.join(output, 'card-time'));
+  const { cardTimeLabel } = require(path.join(output, 'lib/card-time'));
   const { language, t: translate } = studio.getLanguageSnapshot();
   const now = new Date(2026, 10, 27, 10, 5);
   const label = date => cardTimeLabel(date.getTime(), now, language, translate, { minutesAgo: 'gallery.minutesAgo' });
@@ -224,7 +224,7 @@ test('local asset catalogs start empty and preserve existing upload names', asyn
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
   assert.equal(translate('projects.partCount', { count: 0 }), 'Parts: 0 · Local project');
-  const { readLocalAssets } = require(path.join(output, 'asset-library'));
+  const { readLocalAssets } = require(path.join(output, 'asset-library/asset-library'));
   assert.deepEqual(readLocalAssets(), []);
   const upload = { id: 'uploaded-vase', name: '陶瓷花瓶', description: 'vase.glb',
     format: 'Mesh', color: 'blue', savedAt: new Date().toISOString() };
@@ -235,7 +235,7 @@ test('local asset catalogs start empty and preserve existing upload names', asyn
 test('asset sources distinguish uploads, current providers and legacy generation IDs', async t => {
   const studio = openStudio(t, 'zh-CN', 'zh-CN');
   await studio.initializeLanguage();
-  const { assetSourceLabel } = require(path.join(output, 'asset-library'));
+  const { assetSourceLabel } = require(path.join(output, 'asset-library/asset-library'));
   const source = (id, generation, library = 'local') => assetSourceLabel(id, generation, library, studio.getLanguageSnapshot().t);
   assert.equal(source('uuid'), '来自本机文件');
   assert.equal(source('public-id', undefined, 'public'), 'LuxReal 公库');
@@ -250,8 +250,8 @@ test('demo project titles and format labels translate independently of user name
   const studio = openStudio(t, 'ja-JP', 'ja');
   await studio.initializeLanguage();
   const { t: translate } = studio.getLanguageSnapshot();
-  const { projectDisplayName } = require(path.join(output, 'project-display'));
-  const { assetFormatLabel } = require(path.join(output, 'asset-library'));
+  const { projectDisplayName } = require(path.join(output, 'projects/project-display'));
+  const { assetFormatLabel } = require(path.join(output, 'asset-library/asset-library'));
   const demo = { projectId: 'product-demo', name: '桌面音箱' };
   assert.equal(projectDisplayName(demo, translate), 'デスクトップスピーカー');
   assert.equal(projectDisplayName({ ...demo, projectId: 'custom' }, translate), demo.name);

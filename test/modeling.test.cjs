@@ -330,10 +330,10 @@ test('softbox motion survives reopening and samples the same absolute timeline i
 test('dragging a softbox path handle previews and saves the picked key at its original time', async t => {
   const ts = require('typescript');
   const Module = require('node:module');
-  const filename = join(__dirname, '../dist/node/renderer/softbox-guide.js');
+  const filename = join(__dirname, '../dist/node/renderer/camera/guides/softbox-guide.js');
   const harness = new Module(filename, module);
   harness.filename = filename;
-  const source = await readFile(join(__dirname, '../src/renderer/softbox-guide.ts'), 'utf8');
+  const source = await readFile(join(__dirname, '../src/renderer/camera/guides/softbox-guide.ts'), 'utf8');
   harness._compile(ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }), filename);
   const { softboxGuide } = harness.exports;
   const { softboxPosition } = require('../dist/node/shared/softbox-motion');

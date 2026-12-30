@@ -14,10 +14,10 @@ function rendererScript(name, extension = 'tsx') {
   }).outputText;
 }
 
-const barScript = rendererScript('agent-connection-bar');
-const panelScript = rendererScript('agent-draft-panel');
-const dialogScript = rendererScript('agent-connection-dialog');
-const promptScript = rendererScript('agent-connection-prompt', 'ts');
+const barScript = rendererScript('agents/agent-connection-bar');
+const panelScript = rendererScript('agents/agent-draft-panel');
+const dialogScript = rendererScript('agents/agent-connection-dialog');
+const promptScript = rendererScript('agents/agent-connection-prompt', 'ts');
 const projectCopyScript = rendererScript('i18n/dict/zh-CN/project-connection', 'ts');
 const mcpConnection = { command: '/Studio', args: ['mcp.js'], env: { STUDIO_USER_DATA: '/studio/profile' } };
 
@@ -57,28 +57,28 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
   };
   const modules = {
     '@base-ui/react/popover': { Popover: popup },
-    './components/ui/button': { Button: 'button' },
-    './components/ui/dialog': {
+    '../components/ui/button': { Button: 'button' },
+    '../components/ui/dialog': {
       Dialog: 'dialog', DialogContent: content, DialogDescription: 'description', DialogFooter: content,
       DialogTitle: content, DialogTrigger: content
     },
-    './components/ui/popover': { Popover: hidden },
-    './components/ui/toast': { Toast: hidden },
+    '../components/ui/popover': { Popover: hidden },
+    '../components/ui/toast': { Toast: hidden },
     './agent-reference-picker': { useReferencePreview() {} },
     './workbuddy-launch-dialog': { WorkBuddyLaunchDialog: hidden },
-    './viewport-controls/viewport-tooltip': { ViewportTooltip: content },
-    './lib/preferences': { readPreference: () => null, removePreference() {}, savePreference() {} },
+    '../viewport-controls/viewport-tooltip': { ViewportTooltip: content },
+    '../lib/preferences': { readPreference: () => null, removePreference() {}, savePreference() {} },
     './agent-references': {
       restoreDraft: () => initial ? [initial] : [], sceneReferences: () => [],
       readDraft: () => [draftText], serializeDraft: parts => parts.join('')
     },
-    './language': { useLanguage: () => ({ t(key, args) {
+    '../i18n/language': { useLanguage: () => ({ t(key, args) {
       if (key === 'agent.composeConnected') return `${args.status} · ${key}`;
       if (key === 'agent.connectedSessions') return `${key} ${args.agent} ${args.count}`;
       return args?.agent ? `${key} ${args.agent}` : key;
     } }) },
     './use-agent-connections': { useAgentConnections: () => connections },
-    '../shared/codex-launch': {},
+    '../../shared/codex-launch': {},
     './codex-launch-message': {}
   };
   function load(script) {
@@ -90,7 +90,7 @@ async function composer(t, connections, agent, initial = 'Edit the scene') {
     });
     return exports;
   }
-  modules['./i18n/dict/zh-CN/project-connection'] = load(projectCopyScript);
+  modules['../i18n/dict/zh-CN/project-connection'] = load(projectCopyScript);
   modules['./agent-connection-prompt'] = load(promptScript);
   const { AgentConnectionDialog } = modules['./agent-connection-dialog'] = load(dialogScript);
   modules['./agent-connection-bar'] = load(barScript);
