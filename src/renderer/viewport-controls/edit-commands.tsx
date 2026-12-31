@@ -1,7 +1,7 @@
-import { useState, type KeyboardEvent } from 'react';
-import { cameraBodyPoints, fitEditorSelection } from '../../shared/editor-framing';
+import { useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { cameraBodyPoints, fitEditorSelection, fitObjectFront } from '../../shared/editor-framing';
 import { softboxPosition } from '../../shared/softbox-motion';
-import { objectGroup, selectableObjects, type DisplayedProject, type Vector3 } from '../../shared/project';
+import { objectGroup, selectableObjects, type DisplayedProject, type SceneObject, type Vector3 } from '../../shared/project';
 import type { CameraWorkspaceState } from '../camera/camera-workspace-state';
 import type { CameraWorkspaceEdits } from '../camera/camera-workspace-edits';
 import { GlbMaterialReplacement, MaterialReplacement } from './material-replacement';
@@ -9,7 +9,7 @@ import type { ModelPart } from '../../shared/modeling';
 import type { GlbMaterialEdit } from '../../shared/glb-material';
 
 export function useViewportEditCommands(state: CameraWorkspaceState, edits: CameraWorkspaceEdits,
-  handlePathKey: (key: string, modifier: boolean) => boolean) {
+  handlePathKey: (key: string, modifier: boolean) => boolean, missingBounds: () => void) {
   const { project, port, locked, guideDraft, selection, trajectoryTarget, selectedCameraBody, cameras, shots, sequence,
     positioned, setSelectedCameraBody, setFocusShot } = state;
   const [editingMaterial, setEditingMaterial] = useState<DisplayedProject['selectedMaterial']>();
@@ -24,6 +24,59 @@ export function useViewportEditCommands(state: CameraWorkspaceState, edits: Came
     if (!next) return;
     if (state.visibleLayout === 'shooting') state.setLayout('dual');
     port.apply(next);
+  }
+
+  const focusRequest = useRef(0);
+  const [webFocus, setWebFocus] = useState<{ ids: string[]; direction: 'front' | 'current' }>();
+  const reportMissingBounds = useEffectEvent(missingBounds);
+  useLayoutEffect(() => {
+    if (!webFocus || !port?.focusWebObjects) return;
+    let active = true;
+    void port.focusWebObjects(webFocus.ids, webFocus.direction).then(focused => {
+      // Keep the intent across a source reload and run it on the replacement port.
+      if (!active || focused === undefined) return;
+      setWebFocus(undefined);
+      if (!focused) reportMissingBounds();
+    });
+    return () => { active = false; };
+  }, [port, webFocus]);
+  const [inspection, setInspection] = useState<{ id: string }>();
+  useLayoutEffect(() => {
+    if (!state.generating) setInspection(undefined);
+  }, [state.generating]);
+  const inspectionId = state.generating ? inspection?.id : undefined;
+  useLayoutEffect(() => {
+    port?.setInspectionObject?.(inspectionId);
+  }, [port, inspectionId]);
+  const listSelection = state.generating ? inspectionId : project.selectedObjectId;
+  function selectListObject(id: string) {
+    if (state.generating) {
+      setInspection({ id });
+      return;
+    }
+    void window.studio.selectObject(project.projectId, id).catch(() => state.setFailed(true));
+  }
+  async function focusListObject(object: SceneObject | undefined, ids: string[]) {
+    if (!port || !ids.length) return;
+    const request = ++focusRequest.current;
+    if (object?.objectId) selectListObject(object.objectId);
+    if (state.visibleLayout === 'shooting') {
+      state.setLayout('dual');
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (request !== focusRequest.current || !state.editor.current) return;
+    }
+    if (port.focusWebObjects) {
+      setWebFocus({ ids, direction: object ? 'front' : 'current' });
+      return;
+    }
+    const canvas = state.editor.current?.querySelector('canvas');
+    if (!canvas) return;
+    const points = ids.flatMap(id => port.objectPoints?.(id) ?? []);
+    const front = object && 'frontDirection' in object && object.frontDirection;
+    const view = fitObjectFront(port.read(), points, { width: canvas.clientWidth, height: canvas.clientHeight },
+      front && object?.objectId ? port.objectFront?.(object.objectId, front) : undefined);
+    if (view) port.apply(view);
+    else missingBounds();
   }
 
   function focusCamera(id: string) {
@@ -154,5 +207,5 @@ export function useViewportEditCommands(state: CameraWorkspaceState, edits: Came
     materialDialog = <MaterialReplacement models={project.modeling!.objects} part={materialPart}
       close={close} apply={part => applyMaterial({ replaceParts: [part] })}/>;
   }
-  return { keyDown, materialDialog, deleteSceneSelection, focusCamera, focusObject, deleteCamera, deleteObject };
+  return { keyDown, materialDialog, inspection, listSelection, selectListObject, focusListObject, deleteSceneSelection, focusCamera, focusObject, deleteCamera, deleteObject };
 }

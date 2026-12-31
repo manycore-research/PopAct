@@ -18,6 +18,12 @@ const project = { projectId: 'test', name: 'New', revision: 0, schemaVersion: 1,
 test('Web manifest rejects unsupported versions, duplicate IDs and lost parent references', () => {
   for (const change of [{ version: 2 }, { objects: [item, item] }, { objects: [{ ...item, parentId: 'missing' }] }])
     assert.throws(() => webScene.parse({ ...options, ...change }));
+  for (const change of [
+    { objects: [{ ...item, areaId: 'absent' }] },
+    { areas: [{ id: 'a', name: 'West' }, { id: 'a', name: 'East' }] },
+    { areas: [{ id: 'a', name: 'West' }], objects: [item, { ...item, objectId: 'child', parentId: 'item', areaId: 'a' }] }
+  ]) assert.throws(() => webScene.parse({ ...options, ...change }));
+  assert.equal(webScene.parse(options).areas, undefined);
   const file = encodeScene(parseProject(JSON.stringify(project), 'file'));
   file.extensions.webSource += '<!-- modified -->';
   assert.throws(() => parseProject(JSON.stringify(file), 'file'), /source/);

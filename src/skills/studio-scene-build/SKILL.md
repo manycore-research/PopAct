@@ -11,6 +11,18 @@ For HTML, procedural visuals and custom shading, read `studio-web-scene`. Apply 
 
 Use progress and delivery terms that reflect the actual work, such as “local modeling,” “local lighting adjustments,” and “PopAct local export.” Export PopAct previews and stills with `export_viewport`. Describe the overall workflow as local 3D production. Label .blend storyboard links “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
+## Selectable object hierarchy
+
+For a new scene with an identifiable setting, plan the areas a person would use to find objects before adding geometry. Use a room, courtyard or identifiable outdoor zone. Give each area a stable ID and a short display name. Reuse these IDs across batches and give every located root its areaId. Children inherit their root's area through parentId. Keep moving objects in their authored home area during playback. An area adds one navigation level above the object hierarchy and has no geometry or transform. Use object names that read naturally within the area. Materials, object types, camera-relative depth and generation batches do not define places. A single furnished room can be one area. An isolated asset can use the object hierarchy alone. Preserve an existing ungrouped scene unless the user asks to organize it.
+
+Send `areas: [{id,name}]` with the first update_scene layout batch. This is the complete area list; preserve existing entries when extending it. Set areaId on root models and asset placements. Read back areas and objects to verify coverage before delivery. Use changes[].areaId for reassignment.
+
+Give each independently selectable, movable or hideable instance its own stable objectId, meaningful name and pivot. Keep fixed details such as a lantern frame and shade in one model. Use parts for internal articulation. Set parentId only for genuine whole–part ownership. A palace owns its entrance and two separately named lanterns. A fish swimming past the entrance is a separate root. Proximity, material, generation batch and asset reuse do not establish ownership.
+
+Prefer one or two levels, with a maximum of three for newly authored objects (roots count as level one). Eliminate classification-only containers and merge fixed detail before adding a level. Preserve distinct instances. Store frontDirection as a nonzero local Y-up vector pointing out of the main entrance, face or display surface, calibrated against the actual geometry. Omit it for a subject without a meaningful front.
+
+For native update_scene additions, assign explicit objectId values to reference a parent in the same batch, or use the ID returned by an earlier addition. Parent links organize the list and viewing subtree; author transforms in world space. Use changes[].parentId or changes[].frontDirection to update metadata and null to clear it. Reuse the model ID when appending parts. Read back the scene and check IDs, ownership, depth, and front orientation after edits.
+
 ## Deliver an editable PopAct product project
 
 Create the project with the PopAct API and save objects with `update_scene`. Save the timeline through `update_scene.cinematography` after layout. Build shells, openings, and supporting surfaces with native geometry or scene Python. Use existing GLBs or configured image-to-3D generation for complex assets. If generation is unavailable, continue with found assets or native geometry and record differences that affect delivery shots. Bind original artwork to recognizable flat labels or nameplates and check it from the front and from an oblique view. [PopAct project API](blender/workflow.md) · [Product decals](references/product-decal.md)

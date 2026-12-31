@@ -1,3 +1,4 @@
+import { objectHierarchyFields, objectFront, objectParentId, sceneAreas } from '../shared/object-hierarchy';
 import { canvasTimeline } from '../shared/web-canvas';
 import { addWebObjects, webChanges } from '../shared/web-scene';
 import { cameraPlan } from './template-camera-input';
@@ -58,6 +59,7 @@ export const createProject = z.strictObject({
 const hour = z.number().min(0).max(24);
 const cloudCoverage = z.number().min(0).max(1);
 const islandAsset = z.strictObject({
+  ...objectHierarchyFields, objectId: objectParentId.optional(),
   asset: z.literal('beach-chair'), name: z.string().trim().min(1).max(100),
   position: vector, rotation: vector, scale: instanceScale.optional()
 });
@@ -66,6 +68,7 @@ export const islandScene = z.strictObject({
 });
 const length = z.number().positive();
 const change = z.strictObject({
+  areaId: objectParentId.nullable().optional(), parentId: objectParentId.nullable().optional(), frontDirection: objectFront.nullable().optional(),
   glbMaterial: glbMaterialEdit.optional(),
   characterBinding: characterBinding.nullable().optional(),
   saveStaticPose: staticPose.optional(),
@@ -84,7 +87,7 @@ const change = z.strictObject({
   removeParts: z.array(modelPart.shape.key).min(1).max(128).optional()
     .describe('Existing part keys to delete. Reattach or remove their children in the same change.'),
   color: z.string().regex(/^#[0-9a-f]{6}$/i).optional()
-}).refine(item => item.glbMaterial || item.characterBinding !== undefined || item.saveStaticPose || item.applyStaticPose || item.particleField !== undefined || item.smokeEmitter !== undefined || item.role || item.appendParts || item.partDecal || item.replaceParts || item.removeParts || item.position || item.rotation || item.scale || item.size || item.color, 'Provide a transform or appearance change');
+}).refine(item => item.areaId !== undefined || item.parentId !== undefined || item.frontDirection !== undefined || item.glbMaterial || item.characterBinding !== undefined || item.saveStaticPose || item.applyStaticPose || item.particleField !== undefined || item.smokeEmitter !== undefined || item.role || item.appendParts || item.partDecal || item.replaceParts || item.removeParts || item.position || item.rotation || item.scale || item.size || item.color, 'Provide a transform or appearance change');
 
 // Camera poses and keys store the vertical angle after aspect conversion.
 const fov = z.number().gt(0).lt(180);
@@ -239,6 +242,7 @@ export const cinematography = sequenceEdit.superRefine(({ cameras, shots }, ctx)
   }
 });
 export const updateScene = z.strictObject({
+  areas: sceneAreas.optional().describe('Complete native scene area list. Assign areaId to root objects. Children inherit the root area.'),
   webChanges: webChanges.optional(),
   addWebObjects: addWebObjects.optional(),
   projectId,
@@ -252,7 +256,7 @@ export const updateScene = z.strictObject({
   recoverIndependentAdditions: z.literal(true).optional().describe('Reconcile a stale revision only for a standalone batch of independent new models.'),
   changes: z.array(change).min(1).max(256).optional(),
   renderer: z.literal('playcanvas').optional(),
-  addModels: z.array(newModel).min(1).max(32).optional()
+  addModels: z.array(newModel.safeExtend({ objectId: objectParentId.optional() })).min(1).max(32).optional()
     .describe('One entry per complete scene object instance. Put every component that should select and move together in its parts array.'),
   addObjects: z.array(islandAsset).min(1).max(32).optional(),
   addAssetInstances: addAssetInstances.optional(),

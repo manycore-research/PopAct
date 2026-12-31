@@ -1,3 +1,4 @@
+import { hierarchyError } from '../shared/object-hierarchy';
 import { softboxTimeRange } from '../shared/softbox-motion';
 import type { BuildOutcome, BuildProgress, SceneBuildTask } from '../shared/scene-build';
 import { objectTimelineEnd } from '../shared/object-animation';
@@ -30,6 +31,13 @@ interface GenerationLease { taskId: string; timer: NodeJS.Timeout; automatic: bo
 function publicScene({ editReceipts, ...scene }: StoredProject): StudioProject { return scene; }
 
 const historyLimit = 20;
+
+async function readNewWebScene(path: string, name?: string) {
+  const project = await readWebScene(path, name);
+  const error = hierarchyError(project.webScene!.objects);
+  if (error) throw new StudioError('invalid_input', error);
+  return project;
+}
 
 export class Workspace {
   private unopenedScenes: UnopenedScenes;
@@ -395,7 +403,7 @@ export class Workspace {
   webProbe?: (project: StudioProject) => Promise<void>;
 
   async importWebSource(path: string, dryRun: boolean, name?: string) {
-    const project = await readWebScene(path, name);
+    const project = await readNewWebScene(path, name);
     const probe = project.webScene?.mode === 'preview' ? undefined : this.webProbe;
     await probe?.(project);
     if (dryRun) return { webScene: project.webScene, runtimeVerified: !!probe };
@@ -466,7 +474,7 @@ export class Workspace {
 
   importProjectFile(source: string, draftTabKey?: string) {
     if (/\.html?$/i.test(source))
-      return readWebScene(source).then(project => this.importWebProject(project, draftTabKey));
+      return readNewWebScene(source).then(project => this.importWebProject(project, draftTabKey));
     return this.run(async () => {
       const { project, path, file } = await importProjectPackage(source, this.directory);
       await this.index(path, project, file);

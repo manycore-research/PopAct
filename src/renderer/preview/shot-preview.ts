@@ -41,6 +41,12 @@ export interface CameraPort {
   updateGuideViews(cameras: GuideCameraView[]): void;
   read(): CameraView;
   contentPoints(): Vector3[];
+  setEditorHidden?(ids: ReadonlySet<string>): void;
+  hoverObject?(id?: string): void;
+  setInspectionObject?(id?: string): void;
+  // An undefined result means the page was replaced while measuring.
+  focusWebObjects?(ids: string[], direction: 'front' | 'current'): Promise<boolean | undefined>;
+  objectFront?(id: string, local: Vector3): Vector3 | undefined;
   objectPoints?(id: string): Vector3[];
   previewSoftbox?(id: string, position?: Vector3): void;
   showLightModels?(visible: boolean): void;
@@ -154,7 +160,8 @@ async function captureVideoFrame(app: AppBase, camera: Entity, renderedAt: numbe
 
 export function createShotPreview(app: AppBase, camera: Entity,
   renderClean?: (render: () => void, showExterior: boolean) => void,
-  entity?: (id: string) => Entity | undefined) {
+  entity?: (id: string) => Entity | undefined,
+  withAuthoredVisibility = <T,>(render: () => T) => render()) {
   type Inspector = { id: string; canvas: HTMLCanvasElement; failed: (value: boolean) => void; pose?: ObjectPreviewPose };
   let inspector: Inspector | undefined;
   let objectPass: ReturnType<typeof createObjectPreviewPass> | undefined;
@@ -191,7 +198,8 @@ export function createShotPreview(app: AppBase, camera: Entity,
     try {
       lens.aspectRatioMode = ASPECT_MANUAL;
       const subject = inspector && entity?.(inspector.id);
-      const objectTile = inspector && subject && objectPreviewTile(subject, inspector.canvas, inspector.pose);
+      const inspection = inspector;
+      const objectTile = inspection && subject && withAuthoredVisibility(() => objectPreviewTile(subject, inspection.canvas, inspection.pose));
       inspector?.failed(!objectTile);
       const list: PreviewTile[] = objectTile ? [...tiles, objectTile] : tiles;
       for (const tile of list) {
@@ -218,7 +226,7 @@ export function createShotPreview(app: AppBase, camera: Entity,
         };
         if (tile === objectTile) {
           const pass = objectPass ??= createObjectPreviewPass(app, camera);
-          withShotPose(app, pass.camera, view, () => pass.draw(objectTile.subject, aspect, render));
+          withShotPose(app, pass.camera, view, () => withAuthoredVisibility(() => pass.draw(objectTile.subject, aspect, render)));
         } else {
           lens.aspectRatio = aspect;
           withShotPose(app, camera, view, () => renderClean ? renderClean(render, showExterior) : render());

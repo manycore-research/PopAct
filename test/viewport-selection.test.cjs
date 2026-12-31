@@ -293,6 +293,37 @@ function objectControlsFixture(t, resourceHandlers = []) {
   return { app, camera, canvas, objects, entities, sent };
 }
 
+test('generation inspection outlines only the local object and leaves the task selection and handles alone', t => {
+  const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
+  const { worldFront } = require('../src/renderer/viewport/editor-visibility.ts');
+  const { app, camera, canvas, entities, sent } = objectControlsFixture(t);
+  const project = { generating: true, selectedObjectId: 'a' };
+  const outlined = t.mock.method(pc.OutlineRenderer.prototype, 'addEntity');
+  const controls = objectControls(app, camera, canvas, {
+    project: () => project, entity: id => entities.get(id), subjects: () => entities.values(), invalidate() {}
+  });
+  try {
+    controls.sync();
+    assert.equal(outlined.mock.callCount(), 0);
+    controls.setInspectionObject('b');
+    controls.sync();
+    assert.ok(outlined.mock.callCount() > 0);
+    assert.ok(outlined.mock.calls.every(call => call.arguments[0] === entities.get('b')));
+    assert.ok(controls.gizmos.every(gizmo => !gizmo.nodes.length));
+    assert.deepEqual(sent, []);
+    assert.equal(project.selectedObjectId, 'a');
+    controls.setInspectionObject(undefined);
+    assert.equal(app.root.findByName('OutlineCamera').enabled, false);
+    project.generating = false;
+    controls.sync();
+    assert.equal(outlined.mock.calls.at(-1).arguments[0], entities.get('a'));
+
+    const b = entities.get('b');
+    b.setLocalScale(2, 1, 1);
+    assert.deepEqual(worldFront(b, [1, 0, 1]), [1, 0, 1], 'Native inspection keeps the same 45-degree front as Web');
+  } finally { controls.destroy(); }
+});
+
 test('camera and object controls pick the short rotation arrows and isolate the active drag', t => {
   const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
   const { cameraGuideTransform } = require('../src/renderer/camera/guides/camera-guide-edit.ts');
@@ -828,6 +859,48 @@ test('dragging a member of a multiple selection leaves both model transforms int
     controls.sync();
     pointer('pointerdown', 10); pointer('pointermove', 30); pointer('pointerup', 30);
     assert.deepEqual(sent.map(command => command.changes.map(change => change.objectId)), [['a']]);
+  } finally { controls.destroy(); }
+});
+
+test('hiding one selected model cancels the group drag until every member is visible again', async t => {
+  const { objectControls } = require('../src/renderer/viewport-controls/object-controls.ts');
+  const { editorVisibility } = require('../src/renderer/viewport/editor-visibility.ts');
+  const { app, camera, canvas, objects, entities, sent } = objectControlsFixture(t);
+  const project = { projectId: 'group', revision: 1, boxes: objects, selectedObjectId: 'b', selectedObjectIds: ['a', 'b'] };
+  const visibility = editorVisibility(id => entities.get(id));
+  const controls = objectControls(app, camera, canvas, {
+    project: () => project, entity: visibility.entity, subjects: () => entities.values(), invalidate() {}, error: assert.fail
+  });
+  try {
+    controls.sync();
+    const [move] = controls.gizmos;
+    const start = () => move.fire(pc.TransformGizmo.EVENT_TRANSFORMSTART, pc.Vec3.ZERO, 0, 0);
+    const drag = () => move.fire(pc.TransformGizmo.EVENT_TRANSFORMMOVE, new pc.Vec3(1, 0, 0), 10, 0);
+    const end = () => move.fire(pc.TransformGizmo.EVENT_TRANSFORMEND);
+    start();
+    drag();
+    assert.equal(entities.get('a').getPosition().x, 1);
+    visibility.set(new Set(['b']));
+    controls.sync();
+    assert.ok(controls.gizmos.every(gizmo => !gizmo.nodes.length), 'A partial selection has no transform handles');
+    assert.ok(controls.isSelected(entities.get('a')), 'The visible member keeps its selection highlight');
+    assert.equal(controls.dragging, false);
+    for (const object of objects) assert.deepEqual(entities.get(object.objectId).getPosition().toArray(), object.position);
+    start();
+    assert.equal(controls.dragging, false);
+    end();
+    assert.deepEqual(sent, []);
+
+    visibility.set(new Set());
+    controls.sync();
+    assert.ok(move.nodes.length);
+    start();
+    drag();
+    end();
+    await Promise.resolve();
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].expectedSelectedObjectIds, ['a', 'b']);
+    assert.deepEqual(sent[0].changes, [{ objectId: 'a', position: [1, 0, 0] }, { objectId: 'b', position: [3, 0, 0] }]);
   } finally { controls.destroy(); }
 });
 

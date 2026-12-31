@@ -1,6 +1,17 @@
 import type { Dictionary } from '../../locale';
 
 export default {
+  "objectList.unassigned": "未分類",
+  "objectList.tab": "シーンのオブジェクト",
+  "objectList.properties": "プロパティ",
+  "objectList.count": "オブジェクト / {count}",
+  "objectList.restore": "すべて表示",
+  "objectList.inherited": "「{name}」とともに非表示",
+  "objectList.invisible": "シーン内で非表示",
+  "objectList.focus": "「{name}」にフォーカス",
+  "objectList.hide": "「{name}」を隠す",
+  "objectList.show": "「{name}」を表示",
+  "objectList.noBounds": "このオブジェクトをフレームに収められません",
   "web.check": "書き出しチェック",
   "web.visual": "映像",
   "web.editable": "編集",

@@ -1,3 +1,4 @@
+import { areaError, objectFront, sceneAreas } from './object-hierarchy';
 import { z } from 'zod';
 import { canvasObject } from './web-canvas';
 import { instanceScale, point3 } from './modeling';
@@ -22,13 +23,14 @@ const distinct = (items: { id: string }[]) => new Set(items.map(item => item.id)
 
 // World-space Y-up metres and XYZ Euler degrees. Children may also be independently bound.
 const commonBinding = z.strictObject({
-  objectId: id, name, parentId: id.optional(), assetId: id.optional(),
+  objectId: id, name, areaId: id.optional(), parentId: id.optional(), assetId: id.optional(),
   transform: z.boolean().default(true), visible: z.boolean().default(true),
   properties: z.array(property).max(128).refine(distinct).default([]),
   actions: z.array(action).max(128).refine(distinct).default([])
 });
 
 const spatialBinding = commonBinding.extend({
+  frontDirection: objectFront.optional(),
   canvas: z.never().optional(),
   position: point3.default([0, 0, 0]), rotation: point3.default([0, 0, 0]),
   scale: instanceScale.default([1, 1, 1]), size: instanceScale.default([1, 1, 1])
@@ -42,7 +44,7 @@ export const webContent = z.strictObject({
 export type WebContent = z.infer<typeof webContent>;
 const contentBinding = spatialBinding.extend({ content: webContent });
 export const addWebObjects = z.array(contentBinding.pick({
-  objectId: true, name: true, position: true, rotation: true, scale: true, content: true
+  areaId: true, parentId: true, frontDirection: true, objectId: true, name: true, position: true, rotation: true, scale: true, content: true
 })).min(1).max(32);
 
 const flatBinding = commonBinding.omit({ assetId: true }).extend({ canvas: canvasObject, content: z.never().optional(), assetId: z.never().optional() });
@@ -55,6 +57,7 @@ export type WebRenderer = z.infer<typeof webRenderer>;
 export const webRendererList = z.array(webRenderer).min(1).max(webRenderer.options.length);
 
 export const webManifest = z.strictObject({
+  areas: sceneAreas.optional(),
   renderer: webRenderer.optional(),
   renderers: webRendererList.optional(),
   version: z.literal(1), width: z.int().positive().max(8192), height: z.int().positive().max(8192),
@@ -64,7 +67,9 @@ export const webManifest = z.strictObject({
   camera: z.enum(['page', 'studio', 'offset']).default('page'),
   objects: z.array(binding).max(4096).default([]),
   effects: z.array(name).max(256).default([])
-}).superRefine(({ objects }, ctx) => {
+}).superRefine(({ objects, areas }, ctx) => {
+  const error = areaError(objects, areas);
+  if (error) ctx.addIssue({ code: 'custom', path: ['objects'], message: error });
   const ids = new Set<string>();
   for (const [index, object] of objects.entries()) {
     if (ids.has(object.objectId) || (object.parentId && !ids.has(object.parentId)))

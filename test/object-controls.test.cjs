@@ -201,3 +201,66 @@ test('the character menu requires a single character selection, including legacy
   assert.equal(selected('a', { selectedMaterial: { objectId: 'background', part: 'seat' } }), undefined);
   for (const id of [undefined, 'prop', 'background', 'light', 'camera']) assert.equal(selected(id), undefined);
 });
+
+test('native areas round trip across batches and survive promotion without changing legacy projects', async t => {
+  const { workspace, file } = await open(t, project);
+  assert.equal((await loadProject(file)).areas, undefined);
+  const update = (requestId, expectedRevision, fields) => workspace.update({ projectId: 'scene', requestId, expectedRevision, ...fields });
+  const areas = [{ id: 'deck', name: 'Terrace' }, { id: 'room', name: 'Living room' }];
+  await update('layout', 0, { areas, changes: [{ objectId: 'a', areaId: 'deck' }, { objectId: 'b', areaId: 'room' }] });
+  await update('parts', 1, { addModels: [{ ...model, objectId: 'door', parentId: 'a' },
+    { ...model, objectId: 'handle', parentId: 'door' }, { ...model, objectId: 'bench', areaId: 'deck' }] });
+  const saved = await loadProject(file);
+  assert.deepEqual(saved.areas, areas);
+  assert.equal(saved.modeling.objects.find(o => o.objectId === 'bench').areaId, 'deck');
+  assert.equal(saved.modeling.objects.find(o => o.objectId === 'handle').areaId, undefined);
+  await assert.rejects(update('dangling', 2, { areas: areas.slice(1) }), /Unknown scene area/);
+  await assert.rejects(update('child-area', 2, { changes: [{ objectId: 'handle', areaId: 'room' }] }), /inherit/);
+  await update('remove-assembly', 2, { removeObjects: ['a', 'door'] });
+  const handle = (await loadProject(file)).modeling.objects.find(o => o.objectId === 'handle');
+  assert.equal(handle.parentId, undefined);
+  assert.equal(handle.areaId, 'deck');
+  await update('move-to-room', 3, { changes: [{ objectId: 'handle', parentId: 'b' }] });
+  const moved = (await loadProject(file)).modeling.objects.find(o => o.objectId === 'handle');
+  assert.equal(moved.parentId, 'b');
+  assert.equal(moved.areaId, undefined);
+});
+
+test('object ownership survives reload, rejects invalid batches and promotes children on removal', async t => {
+  const { workspace, file } = await open(t, project);
+  const update = (requestId, expectedRevision, fields) => workspace.update({ projectId: 'scene', requestId, expectedRevision, ...fields });
+  const door = { ...model, objectId: 'door', parentId: 'a', frontDirection: [2, -3, 4] };
+  const ring = { ...model, objectId: 'ring', parentId: 'door', position: [4, 2, 1] };
+  await update('build', 0, { addModels: [ring, door] });
+  const saved = (await loadProject(file)).modeling.objects;
+  assert.deepEqual(saved.find(o => o.objectId === 'door').frontDirection, [2, -3, 4]);
+  assert.equal(saved.find(o => o.objectId === 'ring').parentId, 'door');
+  for (const [id, parent, reason] of [['a', 'door', /Cyclic/], ['door', 'missing', /Unknown parent/], ['b', 'ring', /three levels/]]) {
+    await assert.rejects(update('bad-' + id, 1, { changes: [{ objectId: id, parentId: parent }] }), reason);
+  }
+  assert.equal((await workspace.active()).revision, 1);
+  await update('remove', 1, { removeObjects: ['door'] });
+  const promoted = (await loadProject(file)).modeling.objects.find(o => o.objectId === 'ring');
+  assert.equal(promoted.parentId, 'a');
+  assert.deepEqual(promoted.position, ring.position);
+  await update('detach', 2, { changes: [{ objectId: 'ring', parentId: null }] });
+  assert.equal((await loadProject(file)).modeling.objects.find(o => o.objectId === 'ring').parentId, undefined);
+});
+
+test('object focus uses the world front and fits visible family bounds in a portrait viewport', () => {
+  const { fitObjectFront } = require('../dist/node/shared/editor-framing');
+  const { objectTree, subtreeIds } = require('../dist/node/shared/object-hierarchy');
+  const { children } = objectTree([{ objectId: 'east', parentId: 'gate' }, { objectId: 'gate' },
+    { objectId: 'west', parentId: 'gate' }, { objectId: 'fish' }]);
+  assert.deepEqual([...subtreeIds(children, ['east', 'gate'])].sort(), ['east', 'gate', 'west']);
+  assert.deepEqual([...subtreeIds(children, ['east'])], ['east']);
+  const view = { target: [1, 1, 1], yaw: 45, pitch: 20, fov: 60, distance: 125 };
+  const size = { width: 300, height: 600 };
+  const points = [[8, 0, -3], [8, 4, 3]];
+  const focused = fitObjectFront(view, points, size, [1, 0, 0]);
+  assert.deepEqual(focused.target, [8, 2, 0]);
+  assert.equal(focused.yaw, 90);
+  assert.equal(focused.pitch, 0);
+  assert.ok(Math.abs(3 / (focused.distance * Math.tan(Math.PI / 6) * 0.5) - 0.8) < 1e-8);
+  assert.equal(fitObjectFront(view, points, size).yaw, 45);
+});

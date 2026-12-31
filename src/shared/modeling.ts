@@ -1,3 +1,4 @@
+import { objectHierarchyFields } from './object-hierarchy';
 import { maxStudioLights, studioLightTypes } from './studio-light';
 import { turnedBody } from './turned-body';
 import { uSlot } from './u-slot';
@@ -150,6 +151,7 @@ export const staticPose = z.strictObject({
   parts: z.array(z.strictObject({ key, position: point3, rotation: point3 }))
 });
 export const newModel = z.strictObject({
+  ...objectHierarchyFields,
   role: modelRole.optional().describe('Use surroundings for peripheral context excluded from subject framing. Focal objects and focal landscape default to subject.'),
   name: z.string().trim().min(1).max(100).describe('Viewport label for the complete object.'),
   position: point3, rotation: point3, scale: instanceScale.optional(), parts: partsSchema,

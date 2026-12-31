@@ -1,3 +1,4 @@
+import { SceneObjectList, useSceneObjectList } from '../inspector/scene-object-list';
 import { lightKey, mappedClipTime, timelineClipEdit, timelineClips } from '../../shared/timeline-clips';
 import { selectedClipKeys, type TimelineBatch } from '../timeline/timeline-clip-group';
 import { AgentDraftPanel } from '../agents/agent-draft-panel';
@@ -105,6 +106,7 @@ export function CameraWorkspace({ project, port, children }: {
     seekInspector, editInspector, addInspectorPath,
   } = edits;
 
+  const objectList = useSceneObjectList(project, port);
   const [clearTarget, setClearTarget] = useState<{ kind: 'camera' | 'object' | 'light'; id: string }>();
   const [nameConflict, setNameConflict] = useState(false);
   useLayoutEffect(() => setNameConflict(false), [project.projectId]);
@@ -292,7 +294,7 @@ export function CameraWorkspace({ project, port, children }: {
     if (marker) handleTimelineDelete(event, locked || saving, () => deleteShotKey(item, lane, marker.at));
   }
 
-  const viewportCommands = useViewportEditCommands(state, edits, handlePathKey);
+  const viewportCommands = useViewportEditCommands(state, edits, handlePathKey, () => announce(t('objectList.noBounds')));
   const selectedItem = project.selectedObjectId && !project.selectedMaterial && (project.selectedObjectIds?.length ?? 1) === 1
     ? selectedLight ?? inspectorObjects.find(object => object.objectId === project.selectedObjectId) : undefined;
   const inspectedObject = inspectorObjects.find(object => object.objectId && object.objectId === state.inspectedObjectId);
@@ -411,7 +413,7 @@ export function CameraWorkspace({ project, port, children }: {
     </ProjectHeader>;
   const workspace = <SceneGenerationGuard active={generating} savingInspector={state.savingInspector} editor={editor} port={port}>
     <div className="camera-stage" onKeyDownCapture={deleteSelectedTimelineKey}>
-    <div className="camera-views" data-layout={visibleLayout} data-framing={!!framingCamera || undefined}>
+    <div className="camera-views" inert={generating} data-layout={visibleLayout} data-framing={!!framingCamera || undefined}>
       <div ref={editor} className="camera-editor"
         onKeyDown={viewportCommands.keyDown}
         onPointerDownCapture={event => {
@@ -441,7 +443,7 @@ export function CameraWorkspace({ project, port, children }: {
           transformId={selectedBinding?.transform && !selectedBinding.canvas && project.webScene?.cameraSpace !== '2d' && selectedBinding.visible && project.webScene?.camera === 'studio'
             ? selectedBinding.objectId : selectedCharacterId(project)}
           boundName={selectedBinding?.name} remove={viewportCommands.deleteSceneSelection}
-          visible={!framingCamera && !trajectoryTarget && !placing && !selection.size &&
+          visible={!(project.selectedObjectIds ?? [project.selectedObjectId]).some(id => id && objectList.hidden.has(id)) && !framingCamera && !trajectoryTarget && !placing && !selection.size &&
             selection !== state.lightKeySelection.current?.ids && !selectedCameraBody}
           locked={locked || visibleLayout === 'shooting'}/>
         {!framingCamera && port && !gazeSelected && segment && <div ref={segmentMenu} className="station-timing-label segment-duration" key={segment.range.shot.id}
@@ -507,7 +509,9 @@ export function CameraWorkspace({ project, port, children }: {
         editable={framingEditable} playing={playing} busy={saving || busy}
         apply={view => edits.saveFraming(framingCamera.id, view)} exit={exitFraming}/>}
     </div>
-    {!framingCamera && <ParameterPanel lockReason={inspectorLockReason} inspectObject={port?.inspectObject}>
+    {!framingCamera && <ParameterPanel generating={generating} objects={active => <SceneObjectList list={objectList} selected={viewportCommands.listSelection}
+      active={active} generating={generating} inspection={viewportCommands.inspection}
+      locked={locked || !port} focusLocked={state.inspectionLocked || !port} port={port} select={viewportCommands.selectListObject} focus={viewportCommands.focusListObject}/>} lockReason={inspectorLockReason} inspectObject={port?.inspectObject}>
       {visibleLayout === 'shooting' ? null
       : selectedItem && 'role' in selectedItem && selectedItem.role === 'surroundings' ?
         <ObjectTransformInspector key={selectedItem.objectId} object={selectedItem} locked={locked} edit={edits.editSelectedTransform}/>
@@ -573,6 +577,7 @@ export function CameraWorkspace({ project, port, children }: {
         </aside> : null}
     </ParameterPanel>}
     </div>
+    <div className="contents" inert={generating}>
     <CameraTimeline captureShotId={range?.shot.id} playheadCameraId={framingCamera?.id ?? shooting?.id}
       selectedKey={state.selectedTimelineKey} key={project.projectId + (generating ? ':view' : ':edit')} targets={targets}
       previewOnly={!!framingCamera} previewKeysLocked={locked || saving}
@@ -674,6 +679,7 @@ export function CameraWorkspace({ project, port, children }: {
         </DialogFooter>
       </DialogContent>
     </Dialog>}
+    </div>
     <div className="pointer-events-none absolute inset-x-4 top-4 z-50 flex flex-col items-center gap-2">
       {nameConflict && <Toast role="alert" onClose={() => setNameConflict(false)}>{t('timeline.cameraNameTaken')}</Toast>}
       {sceneNotice && <Toast onClose={showPathNotice ? () => setDismissedPathHint(selection) : dismissNotice}>{sceneNotice}</Toast>}

@@ -49,12 +49,22 @@ function surface(file: Pick<SceneFile, 'materials' | 'meshes'>, g: ModelGeometry
 
 type ModelBlocks = Pick<SceneFile, 'objects' | 'meshes' | 'materials' | 'actions'>;
 
+function saveHierarchy(object: { areaId?: string; parentId?: string; frontDirection?: import('../shared/project').Vector3 }) {
+  return { ...(object.areaId && { areaId: object.areaId }), ...(object.parentId && { parentObject: ref('object', object.parentId) }),
+    ...(object.frontDirection && { frontDirection: vector(object.frontDirection, 'save') }) };
+}
+
+function readHierarchy(block: Extract<Block, { type: 'MESH' | 'EMPTY' | 'INSTANCE' }>) {
+  return { ...(block.areaId !== undefined && { areaId: block.areaId }), ...(block.parentObject && { parentId: localId(block.parentObject, 'object') }),
+    ...(block.frontDirection && { frontDirection: vector(block.frontDirection, 'load') }) };
+}
+
 function modelBlocks(model: ModelObject): ModelBlocks {
   const file: ModelBlocks = { objects: table(), meshes: table(), materials: table(), actions: table() };
   const root = ref('object', model.objectId);
   const partId = (key: string) => ref('part', model.objectId, key);
   const actionId = (key: string) => ref('action', model.objectId, key);
-  file.objects[root] = { type: 'EMPTY', name: model.name, location: vector(model.position, 'save'),
+  file.objects[root] = { type: 'EMPTY', ...saveHierarchy(model), name: model.name, location: vector(model.position, 'save'),
     rotation: vector(model.rotation, 'save'), ...(model.scale && { scale: dimensions(model.scale) }), role: model.role,
     characterBinding: model.characterBinding, staticPoses: model.staticPoses?.map(pose => ({ ...pose, parts: pose.parts.map(part =>
       ({ ...part, position: vector(part.position, 'save'), rotation: vector(part.rotation, 'save') })) })), parts: model.parts.map(p => partId(p.key)),
@@ -75,18 +85,18 @@ function modelBlocks(model: ModelObject): ModelBlocks {
 }
 
 export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject, ModelBlocks>): SceneFile {
-  const { schemaVersion, projectId, name, revision, boxes, modeling, island, cinematography, webScene, webOverrides, ...extensions } = project;
+  const { schemaVersion, projectId, name, revision, boxes, modeling, island, areas, fileExtensions, cinematography, webScene, webOverrides, ...extensions } = project;
   const overrides = webOverrides ?? (webScene && extensions.webSource && recoverWebOverrides(webScene, extensions.webSource));
   const additions = webScene && addedWebObjects(webScene);
   const web = webScene && (overrides ? {
     webState: { sourceHash: webScene.sourceHash, ...(additions?.length && { additions }), ...(overrides.length > 0 && { overrides }) }
   } : { webScene });
-  const scene: Scene = { collection: 'root', environment: environment(project) };
+  const scene: Scene = { collection: 'root', environment: environment(project), ...(areas && { areas }) };
   const members: string[] = [];
   const file: SceneFile = {
     schemaVersion: 2, projectId, name, revision, activeScene: 'main', scenes: { main: scene },
     collections: { root: { objects: members } }, objects: table(), meshes: table(), materials: table(),
-    cameras: table(), actions: table(), ...(web || Object.keys(extensions).length > 0 ? { extensions: { ...extensions, ...web } } : {})
+    cameras: table(), actions: table(), ...(web || fileExtensions || Object.keys(extensions).length > 0 ? { extensions: { ...fileExtensions, ...extensions, ...web } } : {})
   };
   function object(id: string, block: Block) {
     if (Object.hasOwn(file.objects, id)) throw new Error('Duplicate scene block: ' + id);
@@ -96,7 +106,7 @@ export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject,
   for (const box of boxes) {
     if (!box.objectId) throw new Error('Missing box ID: ' + box.name);
     const id = ref('object', box.objectId);
-    object(id, { type: 'MESH', name: box.name, ...(box.rotation && { rotation: vector(box.rotation, 'save') }), location: vector(box.position, 'save'),
+    object(id, { type: 'MESH', ...saveHierarchy(box), name: box.name, ...(box.rotation && { rotation: vector(box.rotation, 'save') }), location: vector(box.position, 'save'),
       ...surface(file, { kind: 'primitive', form: 'box', size: box.size }, id, box.color) });
   }
   for (const model of modeling?.objects ?? []) {
@@ -111,7 +121,7 @@ export function encodeScene(project: StudioProject, cache?: WeakMap<ModelObject,
     Object.assign(file.actions, blocks.actions);
   }
   for (const obj of island?.objects ?? []) {
-    object(ref('object', obj.objectId), { type: 'INSTANCE', name: obj.name, asset: obj.asset, ...(obj.scale && { scale: dimensions(obj.scale) }),
+    object(ref('object', obj.objectId), { type: 'INSTANCE', ...saveHierarchy(obj), name: obj.name, asset: obj.asset, ...(obj.scale && { scale: dimensions(obj.scale) }),
       location: vector(obj.position, 'save'), rotation: vector(obj.rotation, 'save') });
   }
   if (cinematography) {
@@ -193,9 +203,13 @@ export function decodeScene(value: unknown): StudioProject {
     Object.keys(file.collections).length !== 1 || Object.keys(file.scenes).length !== 1)
     throw new Error('Invalid scene collection');
   const { kind, ...settings } = scene.environment;
-  const { webState, ...extensions } = file.extensions ?? {};
+  const { webState, areas, fileExtensions, ...extensions } = file.extensions ?? {};
+  // Old v2 files permitted both keys as arbitrary extension data.
   const project: StudioProject = { ...extensions, schemaVersion: 1, projectId: file.projectId, revision: file.revision,
-    name: file.name, boxes: [] };
+    name: file.name, boxes: [], ...(scene.areas !== undefined && { areas: scene.areas }) };
+  if (areas !== undefined || fileExtensions !== undefined) {
+    project.fileExtensions = { ...(areas !== undefined && { areas }), ...(fileExtensions !== undefined && { fileExtensions }) };
+  }
   if (webState !== undefined) {
     if (project.webScene !== undefined || typeof project.webSource !== 'string') throw new Error('Invalid stored Web project.');
     const { sourceHash, additions = [], overrides = [] } = webProjectState.parse(webState);
@@ -220,7 +234,7 @@ export function decodeScene(value: unknown): StudioProject {
       case 'MESH': {
         const mesh = lookup(file.meshes, obj.data);
         if (kind !== 'boxes' || mesh.kind !== 'primitive' || mesh.form !== 'box') throw new Error('Invalid box: ' + id);
-        project.boxes.push({ objectId: localId(id, 'object'), name: obj.name, position: vector(obj.location, 'load'),
+        project.boxes.push({ ...readHierarchy(obj), objectId: localId(id, 'object'), name: obj.name, position: vector(obj.location, 'load'),
           ...(obj.rotation && { rotation: vector(obj.rotation, 'load') }), size: dimensions(obj.scale), color: lookup(file.materials, obj.material).baseColor });
         break;
       }
@@ -238,7 +252,7 @@ export function decodeScene(value: unknown): StudioProject {
           return { ...action, channels: action.channels.map(c => ({
             ...c, part: localId(c.part, 'part', owner), keys: poseKeys(c.keys, 'load') })) };
         });
-        project.modeling.objects.push({ objectId: owner, name: obj.name, position: vector(obj.location, 'load'),
+        project.modeling.objects.push({ ...readHierarchy(obj), objectId: owner, name: obj.name, position: vector(obj.location, 'load'),
           ...(obj.characterBinding && { characterBinding: obj.characterBinding }),
           ...(obj.staticPoses && { staticPoses: obj.staticPoses.map(pose => ({ ...pose, parts: pose.parts.map(part =>
             ({ ...part, position: vector(part.position, 'load'), rotation: vector(part.rotation, 'load') })) })) }),
@@ -249,7 +263,7 @@ export function decodeScene(value: unknown): StudioProject {
       }
       case 'INSTANCE':
         if (!project.island) throw new Error('Island asset outside island scene: ' + id);
-        project.island.objects.push({ objectId: localId(id, 'object'), name: obj.name, asset: obj.asset, ...(obj.scale && { scale: dimensions(obj.scale) }),
+        project.island.objects.push({ ...readHierarchy(obj), objectId: localId(id, 'object'), name: obj.name, asset: obj.asset, ...(obj.scale && { scale: dimensions(obj.scale) }),
           position: vector(obj.location, 'load'), rotation: vector(obj.rotation, 'load') });
         break;
       case 'CAMERA': {
