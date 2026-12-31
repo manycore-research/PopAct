@@ -742,6 +742,7 @@ export default {
   "preview.exitFraming": "フレーミングを終了",
   "preview.framingHelp": "一時停止中は W / S で前後、A / D で左右、Q / E で上下に移動します。左ドラッグで向きを変え、右ドラッグで平行移動し、ホイールでズームします。操作が終わるとキーフレームが保存されます。",
   "preview.minimize": "プレビューを最小化",
+  "preview.aspectValue": "比率",
   "preview.aspect": "アスペクト比",
   "preview.captureFrame": "現在のフレームを保存",
   "preview.viewMode": "プレビューモード",

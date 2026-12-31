@@ -18,12 +18,16 @@ require.extensions['.tsx'] = require.extensions['.ts'] = (module, file) => {
   }).outputText, file);
 };
 require.extensions['.css'] = () => {};
+// Base UI chooses layout effects from whether a document exists when its modules load.
+const hadDocument = typeof global.document !== 'undefined';
+global.document ??= { nodeType: 9 };
 const { CameraWorkspace } = require('../src/renderer/camera/camera-workspace.tsx');
 const { webScene } = require('../dist/node/shared/web-scene');
 const { webFrame } = require('../dist/node/shared/web-frame');
 const { timelineClips, timelineClipEdit } = require('../dist/node/shared/timeline-clips');
 const { createRoot } = require('react-dom/client');
 const { act, createElement, Children } = require('react');
+if (!hadDocument) delete global.document;
 
 function project() {
   const view = { target: [0, 1, 0], distance: 6, yaw: 5, pitch: 0, fov: 50 };
@@ -892,7 +896,7 @@ test('page cameras with an SDK camera binding can orbit independently and other 
   assert.equal(source.camera, 'page');
 });
 
-test('the project list and detail header display the same project type outside the editable name', t => {
+test('the project list shows the project type, and the detail header keeps it on the name hint', t => {
   const { renderToStaticMarkup } = require('react-dom/server');
   const { ProjectList } = require('../src/renderer/projects/project-list');
   const { ProjectHeader } = require('../src/renderer/projects/project-header');
@@ -910,11 +914,276 @@ test('the project list and detail header display the same project type outside t
     const project = { projectId: 'id', name: 'Example', objectCount: 3, updatedAt: Date.now(), ...renderers };
     const list = renderToStaticMarkup(createElement(ProjectList, { projects: [project], unavailableFiles: [] }));
     const header = renderToStaticMarkup(createElement(ProjectHeader, { project, projectMenu: 'Example' }));
-    for (const markup of [list, header]) {
-      assert.ok(markup.includes('title="' + label + '"'), 'The type hint should include ' + label);
-      assert.ok(markup.indexOf('Example') < markup.indexOf('>' + label + '</span>'), 'The type should follow the project name');
-    }
+    assert.ok(list.includes('title="' + label + '"'), 'The list type hint should include ' + label);
+    assert.ok(list.indexOf('Example') < list.indexOf('>' + label + '</span>'), 'The list type should follow the project name');
+    assert.ok(header.includes('aria-label="' + label + '"'), 'The header type hint should include ' + label);
+    assert.ok(header.indexOf('Example') < header.indexOf('aria-label="' + label + '"'), 'The header type hint should follow the project name');
+    assert.equal(header.includes('>' + label + '</span>'), false, 'The header should keep ' + label + ' off the visible title row');
   }
+});
+
+function installRendererDom(t, roots) {
+  const keys = ['window', 'document', 'navigator', 'Element', 'HTMLElement', 'HTMLButtonElement', 'HTMLInputElement',
+    'HTMLIFrameElement', 'Node', 'addEventListener', 'removeEventListener', 'dispatchEvent', 'getComputedStyle',
+    'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia', 'MutationObserver', 'ResizeObserver',
+    'IntersectionObserver', 'localStorage', 'IS_REACT_ACT_ENVIRONMENT'];
+  const previous = Object.fromEntries(keys.map(key => [key, global[key]]));
+  const windowTarget = new EventTarget();
+  global.window = global;
+  global.addEventListener = windowTarget.addEventListener.bind(windowTarget);
+  global.removeEventListener = windowTarget.removeEventListener.bind(windowTarget);
+  global.dispatchEvent = windowTarget.dispatchEvent.bind(windowTarget);
+  class Element extends EventTarget {
+    constructor(tag) {
+      super();
+      this.nodeType = 1;
+      this.tagName = String(tag).toUpperCase();
+      this.nodeName = this.tagName;
+      this.childNodes = [];
+      this.parentNode = null;
+      this.attributes = {};
+      this.style = { setProperty(key, value) { this[key] = value; }, removeProperty(key) { const previousValue = this[key]; delete this[key]; return previousValue; }, getPropertyValue(key) { return this[key] || ''; } };
+      this.dataset = {};
+      this.ownerDocument = null;
+      this.namespaceURI = 'http://www.w3.org/1999/xhtml';
+    }
+    appendChild(child) { child.parentNode = this; this.childNodes.push(child); return child; }
+    insertBefore(child, reference) {
+      child.parentNode = this;
+      const index = this.childNodes.indexOf(reference);
+      if (index < 0) this.childNodes.push(child);
+      else this.childNodes.splice(index, 0, child);
+      return child;
+    }
+    removeChild(child) { this.childNodes = this.childNodes.filter(node => node !== child); child.parentNode = null; return child; }
+    setAttribute(key, value) {
+      this.attributes[key] = String(value);
+      if (key === 'value') this.value = String(value);
+      if (key.startsWith('data-')) this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = String(value);
+    }
+    getAttribute(key) { return this.attributes[key] ?? null; }
+    removeAttribute(key) { delete this.attributes[key]; }
+    hasAttribute(key) { return Object.hasOwn(this.attributes, key); }
+    contains(node) { return node === this || this.childNodes.some(child => child.contains?.(node)); }
+    getRootNode() { let node = this; while (node.parentNode) node = node.parentNode; return node.ownerDocument || node; }
+    matches(selector) {
+      if (selector === 'html,body') return this.tagName === 'HTML' || this.tagName === 'BODY';
+      if (selector.includes('input')) return this.tagName === 'INPUT' || this.tagName === 'TEXTAREA';
+      return false;
+    }
+    closest(selector) {
+      let node = this;
+      while (node) {
+        if (node.matches?.(selector) || selector.includes('button') && node.tagName === 'BUTTON') return node;
+        node = node.parentNode;
+      }
+      return null;
+    }
+    querySelector() { return null; }
+    querySelectorAll() { return []; }
+    get children() { return this.childNodes.filter(node => node.nodeType === 1); }
+    get firstChild() { return this.childNodes[0] || null; }
+    get lastChild() { return this.childNodes[this.childNodes.length - 1] || null; }
+    get firstElementChild() { return this.children[0] || null; }
+    get nextSibling() {
+      const parent = this.parentNode;
+      return parent ? parent.childNodes[parent.childNodes.indexOf(this) + 1] || null : null;
+    }
+    get textContent() { return this.childNodes.map(node => node.textContent || node.nodeValue || '').join(''); }
+    set textContent(value) { this.childNodes = []; if (value) this.appendChild(document.createTextNode(String(value))); }
+    focus() { document.activeElement = this; this.dispatchEvent(new Event('focus')); }
+    blur() { this.dispatchEvent(new Event('blur')); }
+    dispatchEvent(event) {
+      if (!event.target) Object.defineProperty(event, 'target', { configurable: true, value: this });
+      let node = this;
+      while (node) {
+        Object.defineProperty(event, 'currentTarget', { configurable: true, value: node });
+        EventTarget.prototype.dispatchEvent.call(node, event);
+        if (!event.bubbles) break;
+        node = node.parentNode;
+      }
+      return !event.defaultPrevented;
+    }
+    click() { this.dispatchEvent(Object.assign(new Event('click', { bubbles: true }), { button: 0, detail: 1 })); }
+    getBoundingClientRect() { return { x: 0, y: 0, top: 0, left: 0, right: 120, bottom: 24, width: 120, height: 24 }; }
+    get clientWidth() { return this._clientWidth ?? 80; }
+    get scrollWidth() { return this._scrollWidth ?? this.clientWidth; }
+    get clientHeight() { return 24; }
+    get scrollHeight() { return 24; }
+  }
+  const document = Object.assign(new EventTarget(), {
+    nodeType: 9,
+    createElement: tag => { const element = new Element(tag); element.ownerDocument = document; return element; },
+    createElementNS: (_, tag) => document.createElement(tag),
+    createTextNode: text => ({ nodeType: 3, nodeName: '#text', nodeValue: String(text), textContent: String(text), parentNode: null, ownerDocument: document, contains() { return false; } }),
+    createComment: text => ({ nodeType: 8, nodeName: '#comment', nodeValue: String(text), parentNode: null, ownerDocument: document }),
+    getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], defaultView: global
+  });
+  document.head = document.createElement('head');
+  document.body = document.createElement('body');
+  document.documentElement = document.createElement('html');
+  document.documentElement.appendChild(document.head);
+  document.documentElement.appendChild(document.body);
+  document.activeElement = document.body;
+  global.document = document;
+  global.Element = Element;
+  global.HTMLElement = Element;
+  global.HTMLButtonElement = Element;
+  global.HTMLInputElement = Element;
+  global.Node = Element;
+  global.HTMLIFrameElement = class {};
+  global.navigator = { userAgent: 'Mozilla/5.0', platform: 'MacIntel' };
+  global.getComputedStyle = () => ({ getPropertyValue: () => '', overflow: 'visible', display: 'block', visibility: 'visible' });
+  global.requestAnimationFrame = callback => setTimeout(callback, 0);
+  global.cancelAnimationFrame = id => clearTimeout(id);
+  global.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  global.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+  global.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
+  global.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} };
+  global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(async () => {
+    for (const root of roots) await act(() => root.unmount());
+    for (const key of keys) {
+      if (previous[key] === undefined) delete global[key];
+      else global[key] = previous[key];
+    }
+  });
+  return document;
+}
+
+function findDom(node, predicate) {
+  if (!node) return;
+  if (predicate(node)) return node;
+  for (const child of node.childNodes || []) {
+    const found = findDom(child, predicate);
+    if (found) return found;
+  }
+}
+
+function fireDom(element, type, extra = {}) {
+  element.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+    button: 0, detail: 1, pointerType: 'mouse', movementX: 4, movementY: 0, ...extra
+  }));
+}
+
+async function mountRenderer(element) {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(() => root.render(element));
+  return { container, root };
+}
+
+async function openSelect(button) {
+  await act(() => {
+    fireDom(button, 'pointerdown');
+    fireDom(button, 'mousedown');
+    fireDom(button, 'pointerup');
+    fireDom(button, 'mouseup');
+    fireDom(button, 'click');
+  });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+}
+
+async function hoverName(button) {
+  await act(() => {
+    fireDom(button, 'pointerover');
+    fireDom(button, 'pointerenter');
+    fireDom(button, 'mouseenter');
+    fireDom(button, 'mousemove');
+  });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 500)); });
+}
+
+test('the project aspect trigger shows only the ratio and the menu labels it', async t => {
+  const roots = [];
+  installRendererDom(t, roots);
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({
+    language: 'en', t: key => key === 'preview.aspectValue' ? 'Ratio' : key === 'preview.aspect' ? 'Aspect ratio' : key
+  }));
+  const { ShootingPreview } = require('../src/renderer/preview/shooting-preview');
+  const current = { id: 'wide', name: 'Wide', view: { target: [0, 1, 0], distance: 6, yaw: 5, pitch: 0, fov: 50 } };
+  const shooting = await mountRenderer(createElement(ShootingPreview, {
+    projectId: 'stage', revision: 1, sampleTime: 0, sampleObjects: () => [], cameras: [current], current,
+    layout: 'shooting', setLayout() {}, port: { preview() {} }, locked: false, output: false,
+    chooseCamera() {}, projectAspect: '16:9', changeAspect() {}, onScreenshotFinished() {}
+  }));
+  roots.push(shooting.root);
+  const shootingTrigger = findDom(shooting.container, node => node.tagName === 'BUTTON' && node.getAttribute('aria-label') === 'Aspect ratio');
+  assert.ok(shootingTrigger, 'The shooting preview should expose the aspect trigger');
+  assert.equal(shootingTrigger.textContent, '16:9', 'The shooting trigger should show only the ratio');
+  assert.equal(shootingTrigger.textContent.includes('Ratio'), false, 'The shooting trigger should omit the Ratio prefix');
+  await openSelect(shootingTrigger);
+  assert.ok(document.body.textContent.includes('Ratio'), 'Opening the shooting aspect menu should show the Ratio header');
+  await act(() => shooting.root.unmount());
+});
+
+test('the editor project name starts renaming on a single click', async t => {
+  const roots = [];
+  installRendererDom(t, roots);
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({
+    language: 'en', t: (key, params) => key === 'projects.renameNamed' ? 'Rename ' + params.name : key === 'projects.name' ? 'Project name' : key
+  }));
+  global.studio = { renameProject: async () => {} };
+  t.after(() => { delete global.studio; });
+  const { InlineProjectName } = require('../src/renderer/projects/inline-project-name');
+  const { container, root } = await mountRenderer(createElement(InlineProjectName, {
+    project: { projectId: 'id', name: 'Example' }, placement: 'header'
+  }));
+  roots.push(root);
+  const button = findDom(container, node => node.tagName === 'BUTTON');
+  assert.equal(button.textContent, 'Example');
+  await act(() => button.click());
+  const input = findDom(container, node => node.tagName === 'INPUT');
+  assert.ok(input, 'A single click should open the rename field');
+  assert.equal(input.getAttribute('aria-label'), 'Project name');
+  assert.equal(input.value, 'Example');
+  await act(() => root.unmount());
+});
+
+test('the editor project name tooltip opens only when the visible name is incomplete', async t => {
+  const roots = [];
+  installRendererDom(t, roots);
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({
+    language: 'en', t: (key, params) => key === 'projects.renameNamed' ? 'Rename ' + params.name : key
+  }));
+  global.studio = { renameProject: async () => {} };
+  t.after(() => { delete global.studio; });
+  const { InlineProjectName } = require('../src/renderer/projects/inline-project-name');
+  const { projectNameLabel } = require('../src/shared/project');
+  async function show(name) {
+    const view = await mountRenderer(createElement(InlineProjectName, {
+      project: { projectId: 'id', name }, placement: 'header'
+    }));
+    roots.push(view.root);
+    return view;
+  }
+
+  const complete = await show('Example');
+  const completeButton = findDom(complete.container, node => node.tagName === 'BUTTON');
+  assert.equal(completeButton.getAttribute('title'), null, 'The header name should not keep a native title');
+  await hoverName(completeButton);
+  assert.equal(document.body.textContent, 'Example', 'A fully visible name should not open a tooltip');
+  await act(() => complete.root.unmount());
+  document.body.removeChild(complete.container);
+
+  const fullName = 'Game Controller Extra Long Name';
+  const shortened = await show(fullName);
+  const shortenedButton = findDom(shortened.container, node => node.tagName === 'BUTTON');
+  assert.equal(shortenedButton.textContent, projectNameLabel(fullName));
+  await hoverName(shortenedButton);
+  assert.ok(document.body.textContent.includes(fullName), 'A shortened header name should show the full name');
+  await act(() => shortened.root.unmount());
+  document.body.removeChild(shortened.container);
+
+  const overflowed = await show('Narrow name');
+  const overflowLabel = findDom(overflowed.container, node => node.tagName === 'SPAN' && node.textContent === 'Narrow name' && node.parentNode?.tagName === 'BUTTON');
+  overflowLabel._clientWidth = 40;
+  overflowLabel._scrollWidth = 120;
+  await hoverName(findDom(overflowed.container, node => node.tagName === 'BUTTON'));
+  assert.equal(document.body.textContent, 'Narrow nameNarrow name', 'An overflowed header name should show the full name');
+  await act(() => overflowed.root.unmount());
 });
 
 test('playback reuses locked object rows and restores editing at the paused cursor', async t => {

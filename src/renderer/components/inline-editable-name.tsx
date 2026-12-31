@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 
@@ -19,9 +20,14 @@ export function InlineEditableName({ name, title = name, initialName = name, dis
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
   const restoreFocus = useRef(false);
   const card = placement === 'card';
   const nameStyle = card ? 'border-x-0 text-sm font-bold' : 'font-heading font-semibold';
+  const incomplete = () => {
+    const text = label.current;
+    return name !== title || !!text && text.scrollWidth > text.clientWidth;
+  };
 
   useLayoutEffect(() => {
     if (draft === undefined && !saving && restoreFocus.current) {
@@ -44,23 +50,27 @@ export function InlineEditableName({ name, title = name, initialName = name, dis
     }
   }
 
-  return <span className="pointer-events-none relative z-1 block min-w-0">
-    {draft === undefined ? <Button
+  const triggerButton = <Button
       ref={trigger}
       type="button"
       variant="ghost"
       size="sm"
       className={`pointer-events-auto max-w-full justify-start rounded-md ${nameStyle} ${card ? 'px-0' : 'px-1.5'} ${wrap ? 'h-auto w-full items-start py-0.5 whitespace-normal' : ''}`}
       aria-label={renameLabel}
-      title={title}
+      title={card ? title : undefined}
       disabled={disabled || saving}
       onClick={() => {
         setFailed(false);
         setDraft(initialName);
       }}
     >
-      <span className={wrap ? 'line-clamp-2 min-w-0 text-left wrap-break-word' : 'truncate'}>{name}</span>
-    </Button> : <Input
+      <span ref={label} className={wrap ? 'line-clamp-2 min-w-0 text-left wrap-break-word' : 'truncate'}>{name}</span>
+    </Button>;
+
+  return <span className="pointer-events-none relative z-1 block min-w-0">
+    {draft === undefined ? (card ? triggerButton : <ViewportTooltip label={<span className="wrap-anywhere">{title}</span>} canOpen={incomplete}>
+      {triggerButton}
+    </ViewportTooltip>) : <Input
       autoFocus
       type="text"
       maxLength={maxLength}

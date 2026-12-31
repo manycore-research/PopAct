@@ -736,6 +736,7 @@ export default {
   "preview.exitFraming": "退出取景",
   "preview.framingHelp": "暂停时可用 W / S 前后移动、A / D 左右平移、Q / E 升降。左键拖动调整视角，右键拖动平移，滚轮缩放。操作结束后自动保存关键帧。",
   "preview.minimize": "收起预览",
+  "preview.aspectValue": "比例",
   "preview.aspect": "画幅比例",
   "preview.captureFrame": "截取当前帧",
   "preview.viewMode": "预览模式",

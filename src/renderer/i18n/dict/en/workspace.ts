@@ -740,6 +740,7 @@ export default {
   "preview.exitFraming": "Exit framing",
   "preview.framingHelp": "While paused, use W / S to move forward and back, A / D to move sideways, and Q / E to move up and down. Drag with the left button to look around, drag with the right button to pan, and scroll to zoom. A keyframe is saved when you finish adjusting.",
   "preview.minimize": "Minimize preview",
+  "preview.aspectValue": "Ratio",
   "preview.aspect": "Aspect ratio",
   "preview.captureFrame": "Capture current frame",
   "preview.viewMode": "Preview mode",

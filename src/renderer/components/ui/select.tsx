@@ -22,6 +22,7 @@ interface SelectProps<T extends string> {
   trigger?: ReactElement;
   showTooltip?: boolean;
   fitContent?: boolean;
+  header?: string;
   side?: 'top' | 'bottom';
 }
 
@@ -33,7 +34,7 @@ function SelectItemLabel({ children, description }: { children: ReactNode; descr
 }
 
 export function Select<T extends string>({
-  id, label, placeholder, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, side = 'bottom'
+  id, label, placeholder, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, header, side = 'bottom'
 }: SelectProps<T>) {
   const field = variant === 'field';
   const triggerClassName = field
@@ -72,6 +73,7 @@ export function Select<T extends string>({
       <Primitive.Positioner side={side} sideOffset={4} alignItemWithTrigger={false} className="z-50">
         <Primitive.Popup className={cn(popupSpacing, 'max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-lg bg-popover shadow-md',
           fitContent && 'w-(--anchor-width)')}>
+          {header && <div className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">{header}</div>}
           <Primitive.List>{items.map(item => <Fragment key={item.value}>
             {item.separatorBefore && <Primitive.Separator className="my-1 border-t border-border" />}
             <Primitive.Item value={item.value} disabled={item.disabled}

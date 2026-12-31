@@ -742,6 +742,7 @@ export default {
   "preview.exitFraming": "구도 조정 종료",
   "preview.framingHelp": "일시 정지 중 W / S로 앞뒤, A / D로 좌우, Q / E로 위아래로 이동합니다. 왼쪽 버튼으로 드래그해 방향을 바꾸고, 오른쪽 버튼으로 드래그해 평행 이동하고, 휠로 확대하거나 축소합니다. 조작을 마치면 키프레임이 저장됩니다.",
   "preview.minimize": "미리보기 최소화",
+  "preview.aspectValue": "비율",
   "preview.aspect": "화면 비율",
   "preview.captureFrame": "현재 프레임 캡처",
   "preview.viewMode": "미리보기 모드",
