@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { hierarchyError } from '../shared/object-hierarchy';
 import { webBindingError } from '../shared/web-scene';
 import { aspectRatio, defaultProjectAspect, inheritProjectAspect, projectAspectPresets } from '../shared/shot-aspect';
 import { parseProject } from './project';
@@ -121,6 +122,8 @@ export function mergeWebSource(current: StudioProject, incoming: StudioProject) 
   const fresh = incoming.webScene!;
   if (!old && (current.boxes.length || current.modeling?.objects.length || current.island || current.assetInstances?.length))
     throw new Error('Import Web content into an empty or Web project.');
+  const invalidHierarchy = hierarchyError(fresh.objects, new Set(old?.objects.map(o => o.objectId)));
+  if (invalidHierarchy) throw new Error(invalidHierarchy);
   const objects = new Map(fresh.objects.map(o => [o.objectId, o]));
   if (old && ((fresh.camera !== old.camera && fresh.cameraSpace !== '2d') || fresh.mode === 'preview' && old.mode !== 'preview'))
     throw new Error('Incompatible Web camera or timeline.');

@@ -49,6 +49,42 @@ function control(tree, name) {
   return result;
 }
 
+test('Web parent focus fits the measured mesh and its visible spatial HTML child from the parent front', t => {
+  const { fitWebObjectFront } = require('../src/renderer/web-scene/web-object-focus.ts');
+  const { setSubjectSize } = require('../src/renderer/viewport-controls/subject-bounds.ts');
+  const { webReply } = require('../dist/node/shared/web-scene-protocol');
+  const canvas = { id: 'web-focus', width: 800, height: 600, clientWidth: 800, clientHeight: 600, addEventListener() {} };
+  const app = new pc.AppBase(canvas);
+  app.init({ graphicsDevice: new pc.NullGraphicsDevice(canvas), componentSystems: [], resourceHandlers: [] });
+  t.after(() => app.destroy());
+  const root = new pc.Entity('root', app), sign = new pc.Entity('sign', app);
+  app.root.addChild(root);
+  app.root.addChild(sign);
+  setSubjectSize(root, [100, 100, 100]);
+  setSubjectSize(sign, [2, 1, 0.01]);
+  sign.setPosition(12, 0, 0);
+  sign.setLocalScale(2, 1, 1);
+  const anchor = id => ({ root, sign })[id];
+  const editor = { target: [0, 0, 0], distance: 6, yaw: 30, pitch: 15, fov: 60 };
+  const focus = (focusAnchorIds, direction) => fitWebObjectFront(webReply.parse({
+    type: 'frame.ready', session: 'editor', requestId: 1, version: 1, focusFront: [0, 0, 1],
+    focusWorldBounds: [[-1, -1, -1], [1, 1, 1]], focusAnchorIds
+  }), ['root', 'sign'], undefined, anchor, editor, canvas, 4 / 3, direction);
+  const family = focus(['sign']);
+  assert.deepEqual(family.target, [6.5, 0, 0], 'The measured mesh starts at -1 and the scaled sign extends to 14');
+  assert.equal(family.yaw, 0);
+  assert.equal(family.pitch, 0);
+  const horizontalExtent = (family.distance - 1) * Math.tan(Math.PI / 6) * 4 / 3;
+  assert.ok(horizontalExtent >= 7.5, 'Both outer edges fit inside the front view');
+  const area = focus(['sign'], 'current');
+  assert.deepEqual(area.target, family.target);
+  assert.equal(area.yaw, editor.yaw);
+  assert.equal(area.pitch, editor.pitch);
+  const parent = focus([]);
+  assert.deepEqual(parent.target, [0, 0, 0]);
+  assert.ok(parent.distance < 4, 'Hiding the child restores the tight mesh fit despite the oversized parent anchor');
+});
+
 test('Web projects drive the original editor controls, inspector, camera, timeline and delivery range', async t => {
   const scene = project();
   const document = Object.assign(new EventTarget(), { nodeType: 9 });
@@ -67,7 +103,11 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
     delete global.window;
     delete global.IS_REACT_ACT_ENVIRONMENT;
   });
-  const port = { read: () => scene.cinematography.cameras[0].view, showNames() {}, guides: value => { guides = value; },
+  const viewActions = [], inspected = [];
+  let port = { setInspectionObject: id => inspected.push(id), setEditorHidden: ids => viewActions.push([...ids]), focusWebObjects: async (ids, direction) => {
+    viewActions.push({ ids, direction });
+    return true;
+  }, read: () => scene.cinematography.cameras[0].view, showNames() {}, guides: value => { guides = value; },
     animate: (_, time) => { renderedAt = time; } };
   function Harness() {
     tree = CameraWorkspace({ project: scene, port, children: null });
@@ -96,6 +136,22 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   const propertyEdit = commands.pop();
   assert.equal(propertyEdit.webChanges[0].properties[0].value, 0);
   assert.deepEqual(propertyEdit.expectedSelectedObjectIds, ['lamp']);
+  const list = () => get('ParameterPanel').objects(true).props;
+  const object = list().list.tree.byId.get('lamp');
+  window.studio.selectObject = async (...args) => commands.push(args);
+  await act(() => list().focus(object, ['lamp']));
+  assert.deepEqual(commands.pop(), ['stage', 'lamp']);
+  assert.deepEqual(viewActions.pop(), { ids: ['lamp'], direction: 'front' });
+  const count = commands.length;
+  await act(() => list().focus(undefined, ['lamp']));
+  assert.deepEqual(viewActions.pop(), { ids: ['lamp'], direction: 'current' });
+  assert.equal(commands.length, count, 'Framing an area preserves the object selection');
+  await act(() => list().list.toggle('lamp'));
+  assert.deepEqual(viewActions.pop(), ['lamp']);
+  assert.equal(get('ObjectToolbar').visible, false);
+  assert.equal(scene.webScene.objects[0].visible, true);
+  await act(() => list().list.restore());
+  assert.deepEqual(viewActions.pop(), []);
   assert.equal(get('ObjectToolbar').boundName, 'Desk lamp');
   assert.equal(get('ObjectToolbar').transformId, 'lamp');
   const rowActions = get('CameraTimeline').objectRows(() => null, 20, 6000, Math.round).props.actions.current;
@@ -153,6 +209,43 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   assert.deepEqual(retimed.clips, scene.cinematography.objects[0].clips);
   assert.equal(retimed.segments[0].keys[1].time, 1500);
   await act(() => controls.unmount());
+  scene.selectedObjectId = 'task-object';
+  scene.generating = true;
+  await act(() => root.render(createElement(Harness)));
+  const { SceneGenerationGuard } = require('../src/renderer/viewport/scene-generation-overlay');
+  const surface = SceneGenerationGuard(get('SceneGenerationGuard'));
+  function isInert(node, target, inherited = false) {
+    if (!node?.props) return;
+    const inert = inherited || !!node.props.inert;
+    if (node.type?.name === target) return inert;
+    return Children.toArray(node.props.children).map(child => isInert(child, target, inert)).find(value => value !== undefined);
+  }
+  assert.equal(isInert(surface, 'ParameterPanel'), false, 'The generation guard lets the list receive pointer and keyboard input');
+  assert.equal(isInert(surface, 'ObjectToolbar'), true);
+  assert.equal(isInert(surface, 'CameraTimeline'), true);
+  assert.equal(get('ParameterPanel').generating, true);
+  assert.equal(list().locked, true, 'Generation locks visibility edits');
+  assert.equal(list().focusLocked, false, 'The editor camera remains available for inspection');
+  window.studio.selectObject = assert.fail;
+  await act(() => list().focus(object, ['lamp']));
+  assert.deepEqual(viewActions.pop(), { ids: ['lamp'], direction: 'front' });
+  assert.equal(list().selected, 'lamp', 'The inspected object is selected in the list during generation');
+  assert.equal(inspected.at(-1), 'lamp');
+  assert.equal(scene.selectedObjectId, 'task-object');
+  let dispose;
+  port.focusWebObjects = () => new Promise(resolve => { dispose = resolve; });
+  await act(() => list().focus(object, ['lamp']));
+  await act(async () => {
+    dispose(undefined);
+    port = { ...port, focusWebObjects: async (ids, direction) => { viewActions.push({ ids, direction }); return true; } };
+    root.render(createElement(Harness));
+  });
+  assert.deepEqual(viewActions.pop(), { ids: ['lamp'], direction: 'front' }, 'A replacement Web port resumes pending inspection');
+  scene.generating = false;
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(list().selected, 'task-object', 'Finishing generation restores the workspace selection');
+  assert.equal(inspected.at(-1), undefined);
+  assert.equal(list().locked, false);
   await act(() => get('VideoExportControls').begin());
   await act(() => get('VideoExportControls').confirm());
   assert.equal(commands.pop().endMs, 6000);
@@ -177,7 +270,7 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   const requests = [];
   const errors = [];
   const crops = [];
-  let holdPreview = false;
+  let holdPreview = false, measureFocus;
   const held = [];
   let pageBounds;
   const resize = new Map();
@@ -196,10 +289,14 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
       const type = { 'scene.init': 'scene.ready', 'frame.render': 'frame.ready', 'scene.pick': 'scene.picked' }[request.type];
       const data = { session, version, requestId, type, objectId: 'lamp' };
       if (type === 'scene.ready') data.previewResize = true;
+      if (request.frame?.focusIds) Object.assign(data, { focusCamera: true, focusWorldBounds: [[-3, -1, -1], [3, 1, 1]],
+        focusAnchorIds: [], focusBounds: [0.75, 0.25, 0.85, 0.35] });
+      if (request.frame?.selectedId === 'chair') data.bounds = [0.2, 0.3, 0.6, 0.8];
       if (request.frame?.showObjectNames) data.labelAnchors = [['lamp', 0.25, 0.5]];
       if (request.frame?.previewObjectId && request.frame.camera === 'page') data.bounds = pageBounds;
       if (request.frame?.previewObjectId) data.previewType = request.frame.previewObjectId === 'lamp' ? 'mesh' : 'group';
       const reply = () => window.dispatchEvent(Object.assign(new Event('message'), { source: this, data }));
+      if (request.frame?.focusIds && measureFocus) return measureFocus(request.frame, data, reply);
       if (holdPreview && request.frame?.view?.yaw === 20) held.push(reply);
       else queueMicrotask(reply);
     } }
@@ -421,6 +518,111 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   chair.dispose();
   assert.equal(inspector.layer.removed, true);
   assert.equal(viewport.snapshot().objectPreview, undefined);
+  await t.test('generation focus waits for the page, ignores old batches and measures the latest object once', async () => {
+    const set = project();
+    set.generating = true;
+    const chair = { ...set.webScene.objects[0], objectId: 'chair', name: 'Chair' };
+    set.webScene.objects.push(chair);
+    const page = Object.assign(canvas(800, 600), { clientWidth: 800, clientHeight: 600 });
+    const applied = [];
+    const stage = createWebViewport(page, set.webScene, () => set, () => view, () => false, () => undefined, assert.fail, () => {});
+    const focus = id => stage.focusObjects([id], pose => applied.push(pose), 'front');
+    const measured = [];
+    let release;
+    measureFocus = (frame, data, reply) => {
+      measured.push([frame.focusIds[0], frame.revision]);
+      const x = frame.objects.find(o => o.objectId === frame.focusIds[0]).position[0];
+      data.focusWorldBounds = [[x - 1, -1, -1], [x + 1, 1, 1]];
+      if (frame.revision === 1) release = reply;
+      else queueMicrotask(reply);
+    };
+    try {
+      const superseded = focus('lamp');
+      const pending = focus('chair');
+      assert.equal(await superseded, false, 'Only the last pre-load click stays pending');
+      stage.setInspectionObject('chair');
+      stage.hover('lamp');
+      await page.layer.children[0].onload();
+      await wait();
+      assert.deepEqual(measured, [['chair', 1]]);
+      for (const revision of [2, 3]) {
+        set.revision = revision;
+        chair.position = [revision === 2 ? 50 : 100, 0, 0];
+        stage.invalidate();
+        await wait();
+      }
+      release();
+      assert.equal(await pending, true);
+      await wait();
+      assert.deepEqual(measured, [['chair', 1], ['chair', 3]], 'The delayed reply triggers a measurement of the latest batch');
+      assert.deepEqual(applied.map(pose => pose.target), [[100, 0, 0]], 'The camera never visits the obsolete position');
+      assert.equal(stage.snapshot().editor.selectedId, 'chair', 'The Web editor highlights the same local object as the panel');
+      assert.equal(page.layer.children[1].style.display, 'block');
+      assert.equal(page.layer.children[1].style.left, '20%');
+      assert.equal(set.selectedObjectId, 'lamp');
+      measureFocus = (_frame, _data, reply) => { release = reply; };
+      const removed = focus('chair');
+      await wait();
+      set.revision++;
+      set.webScene.objects = set.webScene.objects.filter(o => o !== chair);
+      stage.invalidate();
+      await wait();
+      measureFocus = undefined;
+      release();
+      assert.equal(await removed, false, 'A deleted primary cannot apply an old spatial or page fit');
+      assert.equal(applied.length, 1);
+      set.generating = false;
+      stage.setInspectionObject(undefined);
+      stage.hover(undefined);
+      await wait();
+      assert.equal(stage.snapshot().editor.selectedId, 'lamp');
+    } finally {
+      measureFocus = undefined;
+      stage.destroy();
+    }
+  });
+  await t.test('area focus preserves page and offset projections and clears page cropping before a spatial fit', async () => {
+    const set = project();
+    const page = canvas(800, 600);
+    Object.assign(page, { clientWidth: 800, clientHeight: 600 });
+    let pose = { ...editorView, yaw: 70, pitch: 16 };
+    const applied = [];
+    const apply = view => { applied.push(view); pose = view; };
+    set.webScene.objects.push({ objectId: 'label', name: 'Caption', visible: true, transform: true, properties: [], actions: [],
+      canvas: { position: [24, 30], size: [60, 25], scale: [1, 1], rotation: 0, layer: 1 } });
+    const stage = createWebViewport(page, set.webScene, () => set, () => pose, () => false, () => undefined, assert.fail, () => {});
+    const crop = () => ['width', 'height', 'left', 'top'].map(key => page.layer.style[key]);
+    const neutral = crop();
+    try {
+      await page.layer.children[0].onload();
+      for (const camera of ['page', 'offset']) {
+        set.webScene.camera = camera;
+        stage.animate(1200, []);
+        await wait();
+        assert.equal(await stage.focusObjects(['lamp'], apply, 'current'), true);
+        assert.equal(requests.at(-1).frame.camera, camera);
+        assert.deepEqual(applied, [], 'The SDK may accept camera commands even when the page owns the displayed angle');
+        assert.notDeepEqual(crop(), neutral);
+      }
+      set.webScene.camera = 'studio';
+      stage.invalidate();
+      await wait();
+      assert.ok(await stage.focusObjects(['lamp'], apply, 'current'));
+      assert.deepEqual(crop(), neutral);
+      const direct = pose;
+      assert.deepEqual([pose.yaw, pose.pitch], [70, 16]);
+      for (let i = 0; i < 2; i++) {
+        await wait();
+        assert.ok(await stage.focusObjects(['lamp', 'label'], apply, 'current'));
+        assert.notDeepEqual(crop(), neutral);
+        assert.ok(await stage.focusObjects(['lamp'], apply, 'current'));
+        assert.deepEqual(crop(), neutral);
+        assert.deepEqual(pose.target, direct.target);
+        assert.deepEqual([pose.yaw, pose.pitch, pose.fov], [direct.yaw, direct.pitch, direct.fov]);
+        assert.ok(Math.abs(pose.distance - direct.distance) < 1e-10, 'The camera fits the same bounds after each page fit');
+      }
+    } finally { stage.destroy(); }
+  });
   scene.webScene.cameraSpace = '2d';
   const planarCanvas = Object.assign(new EventTarget(), canvas(800, 720), { setPointerCapture() {} });
   const planar = createWebViewport(planarCanvas, scene.webScene, () => scene, () => editorView,
@@ -1145,4 +1347,143 @@ test('trajectory picking and the Web line material use the cropped depth of the 
     guides.destroy();
     app.destroy();
   }
+});
+
+test('the object list preserves child eye settings and focuses only visible family members', async t => {
+  const { SceneObjectList, useSceneObjectList } = require('../src/renderer/inspector/scene-object-list');
+  const document = Object.assign(new EventTarget(), { nodeType: 9 });
+  const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
+  global.window = { document, HTMLIFrameElement: class {} };
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+    delete global.window;
+  });
+  const scene = { boxes: [{ objectId: 'gate', name: 'Gate' }, { objectId: 'lamp', name: 'Lamp', parentId: 'gate' },
+    { objectId: 'ring', name: 'Ring', parentId: 'gate' }], projectId: 'palace' };
+  const { useViewportEditCommands } = require('../src/renderer/viewport-controls/edit-commands');
+  const editor = { yaw: 53, pitch: 17, distance: 2, target: [0, 0, 0] };
+  let hidden, focused, focusedObject, selected, tree, pose, focusNative;
+  let generating = false, active = true, inspection;
+  const port = { setEditorHidden: ids => { hidden = [...ids].sort(); }, read: () => editor,
+    apply: view => { pose = view; }, objectPoints: id => ({ gate: [[-4, 0, 0]], ring: [[0, 2, 6]], bench: [[10, 0, 0]] })[id] };
+  function Harness() {
+    const list = useSceneObjectList(scene, port);
+    focusNative = useViewportEditCommands({ project: scene, port, generating, editor: { current: {
+      querySelector: () => ({ clientWidth: 800, clientHeight: 600 })
+    } } }, {}, () => false, assert.fail).focusListObject;
+    tree = SceneObjectList({ list, port, selected, inspection, generating, locked: generating, focusLocked: false, active, focus: (object, ids) => { focusedObject = object; focused = ids; } });
+    return null;
+  }
+  function find(node, predicate) {
+    if (!node?.props) return;
+    if (predicate(node)) return node;
+    return Children.toArray(node.props.children).map(child => find(child, predicate)).find(Boolean);
+  }
+  const row = name => find(tree, node => node.props.className === 'scene-object-row' &&
+    find(node, child => child.props.className === 'scene-object-name' && child.props.title === name));
+  const buttons = name => Children.toArray(row(name).props.children).filter(node => typeof node.props.onClick === 'function');
+  await act(() => root.render(createElement(Harness)));
+  assert.ok(row('Lamp'), 'An ungrouped top-level object initially shows its children');
+  await act(() => buttons('Gate')[0].props.onClick());
+  assert.equal(row('Lamp'), undefined);
+  await act(() => buttons('Gate')[0].props.onClick());
+  await act(() => buttons('Lamp').at(-1).props.onClick());
+  await act(() => buttons('Gate').at(-1).props.onClick());
+  assert.deepEqual(hidden, ['gate', 'lamp', 'ring']);
+  assert.equal(buttons('Ring').at(-1).props.disabled, true);
+  await act(() => buttons('Gate').at(-1).props.onClick());
+  assert.deepEqual(hidden, ['lamp']);
+  await act(() => buttons('Gate').at(-2).props.onClick());
+  assert.deepEqual(focused, ['gate', 'ring']);
+
+  scene.areas = [{ id: 'gate', name: 'Courtyard' }, { id: 'hall', name: 'Ballroom' }];
+  scene.boxes = [{ ...scene.boxes[0], areaId: 'gate' }, ...scene.boxes.slice(1),
+    { objectId: 'bench', name: 'Bench', areaId: 'gate' }, { objectId: 'table', name: 'Table', areaId: 'hall' }, { objectId: 'sky', name: 'Sky' }];
+  await act(() => root.render(createElement(Harness)));
+  assert.ok(row('Gate'), 'Areas initially show their members');
+  assert.ok(row('Courtyard') && row('Ballroom'));
+  assert.ok(row('Sky'), 'The unassigned folder is initially expanded');
+  assert.ok(row('Bench') && row('Gate'));
+  await act(() => buttons('Courtyard').at(-1).props.onClick());
+  assert.deepEqual(hidden, ['bench', 'gate', 'lamp', 'ring']);
+  assert.ok(buttons('Courtyard').at(-2).props.disabled && buttons('Bench').at(-1).props.disabled);
+  await act(() => buttons('Courtyard').at(-1).props.onClick());
+  assert.deepEqual(hidden, ['lamp'], 'A separately hidden child stays hidden');
+  await act(() => buttons('Courtyard').at(-2).props.onClick());
+  assert.equal(focusedObject, undefined);
+  assert.deepEqual(focused.sort(), ['bench', 'gate', 'ring']);
+  await focusNative(focusedObject, focused);
+  assert.deepEqual(pose.target, [3, 1, 3]);
+  assert.deepEqual([pose.yaw, pose.pitch], [editor.yaw, editor.pitch]);
+  await act(() => buttons('Courtyard')[0].props.onClick());
+  assert.equal(row('Ring'), undefined);
+  global.requestAnimationFrame = () => 1;
+  global.cancelAnimationFrame = () => {};
+  t.after(() => { delete global.requestAnimationFrame; delete global.cancelAnimationFrame; });
+  selected = 'ring';
+  await act(() => root.render(createElement(Harness)));
+  assert.ok(row('Ring'), 'Selecting a descendant reveals its area and parent');
+
+  await act(() => buttons('Courtyard')[0].props.onClick());
+  scene.areas = [...scene.areas, { id: 'new', name: 'Garden' }];
+  scene.boxes = [...scene.boxes, { objectId: 'oak', name: 'Oak', areaId: 'new' },
+    { objectId: 'acorn', name: 'Acorn', parentId: 'oak' }];
+  generating = true;
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(row('Gate'), undefined, 'Streaming an update preserves a manually collapsed selected branch');
+  selected = 'lamp';
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(row('Gate'), undefined, 'Background selection in a collapsed area does not reveal it');
+  inspection = { id: 'ring' };
+  selected = inspection.id;
+  await act(() => root.render(createElement(Harness)));
+  assert.ok(row('Ring'), 'An explicit local inspection can reveal the target');
+  await act(() => buttons('Courtyard')[0].props.onClick());
+  scene.boxes = scene.boxes.map(o => o.objectId === 'ring' ? { ...o, parentId: 'bench' } : o);
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(row('Bench'), undefined, 'Reparenting the inspected object in a later batch keeps the area closed');
+  active = false;
+  await act(() => root.render(createElement(Harness)));
+  active = true;
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(row('Bench'), undefined, 'Reopening the panel preserves the manual collapse');
+  assert.ok(row('Oak'), 'New first-level folders arrive expanded');
+  assert.equal(row('Acorn'), undefined, 'The next level stays collapsed');
+  assert.equal(buttons('Garden').at(-1).props.disabled, true);
+  assert.equal(buttons('Oak').at(-1).props.disabled, true);
+  const header = find(tree, node => node.type === 'header');
+  const restore = find(header, node => typeof node.props.onClick === 'function');
+  assert.equal(restore.props.disabled, true, 'Restore is unavailable even with an individually hidden object');
+  for (const name of ['Garden', 'Oak']) {
+    const focusButton = buttons(name).at(-2);
+    assert.equal(focusButton.props.disabled, false);
+    await act(() => focusButton.props.onClick());
+    assert.deepEqual(focused, ['oak', 'acorn']);
+  }
+  pose = undefined;
+  await act(() => focusNative(scene.boxes[0], ['gate', 'ring']));
+  assert.deepEqual(pose.target, [-2, 1, 3], 'Native inspection frames the visible family during generation without an editor selection write');
+  generating = false;
+  inspection = undefined;
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(row('Bench'), undefined, 'Restoring the task selection at handoff keeps the manual collapse');
+  scene.webScene = { areas: [{ id: 'gallery', name: 'Gallery' }], objects: [
+    { objectId: 'wall', name: 'Wall', visible: false, areaId: 'gallery' },
+    { objectId: 'sign', name: 'Sign', parentId: 'wall', visible: true, content: { type: 'html' } }
+  ] };
+  selected = 'sign';
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(buttons('Sign').at(-1).props.disabled, false);
+  assert.equal(buttons('Gallery').at(-2).props.disabled, false);
+  await act(() => buttons('Gallery').at(-2).props.onClick());
+  assert.deepEqual(focused, ['sign']);
+  await act(() => buttons('Gallery').at(-1).props.onClick());
+  assert.deepEqual(hidden, ['sign', 'wall']);
+  assert.ok(buttons('Sign').at(-1).props.disabled && buttons('Gallery').at(-2).props.disabled);
+  await act(() => buttons('Gallery').at(-1).props.onClick());
+  assert.deepEqual(hidden, []);
+  assert.equal(buttons('Sign').at(-2).props.disabled, false);
+  assert.equal(buttons('Wall').at(-2).props.disabled, true);
 });

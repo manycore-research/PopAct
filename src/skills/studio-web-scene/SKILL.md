@@ -5,6 +5,18 @@ description: Create or edit time-controlled HTML, Canvas, WebGL, Three.js, shade
 
 # Web scenes
 
+## Selectable object hierarchy
+
+For a new scene with an identifiable setting, plan the areas a person would use to find objects before adding geometry. Use a room, courtyard or identifiable outdoor zone. Give each area a stable ID and a short display name. Reuse these IDs across batches and give every located root its areaId. Children inherit their root's area through parentId. Keep moving objects in their authored home area during playback. An area adds one navigation level above the object hierarchy and has no geometry or transform. Use object names that read naturally within the area. Materials, object types, camera-relative depth and generation batches do not define places. A single furnished room can be one area. An isolated asset can use the object hierarchy alone. Preserve an existing ungrouped scene unless the user asks to organize it.
+
+Declare `areas: [{id,name}]` in the popact-web manifest, and put areaId on the root bindings (including canvas bindings). For addWebObjects, reference the same area IDs. Read back webScene.areas and the registered bindings; check every located root is assigned and each selectable instance still has its own ID.
+
+Give each independently selectable, movable or hideable instance its own stable objectId, meaningful name and pivot. Keep fixed details such as a lantern frame and shade in one model. Use parts for internal articulation. Set parentId only for genuine whole–part ownership. A palace owns its entrance and two separately named lanterns. A fish swimming past the entrance is a separate root. Proximity, material, generation batch and asset reuse do not establish ownership.
+
+Prefer one or two levels, with a maximum of three for newly authored objects (roots count as level one). Eliminate classification-only containers and merge fixed detail before adding a level. Preserve distinct instances. Store frontDirection as a nonzero local Y-up vector pointing out of the main entrance, face or display surface, calibrated against the actual geometry. Omit it for a subject without a meaningful front.
+
+Apply the same rules to Web bindings. Declare parents before children in the manifest. Give spatial bindings a local frontDirection when appropriate. Preserve existing binding IDs and existing declarations across source edits. Read back the scene to check the parent links and depth.
+
 ## Continue an existing project
 
 Read `get_active_scene` first for the current Web bindings, timeline and revision. Use `inspect_web_object` to find the properties, actions and track of a referenced object. For a scoped edit, start from the saved values and send only the requested changes through `update_scene`.

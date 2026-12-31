@@ -30,7 +30,7 @@ function SceneGenerationOverlay({ editor, port }: {
   useLayoutEffect(() => () => window.clearTimeout(timer.current), []);
   useLayoutEffect(() => {
     const el = surface.current!;
-    if (document.activeElement === document.body || el.parentElement?.contains(document.activeElement))
+    if (document.activeElement === document.body || document.activeElement?.closest('[inert]'))
       el.focus({ preventScroll: true });
     // Let navigation from a viewport click handle its keys before the editing guard.
     const unbindNavigation = port && bindViewportNavigation(el, port, overEditor);
@@ -97,7 +97,7 @@ export function SceneGenerationGuard({ active, savingInspector, editor, port, ch
   active: boolean; savingInspector: boolean; editor: RefObject<HTMLDivElement | null>; port: CameraPort | null; children: ReactNode;
 }) {
   return <div className="relative flex min-h-0 flex-1 flex-col">
-    <div className="contents" inert={active || savingInspector} aria-busy={savingInspector || undefined}>{children}</div>
+    <div className="contents" inert={savingInspector} aria-busy={savingInspector || undefined}>{children}</div>
     {active && <SceneGenerationOverlay editor={editor} port={port} />}
   </div>;
 }

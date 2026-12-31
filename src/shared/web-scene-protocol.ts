@@ -14,6 +14,8 @@ export interface WebFrame {
   lookAt?: string;
   camera: 'page' | 'studio' | 'offset';
   selectedId?: string;
+  /** Editor-only request for the projected bounds of a visible subtree. */
+  focusIds?: string[];
   /** Request normalized label anchors for the editing viewport. */
   showObjectNames?: true;
   /** Editor overlay only. Ask for the visible surfaces in front of trajectory guides. */
@@ -42,6 +44,12 @@ export const webReply = z.strictObject({
   guideDepth: guideDepth.optional().catch(undefined),
   labelAnchors: z.array(z.tuple([z.string().max(128), z.number(), z.number()])).max(4096).optional(),
   previewBox: z.tuple([point, point]).optional(),
+  focusWorldBounds: z.tuple([point, point]).optional(),
+  /** Visible spatial objects in the focus request without measured world bounds. */
+  focusAnchorIds: z.array(z.string().max(128)).max(4096).optional(),
+  focusFront: point.optional(),
+  focusCamera: z.boolean().optional(),
+  focusBounds: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional(),
   bounds: z.tuple([z.number(), z.number(), z.number(), z.number()]).optional()
 });
 export type WebReply = z.infer<typeof webReply>;

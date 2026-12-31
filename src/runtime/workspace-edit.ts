@@ -1,3 +1,4 @@
+import { areaError, hierarchyError, promoteAfterRemoval } from '../shared/object-hierarchy';
 import { applyWebEdit, bindWebPlacements } from './web-scene-edit';
 import { webBindingError } from '../shared/web-scene';
 import { planCameraShots } from './template-camera';
@@ -48,6 +49,25 @@ function changesParticles(change: NonNullable<SceneEdit['changes']>[number]) {
   return change.particleField !== undefined || change.smokeEmitter !== undefined;
 }
 
+type HierarchyPatch = Pick<NonNullable<SceneEdit['changes']>[number], 'frontDirection' | 'parentId' | 'areaId'>;
+
+function applyHierarchy(target: { areaId?: string; parentId?: string; frontDirection?: import('../shared/project').Vector3 }, patch: HierarchyPatch) {
+  if (patch.areaId === null || patch.parentId && patch.areaId === undefined) delete target.areaId;
+  else if (patch.areaId !== undefined) target.areaId = patch.areaId;
+  if (patch.parentId === null) delete target.parentId;
+  else if (patch.parentId !== undefined) target.parentId = patch.parentId;
+  if (patch.frontDirection === null) delete target.frontDirection;
+  else if (patch.frontDirection !== undefined) target.frontDirection = patch.frontDirection;
+}
+
+function promoteChildren(current: StudioProject, next: StudioProject, removed: Set<string>) {
+  const promote = promoteAfterRemoval(sceneObjects(current), removed);
+  if (next.modeling) next.modeling = { ...next.modeling, objects: next.modeling.objects.map(promote) };
+  if (next.island) next.island = { ...next.island, objects: next.island.objects.map(promote) };
+  next.boxes = next.boxes.map(promote);
+  if (next.assetInstances) next.assetInstances = next.assetInstances.map(promote);
+}
+
 function editIsland(island: IslandScene, edit: SceneEdit) {
   if (edit.environment?.softboxes !== undefined || edit.environment?.ground !== undefined || edit.environment?.hazeDensity !== undefined ||
       edit.environment?.underwater !== undefined || edit.environment?.reflectionEnvironment !== undefined ||
@@ -56,17 +76,19 @@ function editIsland(island: IslandScene, edit: SceneEdit) {
     throw new StudioError('invalid_input', 'Use an empty project for custom modeling.');
   const modified = new Set<string>();
   const objects = new Map(island.objects.map(object => [object.objectId, object]));
-  for (const { objectId, position, rotation, scale, size, color, replaceParts, appendParts, removeParts, role, partDecal } of edit.changes ?? []) {
+  for (const change of edit.changes ?? []) {
+    const { objectId, position, rotation, scale, size, color, replaceParts, appendParts, removeParts, role, partDecal } = change;
     const object = objects.get(objectId);
     if (!object) throw new StudioError('unknown_object', 'Unknown object: ' + objectId);
     if (partDecal || role || size || color || replaceParts || appendParts || removeParts) throw new StudioError('invalid_input', 'Island assets support position and rotation.');
+    applyHierarchy(object, change);
     if (position) object.position = position;
     if (rotation) object.rotation = rotation;
     if (scale) object.scale = scale;
     modified.add(objectId);
   }
   for (const asset of edit.addObjects ?? []) {
-    const objectId = randomUUID();
+    const objectId = asset.objectId ?? randomUUID();
     island.objects.push({ ...asset, objectId });
     modified.add(objectId);
   }
@@ -85,6 +107,7 @@ function editModels(scene: ModelScene, edit: SceneEdit, removedBindings: Removed
     if (index === undefined) throw new StudioError('unknown_object', 'Unknown object: ' + change.objectId);
     const object = { ...scene.objects[index] };
     scene.objects[index] = object;
+    applyHierarchy(object, change);
     if (change.characterBinding === null) delete object.characterBinding;
     else if (change.characterBinding) object.characterBinding = change.characterBinding;
     if (change.saveStaticPose) {
@@ -164,7 +187,7 @@ function editModels(scene: ModelScene, edit: SceneEdit, removedBindings: Removed
     modified.add(object.objectId);
   }
   for (const [i, model] of (edit.addModels ?? []).entries()) {
-    const objectId = stagedIds?.[i] ?? randomUUID();
+    const objectId = stagedIds?.[i] ?? model.objectId ?? randomUUID();
     scene.objects.push({ ...model, objectId });
     modified.add(objectId);
   }
@@ -190,10 +213,11 @@ function editBoxes(project: StudioProject, edit: SceneEdit) {
     throw new StudioError('invalid_input', 'This operation requires a legacy island project.');
   const boxes = new Map(project.boxes.map(box => [box.objectId, box]));
   const modified = new Set<string>();
-  for (const { objectId, replaceParts, appendParts, removeParts, role, partDecal, ...fields } of edit.changes ?? []) {
+  for (const { objectId, replaceParts, appendParts, removeParts, role, partDecal, parentId, areaId, frontDirection, ...fields } of edit.changes ?? []) {
     if (partDecal || role || replaceParts || appendParts || removeParts || fields.scale) throw new StudioError('invalid_input', 'Use box dimensions to resize a box.');
     const box = boxes.get(objectId);
     if (!box) throw new StudioError('unknown_object', 'Unknown object: ' + objectId);
+    applyHierarchy(box, { parentId, areaId, frontDirection });
     Object.assign(box, fields);
     modified.add(objectId);
   }
@@ -277,7 +301,7 @@ export async function prepareWorkspaceEdit(
 ) {
   const hash = createHash('sha256').update(JSON.stringify(edit)).digest('hex');
   const generationTaskId = edit.addAssetInstances?.generationTaskId;
-  if (generationTaskId && (edit.addWebObjects || edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
+  if (generationTaskId && (edit.areas || edit.addWebObjects || edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
       edit.environment || edit.cinematography || edit.shotChanges || edit.renderer))
     throw new StudioError('invalid_input', 'Place a generated model in a separate scene edit.');
   const receipt = current.editReceipts?.find(item => item.requestId === edit.requestId);
@@ -294,6 +318,11 @@ export async function prepareWorkspaceEdit(
   if (independent && (!edit.addModels || Object.keys(edit).some(k =>
     !['projectId','requestId','expectedRevision','recoverIndependentAdditions','addModels'].includes(k))))
     throw new StudioError('invalid_input', 'Automatic reconciliation requires independent addModels alone.');
+  if (independent && edit.expectedRevision < current.revision && edit.addModels?.some(model => model.parentId)) {
+    const newIds = new Set(edit.addModels.map(model => model.objectId));
+    if (edit.addModels.some(model => model.parentId && !newIds.has(model.parentId)))
+      throw new StudioError('invalid_input', 'A batch referencing an existing parent requires its exact scene revision.');
+  }
   const originalRequest = edit.requestId;
   const reconciliation = independent && edit.expectedRevision < current.revision
     ? { requestId: randomUUID(), fromRevision: edit.expectedRevision, ontoRevision: current.revision } : undefined;
@@ -350,6 +379,10 @@ export async function prepareWorkspaceEdit(
     validateShotTemplates(current.cinematography, edit.cinematography.shots);
   }
   const next = { ...current };
+  if (edit.areas) {
+    if (current.webScene) throw new StudioError('invalid_input', 'Declare Web areas in the source manifest.');
+    next.areas = edit.areas;
+  }
   if (edit.projectAspect) {
     next.projectAspect = edit.projectAspect;
     if (current.cinematography) next.cinematography = aspectSequence(current.cinematography, aspectRatio(edit.projectAspect));
@@ -360,7 +393,7 @@ export async function prepareWorkspaceEdit(
       (edit.expectedSelectedObjectId && edit.expectedSelectedObjectId !== selectedObjectId) ||
       (edit.expectedSelectedObjectIds && !isDeepStrictEqual(edit.expectedSelectedObjectIds, selection)))
     throw new StudioError('selection_conflict', 'Selection changed. Read the active scene again.');
-  if (!edit.addWebObjects && !edit.webChanges && !edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
+  if (!edit.areas && !edit.addWebObjects && !edit.webChanges && !edit.projectAspect && !edit.changes && !edit.environment && !edit.addObjects && !edit.addModels && !edit.renderer && !edit.cinematography && !edit.addAssetInstances && !edit.removeAssetInstances && !edit.removeObjects)
     throw new StudioError('invalid_input', 'Provide changes, addObjects or environment.');
   const removed = new Set([...(edit.removeAssetInstances ?? []), ...(edit.removeObjects ?? [])]);
   if (edit.removeObjects) {
@@ -373,6 +406,7 @@ export async function prepareWorkspaceEdit(
     if (next.island) next.island = { ...next.island, objects: next.island.objects.filter(object => !removed.has(object.objectId)) };
     next.boxes = next.boxes.filter(box => !box.objectId || !removed.has(box.objectId));
   }
+  if (removed.size && !next.webScene) promoteChildren(current, next, removed);
   const instances = new Map(next.assetInstances?.map(instance => [instance.objectId, instance]));
   const changedInstances = new Set<string>();
   for (const id of edit.removeAssetInstances ?? []) {
@@ -404,6 +438,7 @@ export async function prepareWorkspaceEdit(
     }
     const updated = { ...instance, resourceId, position: change.position ?? instance.position,
       rotation: change.rotation ?? instance.rotation, scale: change.scale ?? instance.scale };
+    applyHierarchy(updated, change);
     if (resourceId !== instance.resourceId) delete updated.cloudMaterials;
     instances.set(change.objectId, assetInstance.parse(updated));
     changedInstances.add(change.objectId);
@@ -460,7 +495,8 @@ export async function prepareWorkspaceEdit(
     if (!next.assetResources?.some(existing => existing.resourceId === resource.resourceId))
       next.assetResources = [...(next.assetResources ?? []), resource];
     for (const placement of placements) {
-      const objectId = randomUUID();
+      const objectId = placement.objectId ?? randomUUID();
+      if (instances.has(objectId)) throw new StudioError('invalid_input', 'Duplicate object ID: ' + objectId);
       instances.set(objectId, { ...placement, localAssetId, objectId, resourceId: resource.resourceId });
       changedInstances.add(objectId);
     }
@@ -509,6 +545,17 @@ export async function prepareWorkspaceEdit(
     }
     const ids = selectableObjects(next).map(obj => obj.objectId);
     if (new Set(ids).size !== ids.length) throw new StudioError('invalid_input', 'Light and scene object IDs must be unique.');
+  }
+  if (!next.webScene) {
+    const ids = new Set<string>();
+    for (const { objectId } of selectableObjects(next)) {
+      if (!objectId) continue;
+      if (ids.has(objectId)) throw new StudioError('invalid_input', 'Duplicate object ID: ' + objectId);
+      ids.add(objectId);
+    }
+    const objects = sceneObjects(next);
+    const error = hierarchyError(objects) ?? areaError(objects, next.areas);
+    if (error) throw new StudioError('invalid_input', error);
   }
   let cameraPlans: EditResult['cameraPlans'];
   if (edit.cameraPlans) {

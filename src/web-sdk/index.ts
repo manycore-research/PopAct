@@ -10,14 +10,25 @@ import type { WebScene } from '../shared/web-scene';
 type AsyncResult = void | Promise<void>;
 type Bounds = [number, number, number, number];
 type Binding = (object: WebFrame['objects'][number], frame: WebFrame) => AsyncResult;
+interface ThreeBounds {
+  min: Record<string, number>; max: Record<string, number>;
+  isEmpty(): boolean;
+  clone(): ThreeBounds;
+  applyMatrix4(matrix: { elements: number[] }): ThreeBounds;
+}
 interface ThreeNode {
   type?: string;
   isLight?: boolean;
   isScene?: boolean;
   children: ThreeNode[];
   layers: { mask: number };
+  matrixWorld?: { elements: number[] };
+  boundingBox?: ThreeBounds | null;
+  computeBoundingBox?(): void;
+  geometry?: { boundingBox: ThreeBounds | null; computeBoundingBox(): void };
   visible: boolean;
   parent?: ThreeNode;
+  quaternion: { x: number; y: number; z: number; w: number };
   position: { set(...args: number[]): void };
   updateMatrixWorld(): void;
   rotation: { set(...args: number[]): void };
@@ -31,6 +42,11 @@ interface ThreeScene extends ThreeNode {
   add(...nodes: ThreeNode[]): void;
   remove(...nodes: ThreeNode[]): void;
 }
+interface ThreeVector {
+  x: number; y: number; z: number;
+  project(camera: unknown): ThreeVector;
+  applyQuaternion(rotation: ThreeNode['quaternion']): ThreeVector;
+}
 interface ThreeAPI {
   Color: new (color: number) => unknown;
   AmbientLight: new (color: number, intensity: number) => ThreeNode;
@@ -42,7 +58,7 @@ interface ThreeAPI {
   Box3: new () => { setFromObject(node: ThreeNode): {
     min: Record<string, number>; max: Record<string, number>; isEmpty(): boolean
   } };
-  Vector3: new (x: number, y: number, z: number) => { project(camera: unknown): { x: number; y: number } };
+  Vector3: new (x: number, y: number, z: number) => ThreeVector;
 }
 interface WebAdapter {
   guideDepth?(): WebGuideDepth | undefined;
@@ -124,6 +140,8 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
   const ids = new Map<ThreeNode, string>();
   let pick: WebAdapter['pick'];
   let bounds: ((id: string, box?: number[][]) => Bounds | undefined) | undefined;
+  let worldFront: ((node: ThreeNode, local: [number, number, number]) => number[]) | undefined;
+  let visibleBox: ((id: string) => number[][] | undefined) | undefined;
   let previewBox: ((id: string) => number[][] | undefined) | undefined;
   let isolate: ReturnType<typeof threePreview> | undefined;
   function threePreview(THREE: ThreeAPI) {
@@ -278,6 +296,11 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
       up?: ThreeNode['position'];
     }) {
       isolate = threePreview(THREE);
+      worldFront = (node, local) => {
+        const direction = new THREE.Vector3(...local);
+        for (let owner: ThreeNode | undefined = node; owner; owner = owner.parent) direction.applyQuaternion(owner.quaternion);
+        return [direction.x, direction.y, direction.z];
+      };
       cameraBinding = (view, frame) => {
         if (frame.camera !== 'studio') return;
         const yaw = view.yaw * Math.PI / 180;
@@ -307,6 +330,29 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         const box = new THREE.Box3().setFromObject(node);
         if (box.isEmpty()) return;
         return [box.min, box.max].map(p => [p.x, p.y, p.z]);
+      };
+      // Box3.setFromObject includes invisible descendants. Measure the geometry
+      // actually drawn by the editor when framing a partially hidden assembly.
+      visibleBox = id => {
+        const root = nodes.get(id);
+        if (!root?.visible) return;
+        const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+        const pending = [root];
+        while (pending.length) {
+          const node = pending.pop()!;
+          if (!node.visible) continue;
+          for (const child of node.children) pending.push(child);
+          if (!node.geometry || !node.matrixWorld) continue;
+          node.computeBoundingBox?.();
+          if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
+          const box = (node.boundingBox ?? node.geometry.boundingBox)?.clone().applyMatrix4(node.matrixWorld);
+          if (!box || box.isEmpty()) continue;
+          for (const [i, axis] of ['x', 'y', 'z'].entries()) {
+            min[i] = Math.min(min[i], box.min[axis]);
+            max[i] = Math.max(max[i], box.max[axis]);
+          }
+        }
+        if (min.every(Number.isFinite) && max.every(Number.isFinite)) return [min, max];
       };
       bounds = (id, box = previewBox?.(id)) => {
         if (!nodes.get(id)?.visible) return;
@@ -449,9 +495,9 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         const box = frame.previewObjectId ? previewBox?.(frame.previewObjectId) : undefined;
         const contentIds = new Set(contentObjects.map(object => object.objectId));
         const content = contentObjects.find(object => object.objectId === subject);
-        const projectedBounds = (id: string, pose?: CanvasPose) => {
+        const projectedBounds = (id: string, pose?: CanvasPose, worldBox?: number[][]) => {
           const rect = contentIds.has(id) ? contentLayer?.bounds(id) : adapter?.bounds ? adapter.bounds(id) : pose && !canvasCameraBinding ? canvasBounds(pose)
-            : bounds?.(id, id === subject ? box : undefined);
+            : bounds?.(id, worldBox ?? (id === subject ? box : undefined));
           if (!rect || !projection) return rect;
           const { x, y, zoom } = projection;
           return [rect[0] * zoom + x, rect[1] * zoom + y, rect[2] * zoom + x, rect[3] * zoom + y] as Bounds;
@@ -468,6 +514,42 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
           }
           return { rect, labelAnchors };
         }) : {};
+        const focusIds = frame.focusIds;
+        const focus = focusIds && logical(() => {
+          const requested = new Set(focusIds);
+          let focusBounds: Bounds | undefined;
+          let focusWorldBounds: number[][] | undefined;
+          const spatial = frame.cameraSpace !== '2d';
+          const focusAnchorIds: string[] = [];
+          let focusFront: number[] | undefined;
+          for (const object of frame.objects) {
+            const id = object.objectId;
+            if (!requested.has(id) || !object.visible) continue;
+            const node = nodes.get(id);
+            // Only a real Three parent suppresses the child's geometry. Logical
+            // owners can have independently rendered HTML, canvas or mesh children.
+            let ancestor = node;
+            while (ancestor?.visible) ancestor = ancestor.parent;
+            if (ancestor) continue;
+            const box = spatial && !object.canvas ? visibleBox?.(id) : undefined;
+            const area = projectedBounds(id, object.canvas, box);
+            if (area?.every(Number.isFinite)) {
+              focusBounds = focusBounds ? [Math.min(focusBounds[0], area[0]), Math.min(focusBounds[1], area[1]),
+                Math.max(focusBounds[2], area[2]), Math.max(focusBounds[3], area[3])] : [...area];
+            }
+            if (!spatial || object.canvas) continue;
+            if (box) {
+              if (!focusWorldBounds) focusWorldBounds = box;
+              else for (let i = 0; i < 3; i++) {
+                focusWorldBounds[0][i] = Math.min(focusWorldBounds[0][i], box[0][i]);
+                focusWorldBounds[1][i] = Math.max(focusWorldBounds[1][i], box[1][i]);
+              }
+            } else focusAnchorIds.push(id);
+            if (node && object.frontDirection && id === focusIds[0]) focusFront = worldFront?.(node, object.frontDirection);
+          }
+          return { focusCamera: !!cameraBinding || frame.camera === 'studio', focusWorldBounds, focusFront, focusBounds,
+            ...(spatial && { focusAnchorIds }) };
+        });
         const preview = frame.previewObjectId && {
           previewType: content?.content?.type ?? previewType(frame.previewObjectId), previewCamera: !!content || !!cameraBinding
         };
@@ -482,7 +564,7 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
             }
           }
         }
-        send(id, 'frame.ready', { ...preview, ...(guideDepth && { guideDepth }), ...(labelAnchors && { labelAnchors }), ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
+        send(id, 'frame.ready', { ...preview, ...focus, ...(guideDepth && { guideDepth }), ...(labelAnchors && { labelAnchors }), ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
       }
     } catch (error) {
       send(id, 'scene.error', { message: errorText(error) });

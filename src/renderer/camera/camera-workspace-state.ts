@@ -180,7 +180,8 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   const exporting = !videoJob?.renderId && videoJob?.state === 'rendering';
   const busy = startingExport || exporting;
   const exportRangeBusy = busy;
-  const locked = generating || blockingSave || playing || busy || !!exportRange;
+  const inspectionLocked = blockingSave || playing || busy || !!exportRange;
+  const locked = generating || inspectionLocked;
   useLayoutEffect(() => setInspectorPreview(undefined),
     [time, selection, locked, layout, project.revision, project.selectedObjectId]);
   const playbackEnd = framingCamera ? framingDuration : exportRange?.endMs ?? duration;
@@ -481,7 +482,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     selectedLight, setLightDraft, previewLight, displayedLight, inspectorObjects,
     pose, tracks, inspectorPreview, setInspectorPreview, liveCameras, previewCameras, playback, setPlayback, playing,
     saving, savingInspector, blockingSave, setPendingInspectorEdit, setSaving, savingRef, failed, setFailed, videoJob, exporting, busy,
-    locked, playbackEnd, visibleLayout, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
+    locked, inspectionLocked, playbackEnd, visibleLayout, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
     framingCamera, framingRanges, framingDuration, setFramingCameraId,
     seek, seekPlayhead, seekObjectTime, selectCameraShots, previewSelection, setPreviewSelection, togglePlayback, beginExport, changeExportRange, cancelSelection,
     confirmExport, positioned, selectCamera, project, port,

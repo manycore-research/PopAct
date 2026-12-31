@@ -1,10 +1,11 @@
+import { fitWebObjectFront } from './web-object-focus';
 import { readObjectPlane } from './web-object-plane';
 import { canvasHandleBox, webTransformHandles, type CanvasOperation } from './web-transform-handles';
 import { bindCanvasDrag, followsCanvasPath } from './web-canvas-drag';
 import { Entity, Vec3, type AppBase } from 'playcanvas';
 import type { CameraView, DisplayedProject, Vector3, WebCoverFrame, WebSurfaceState } from '../../shared/project';
 import type { WebScene } from '../../shared/web-scene';
-import type { WebFrame, WebGuideDepth, WebPreviewSize } from '../../shared/web-scene-protocol';
+import type { WebFrame, WebGuideDepth, WebPreviewSize, WebReply } from '../../shared/web-scene-protocol';
 import type { WebPoseSource } from '../../shared/web-pose-history';
 import { sameWebFrame } from '../../shared/web-frame-message';
 import { webObjectFrame, withWebCamera } from '../../shared/web-frame';
@@ -76,6 +77,24 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   let area = { left: 0, top: 0, width: 0, height: 0 };
   const pan = { x: 0, y: 0 };
   let editorZoom = 1;
+  type FocusRequest = {
+    ids: string[]; current(frame: WebFrame): boolean; fit(reply: WebReply, frame: WebFrame): boolean;
+  };
+  let focus: (FocusRequest & { resolve(ok: boolean | undefined): void }) | undefined;
+  function fitPage(bounds?: [number, number, number, number]) {
+    if (!bounds || !area.width || !area.height) return false;
+    const [x, y, right, bottom] = bounds;
+    const width = (right - x) * area.width, height = (bottom - y) * area.height;
+    if (width <= 0 || height <= 0) return false;
+    const rect = canvas.getBoundingClientRect();
+    const scale = 0.8 * Math.min(rect.width / width, rect.height / height);
+    editorZoom = Math.max(0.02, Math.min(64, editorZoom * scale));
+    const baseScale = Math.max(rect.width / scene.width, rect.height / scene.height) * editorZoom;
+    pan.x = (1 - x - right) * scene.width * baseScale / 2;
+    pan.y = (1 - y - bottom) * scene.height * baseScale / 2;
+    resize();
+    return true;
+  }
   let labelAnchors: { id: string; name: string; x: number; y: number }[] = [];
   let crop = '';
   let resizePreview = false;
@@ -151,9 +170,10 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   if (planarEditor) wheelTarget.addEventListener('wheel', zoomAtPointer, wheelOptions);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  const session = new WebSession(crypto.randomUUID(), data => page.contentWindow?.postMessage(data, '*'), 15000, undefined, fail);
+  const session = new WebSession(crypto.randomUUID(), data => page.contentWindow?.postMessage(data, '*'), 15000, undefined, failSurface);
   let closed = false;
   let ready = false;
+  let failed = false;
   let state: WebSurfaceState = { ready: false };
   let displayedFrame: WebFrame | undefined;
   let displayedProject: WebPoseSource | undefined;
@@ -166,7 +186,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
     if (event.source === page.contentWindow) session.receive(event.data);
   }
   async function draw() {
-    if (drawing || !ready || closed) return;
+    if (drawing || !ready || closed || failed) return;
     drawing = true;
     try {
       while (!closed && (next || clicks.length || hover)) {
@@ -185,15 +205,21 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
         const source = next!;
         next = undefined;
         const pose = previewPose;
-        const frame = inspector ? inspector.frame(source.frame, pose) : source.frame;
+        const pendingFocus = focus;
+        const frame = inspector ? inspector.frame(source.frame, pose)
+          : pendingFocus ? { ...source.frame, focusIds: pendingFocus.ids } : source.frame;
         if (!frame) continue;
         const size = previewSize;
-        if (size === displayedSize && session.hasPoseSource(source.project) && sameWebFrame(frame, displayedFrame)) {
+        if (!pendingFocus && size === displayedSize && session.hasPoseSource(source.project) && sameWebFrame(frame, displayedFrame)) {
           if (inspector) positionInspector(frame, pose, state.bounds);
           continue;
         }
         const reply = await session.render(frame, size, source.project);
         if (closed) return;
+        if (pendingFocus && pendingFocus === focus && pendingFocus.current(frame)) {
+          focus = undefined;
+          pendingFocus.resolve(pendingFocus.fit(reply, frame));
+        }
         if (inspector?.measure(frame, reply)) {
           // This frame was drawn before the inspector finished fitting its camera.
           displayedFrame = undefined;
@@ -231,12 +257,21 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
         source.onFrame?.(frame, reply.guideDepth);
       }
     } catch (error) {
-      if (!closed) fail(String(error));
+      focus?.resolve(false);
+      focus = undefined;
+      if (!closed && !failed) fail(String(error));
     } finally {
       drawing = false;
     }
   }
-  const timer = setTimeout(() => fail('Web scene load timeout.'), 30000);
+  function failSurface(message: string) {
+    if (closed || failed) return;
+    failed = true;
+    focus?.resolve(false);
+    focus = undefined;
+    fail(message);
+  }
+  const timer = setTimeout(() => failSurface('Web scene load timeout.'), 30000);
   page.onload = async () => {
     clearTimeout(timer);
     try {
@@ -245,9 +280,10 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       resizePreview = !onEditorCrop && reply.previewResize === true;
       if (resizePreview) resize();
       ready = true;
+      failed = false;
       void draw();
     } catch (error) {
-      if (!closed) fail(String(error));
+      failSurface(String(error));
     }
   };
   window.addEventListener('message', receive);
@@ -255,6 +291,23 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   canvas.before(host);
   resize();
   return {
+    fitPage,
+    focusObjects(request: FocusRequest) {
+      focus?.resolve(false);
+      if (closed) return Promise.resolve(undefined);
+      if (failed) return Promise.resolve(false);
+      return new Promise<boolean | undefined>(resolve => {
+        focus = { ...request, resolve };
+        next = latestDraw;
+        void draw();
+      });
+    },
+    resetPageView() {
+      if (editorZoom === 1 && !pan.x && !pan.y) return;
+      editorZoom = 1;
+      pan.x = pan.y = 0;
+      resize();
+    },
     state: () => state,
     frame: () => displayedFrame,
     project: () => displayedProject,
@@ -289,7 +342,10 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       if (right - left < 2 || bottom - top < 2) return;
       const width = bounds.right - bounds.left;
       const height = bounds.bottom - bounds.top;
-      return { sourceHash: scene.sourceHash, frame: onEditorCrop ? { ...displayedFrame, guideDepth: undefined } : displayedFrame, crop: {
+      const authored = new Map(displayedProject?.webScene?.objects.map(o => [o.objectId, o.visible]));
+      const frame = onEditorCrop ? { ...displayedFrame, guideDepth: undefined, focusIds: undefined, selectedId: undefined,
+        objects: displayedFrame.objects.map(o => ({ ...o, visible: authored.get(o.objectId) ?? o.visible })) } : displayedFrame;
+      return { sourceHash: scene.sourceHash, frame, crop: {
         left: (left - bounds.left) / width, top: (top - bounds.top) / height,
         right: (right - bounds.left) / width, bottom: (bottom - bounds.top) / height
       }};
@@ -320,6 +376,8 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
     },
     destroy() {
       closed = true;
+      focus?.resolve(undefined);
+      focus = undefined;
       hover?.resolve();
       for (const item of clicks) item.resolve();
       if (planarEditor) wheelTarget.removeEventListener('wheel', zoomAtPointer, wheelOptions);
@@ -354,6 +412,10 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
   let tiles: PreviewTile[] = [];
   let editorVisible = true;
   let showGuideDepth = false;
+  let inspectCamera = false;
+  let inspectionId: string | undefined;
+  let hidden: ReadonlySet<string> = new Set();
+  let hovered: string | undefined;
   let namesVisible = scene.cameraSpace === '2d';
   let queued = false;
   let closed = false;
@@ -375,7 +437,7 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     const object = current.webScene?.objects.find(o => o.objectId === id);
     const track = current.cinematography?.objects?.find(t => t.id === id && !t.part);
     const enabled = editorVisible && !current.selectedObjectIds && !current.generating && canvasEdit?.editable() &&
-      object?.transform && object.visible && (planar || !!object.canvas) && !track?.hidden;
+      object?.transform && object.visible && !hidden.has(object.objectId) && (planar || !!object.canvas) && !track?.hidden;
     const rect = enabled && id ? editor.rect(id) : undefined;
     const frame = editor.frame();
     const rendered = rect && frame?.objects.find(o => o.objectId === id);
@@ -411,8 +473,12 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
       }
       if (editorVisible || inspector) {
         const offset = scene.camera === 'offset' ? webCamera(current, time) : undefined;
-        const editorFrame = withWebCamera(frame, offset?.view ?? read(), offset?.binding);
-        if (editorVisible) editor.render({ ...editorFrame, selectedId: current.selectedObjectId,
+        const editorFrame = inspectCamera ? withWebCamera({ ...frame, camera: 'studio' }, read())
+          : withWebCamera(frame, offset?.view ?? read(), offset?.binding);
+        const selectedId = current.generating ? inspectionId : hovered ?? current.selectedObjectId;
+        if (editorVisible) editor.render({ ...editorFrame,
+          objects: hidden.size ? editorFrame.objects.map(o => hidden.has(o.objectId) ? { ...o, visible: false } : o) : editorFrame.objects,
+          selectedId: selectedId && !hidden.has(selectedId) ? selectedId : undefined,
           ...(showGuideDepth && editorFrame.view && editorFrame.camera === 'studio' && { guideDepth: true as const }),
           ...(namesVisible && { showObjectNames: true as const }) }, current, (frame, depth) => { refreshHandles(); onEditorFrame?.(frame, depth); });
         inspector?.render(editorFrame, current);
@@ -434,7 +500,7 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     const layout = layoutRevision;
     const id = await editor.pick(x, y, passive);
     if (closed || project().revision !== revision || layout !== layoutRevision) return;
-    const object = project().webScene?.objects.find(o => o.objectId === id && o.visible);
+    const object = project().webScene?.objects.find(o => o.objectId === id && o.visible && !hidden.has(o.objectId));
     hit = { x, y, id: object?.objectId };
     return hit.id;
   }
@@ -463,6 +529,50 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
       };
     },
     invalidate, pick, pan: editor.pan,
+    focusObjects(ids: string[], apply: (pose: CameraView) => void, direction: 'front' | 'current') {
+      invalidate();
+      return editor.focusObjects({
+        ids,
+        current(frame) {
+          if (project().revision === frame.revision && time === frame.timeMs) return true;
+          // Leave the request pending for the frame containing the new poses.
+          invalidate();
+          return false;
+        },
+        fit(reply, frame) {
+          const object = frame.objects.find(o => o.objectId === ids[0]);
+          if (direction === 'front' && !object?.visible) return false;
+          const members = new Set(ids);
+          const visible = frame.objects.filter(o => o.visible && members.has(o.objectId));
+          if (!visible.length) return false;
+          const projection = direction === 'current' && (frame.camera !== 'studio' || frame.lookAt ||
+            frame.follow || visible.some(o => o.canvas));
+          if (!projection && reply.focusCamera && !planar && !object?.canvas) {
+            const view = fitWebObjectFront(reply, ids, object?.frontDirection, anchor, read(), canvas, scene.width / scene.height, direction);
+            if (view) {
+              editor.resetPageView();
+              inspectCamera = true;
+              apply(view);
+              invalidate();
+              return true;
+            }
+          }
+          return editor.fitPage(reply.focusBounds);
+        }
+      });
+    },
+    setInspectionObject(id?: string) {
+      if (inspectionId === id) return;
+      inspectionId = id;
+      invalidate();
+    },
+    hover(id?: string) { hovered = id; invalidate(); },
+    setHidden(ids: ReadonlySet<string>) {
+      hidden = ids;
+      hit = undefined;
+      layoutRevision++;
+      invalidate();
+    },
     showNames(visible: boolean) {
       if (namesVisible === visible) return;
       namesVisible = visible;

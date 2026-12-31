@@ -17,18 +17,38 @@ const graph = { objectId: 'graph', name: 'Graph', content: { type: 'canvas', wid
 const card = { objectId: 'card', name: 'Card', content: { type: 'html', width: 80, height: 40,
   source: '<b>Product</b>' } };
 
+test('new HTML imports enforce object depth in the editor and agent before probing', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'popact-import-depth-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const html = join(dir, 'scene.html');
+  const objects = ['one', 'two', 'three', 'four'].map((id, i, ids) => ({
+    objectId: id, name: id, parentId: ids[i - 1]
+  }));
+  await writeFile(html, '<script type="application/json" id="popact-web">' + JSON.stringify({
+    version: 1, width: 800, height: 600, durationMs: 1000, objects
+  }) + '</script>');
+  const workspace = new Workspace(dir, undefined, () => {});
+  await workspace.init();
+  workspace.webProbe = () => assert.fail('Invalid hierarchy should be rejected before the runtime probe');
+  await assert.rejects(workspace.importProjectFile(html), /three levels/);
+  for (const dryRun of [true, false]) {
+    await assert.rejects(workspace.importWebSource(html, dryRun), /three levels/);
+  }
+});
+
 test('added content survives source updates, disk and player export with stable IDs and tracks', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'popact-content-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const html = join(dir, 'page.html');
+  const areas = [{ id: 'studio', name: 'Studio' }];
   const writePage = objects => writeFile(html, '<script type="application/json" id="popact-web">' +
-    JSON.stringify({ version: 1, width: 800, height: 600, durationMs: 1000, objects }) + '</script>');
-  const authored = { objectId: 'page', name: 'Original' };
+    JSON.stringify({ version: 1, width: 800, height: 600, durationMs: 1000, areas, objects }) + '</script>');
+  const authored = { objectId: 'page', name: 'Original', areaId: 'studio' };
   await writePage([authored]);
   const workspace = new Workspace(dir, undefined, () => {});
   await workspace.init();
   const { projectId } = await workspace.importProjectFile(html);
-  const add = { projectId, expectedRevision: 0, requestId: 'add', addWebObjects: [badge, graph, card] };
+  const add = { projectId, expectedRevision: 0, requestId: 'add', addWebObjects: [{ ...badge, areaId: 'studio' }, graph, { ...card, parentId: 'page' }] };
   const receipt = await workspace.update(add);
   assert.deepEqual(receipt.objectIds, ['badge', 'graph', 'card']);
   assert.deepEqual(await workspace.update(add), receipt);
@@ -48,6 +68,10 @@ test('added content survives source updates, disk and player export with stable 
   const scene = await loadProject(file);
   assert.equal(scene.webScene.objects[0].name, 'Renamed');
   const saved = scene.webScene.objects.find(object => object.objectId === 'badge');
+  assert.deepEqual(scene.webScene.areas, areas);
+  assert.equal(scene.webScene.objects[0].areaId, 'studio');
+  assert.equal(saved.areaId, 'studio');
+  assert.equal(scene.webScene.objects.find(object => object.objectId === 'card').parentId, 'page');
   assert.deepEqual(saved.position, moved);
   assert.deepEqual(saved.content, card.content);
   assert.deepEqual(webFrame(scene, 1000).objects.find(object => object.objectId === 'badge').position, end);
@@ -61,6 +85,36 @@ test('added content survives source updates, disk and player export with stable 
   assert.ok(!removed.cinematography.objects?.some(track => track.id === 'badge'));
   await workspace.restore(projectId, 5, 'undo');
   assert.deepEqual((await loadProject(file)).webScene.objects, scene.webScene.objects);
+});
+
+test('removing added Web owners promotes surviving children and keeps their area, pose and tracks on disk', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'popact-web-promotion-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const html = join(dir, 'set.html');
+  const areas = [{ id: 'room', name: 'Room' }];
+  await writeFile(html, '<script type="application/json" id="popact-web">' + JSON.stringify({
+    version: 1, width: 800, height: 600, durationMs: 1000, areas, objects: [{ objectId: 'page', name: 'Original' }]
+  }) + '</script>');
+  const workspace = new Workspace(dir, undefined, () => {});
+  await workspace.init();
+  const { projectId } = await workspace.importProjectFile(html);
+  const file = join(dir, projectId + '.json');
+  const update = (expectedRevision, requestId, fields) => workspace.update({ projectId, expectedRevision, requestId, ...fields });
+  const position = [4, 2, -1];
+  const keys = [{ time: 0, position, rotation: [0, 0, 0] }];
+  await update(0, 'family', { addWebObjects: [{ ...badge, areaId: 'room' }, { ...graph, parentId: 'badge' },
+    { ...card, parentId: 'graph', position }], cinematography: { cameras: [], shots: [], objects: [{ id: 'card', keys }] } });
+  await assert.rejects(update(1, 'remove-source', { removeObjects: ['page'] }), /source document/);
+  await update(1, 'remove-middle', { removeObjects: ['graph'] });
+  assert.equal((await loadProject(file)).webScene.objects.find(o => o.objectId === 'card').parentId, 'badge');
+  await workspace.restore(projectId, 2, 'undo');
+  await update(3, 'remove-both', { removeObjects: ['graph', 'badge'] });
+  const saved = await loadProject(file);
+  const child = saved.webScene.objects.find(o => o.objectId === 'card');
+  assert.equal(child.parentId, undefined);
+  assert.equal(child.areaId, 'room');
+  assert.deepEqual(child.position, position);
+  assert.deepEqual(saved.cinematography.objects.find(track => track.id === 'card').keys, keys);
 });
 
 // Run the exact injected document script and host message protocol without opening a browser.

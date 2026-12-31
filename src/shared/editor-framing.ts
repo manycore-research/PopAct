@@ -61,7 +61,13 @@ export function resetEditorView(editor: CameraView, points: Vector3[], size: Vie
   return fitEditorSelection({ ...editor, yaw: 0, pitch: 45, up: undefined }, points, size);
 }
 
-export function fitEditorSelection(editor: CameraView, points: Vector3[], size: ViewportSize): CameraView | undefined {
+export function fitObjectFront(editor: CameraView, points: Vector3[], size: ViewportSize, front?: Vector3) {
+  const view = front ? { ...editor, up: undefined, yaw: Math.atan2(front[0], front[2]) / rad,
+    pitch: Math.max(-89.999, Math.min(89.999, Math.atan2(front[1], Math.hypot(front[0], front[2])) / rad)) } : editor;
+  return fitEditorSelection(view, points, size, 0.8);
+}
+
+export function fitEditorSelection(editor: CameraView, points: Vector3[], size: ViewportSize, fill?: number): CameraView | undefined {
   if (!points.length || points.some(p => !p.every(Number.isFinite)) || size.width <= 0 || size.height <= 0) return;
   const min = new Vec(...points[0]), max = min.clone();
   for (const point of points) { const p = new Vec(...point); min.min(p); max.max(p); }
@@ -69,8 +75,8 @@ export function fitEditorSelection(editor: CameraView, points: Vector3[], size: 
   const view = { ...editor, target: tuple(center) };
   const { forward, right, up } = cameraBasis(view);
   const tanY = Math.tan((view.fov ?? 45) * rad / 2);
-  const kx = tanY * size.width / size.height * Math.max(0.2, 1 - 64 / size.width);
-  const ky = tanY * Math.max(0.2, 1 - 64 / size.height);
+  const kx = tanY * size.width / size.height * (fill ?? Math.max(0.2, 1 - 64 / size.width));
+  const ky = tanY * (fill ?? Math.max(0.2, 1 - 64 / size.height));
   const near = view.near ?? 0.01;
   let distance = Math.max(near * 2, 0.05), farDepth = 0;
   for (const point of points) {

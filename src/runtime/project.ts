@@ -14,16 +14,20 @@ import { modeledScene } from '../shared/modeling';
 import { cameraView, cinematography, islandScene } from './edit';
 import { z } from 'zod';
 import { assetInstance, projectResource } from '../shared/project-assets';
-import { selectableObjects } from '../shared/project';
+import { areaError, hierarchyError, objectHierarchyFields, sceneAreas } from '../shared/object-hierarchy';
+import { sceneObjects, selectableObjects } from '../shared/project';
 
 function isVector(value: unknown): value is Vector3 {
   return Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
 }
 
+const boxMetadata = z.object(objectHierarchyFields);
+
 function isBox(value: unknown): value is SceneBox {
   if (typeof value !== 'object' || value === null) return false;
   const box = value as Partial<SceneBox>;
   return (box.objectId === undefined || (typeof box.objectId === 'string' && box.objectId.length > 0))
+    && boxMetadata.safeParse(box).success
     && typeof box.name === 'string' && isVector(box.position) && isVector(box.size)
     && (box.rotation === undefined || isVector(box.rotation))
     && box.size.every(n => n > 0) && typeof box.color === 'string' && /^#[\da-f]{6}$/i.test(box.color);
@@ -71,6 +75,7 @@ function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: str
     || (project.projectAspect !== undefined && !projectAspectPresets.includes(project.projectAspect))
     || (project.assetResources !== undefined && !z.array(projectResource).safeParse(project.assetResources).success)
     || (project.assetInstances !== undefined && !z.array(assetInstance).safeParse(project.assetInstances).success)
+    || (project.areas !== undefined && !sceneAreas.safeParse(project.areas).success)
     || (project.savedViews !== undefined && !z.array(cameraView).safeParse(project.savedViews).success)
     || (project.cinematography !== undefined && !cinematography.safeParse(project.cinematography).success)
     || (project.modeling !== undefined && (!modeledScene.safeParse(project.modeling).success || project.island !== undefined || project.boxes?.length !== 0))
@@ -79,7 +84,10 @@ function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: str
     throw new Error('Unsupported project format: ' + filename);
   }
   const scene: StudioProject = project;
-  if (stored.schemaVersion === 1) delete scene.webOverrides;
+  if (stored.schemaVersion === 1) {
+    delete scene.webOverrides;
+    if (Object.hasOwn(stored, 'fileExtensions')) scene.fileExtensions = { fileExtensions: stored.fileExtensions };
+  }
   if (scene.webScene !== undefined || scene.webSource !== undefined) {
     scene.webScene = webScene.parse(scene.webScene);
     if (!scene.webSource || typeof scene.webSource !== 'string' ||
@@ -95,6 +103,8 @@ function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: str
       scene.assetInstances?.some(instance => !resources.has(instance.resourceId)))
     throw new Error('Invalid project asset reference: ' + filename);
   const objects = selectableObjects(scene);
+  const invalidHierarchy = !scene.webScene && (hierarchyError(sceneObjects(scene)) ?? areaError(sceneObjects(scene), scene.areas));
+  if (invalidHierarchy) throw new Error(invalidHierarchy);
   const ids = new Set<string>();
   for (const { objectId } of objects) {
     if (!objectId) continue; // Legacy boxes receive IDs when first opened.
