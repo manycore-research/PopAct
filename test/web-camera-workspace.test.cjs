@@ -125,6 +125,9 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   assert.equal(control(tree, 'CharacterClipTiming'), undefined);
   assert.equal(get('CameraTimeline').duration, 6000);
   assert.equal(get('CameraTimeline').locked, false);
+  assert.equal(get('ParameterPanel').selectionKey, 'lamp');
+  assert.equal(get('ParameterPanel').manualOpen, null);
+  assert.equal(get('ParameterPanel').pinned, false);
   assert.deepEqual(get('PropInspector').object.scale, [1, 2, 3]);
   await act(() => get('CameraTimeline').seekPlayhead(1200));
   assert.equal(read().timeMs, 1200);
@@ -137,6 +140,7 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   assert.equal(propertyEdit.webChanges[0].properties[0].value, 0);
   assert.deepEqual(propertyEdit.expectedSelectedObjectIds, ['lamp']);
   const list = () => get('ParameterPanel').objects(true).props;
+  assert.equal(list().removeLocked, false);
   const object = list().list.tree.byId.get('lamp');
   window.studio.selectObject = async (...args) => commands.push(args);
   await act(() => list().focus(object, ['lamp']));
@@ -154,6 +158,8 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
   assert.deepEqual(viewActions.pop(), []);
   assert.equal(get('ObjectToolbar').boundName, 'Desk lamp');
   assert.equal(get('ObjectToolbar').transformId, 'lamp');
+  await act(async () => list().remove('lamp'));
+  assert.deepEqual(commands.pop().webChanges, [{ objectId: 'lamp', visible: false }]);
   const rowActions = get('CameraTimeline').objectRows(() => null, 20, 6000, Math.round).props.actions.current;
   await act(async () => rowActions.setVisible('lamp', false));
   assert.deepEqual(commands.pop().webChanges, [{ objectId: 'lamp', visible: false }]);
@@ -1082,6 +1088,7 @@ test('an explicitly selected outgoing shot keeps its own target at a cut while p
   });
   const outgoing = preview();
   assert.equal(outgoing.binding.id, 'first');
+  assert.equal(control(tree, 'ParameterPanel').selectionKey, 'wide|first');
   const result = withWebCamera(webObjectFrame(scene, 3000), outgoing.view, outgoing.binding);
   assert.deepEqual(result.follow, { id: 'lamp', position: [3, 1, 0] });
   assert.equal(webFrame(scene, 3000).follow, undefined);
@@ -1364,8 +1371,8 @@ test('the object list preserves child eye settings and focuses only visible fami
     { objectId: 'ring', name: 'Ring', parentId: 'gate' }], projectId: 'palace' };
   const { useViewportEditCommands } = require('../src/renderer/viewport-controls/edit-commands');
   const editor = { yaw: 53, pitch: 17, distance: 2, target: [0, 0, 0] };
-  let hidden, focused, focusedObject, selected, tree, pose, focusNative;
-  let generating = false, active = true, inspection;
+  let hidden, focused, focusedObject, selected, tree, pose, focusNative, removed;
+  let generating = false, active = true, inspection, removeLocked = false;
   const port = { setEditorHidden: ids => { hidden = [...ids].sort(); }, read: () => editor,
     apply: view => { pose = view; }, objectPoints: id => ({ gate: [[-4, 0, 0]], ring: [[0, 2, 6]], bench: [[10, 0, 0]] })[id] };
   function Harness() {
@@ -1373,7 +1380,8 @@ test('the object list preserves child eye settings and focuses only visible fami
     focusNative = useViewportEditCommands({ project: scene, port, generating, editor: { current: {
       querySelector: () => ({ clientWidth: 800, clientHeight: 600 })
     } } }, {}, () => false, assert.fail).focusListObject;
-    tree = SceneObjectList({ list, port, selected, inspection, generating, locked: generating, focusLocked: false, active, focus: (object, ids) => { focusedObject = object; focused = ids; } });
+    tree = SceneObjectList({ list, port, selected, inspection, generating, locked: generating, removeLocked, focusLocked: false, active,
+      focus: (object, ids) => { focusedObject = object; focused = ids; }, remove: id => { removed = id; } });
     return null;
   }
   function find(node, predicate) {
@@ -1382,21 +1390,36 @@ test('the object list preserves child eye settings and focuses only visible fami
     return Children.toArray(node.props.children).map(child => find(child, predicate)).find(Boolean);
   }
   const row = name => find(tree, node => node.props.className === 'scene-object-row' &&
-    find(node, child => child.props.className === 'scene-object-name' && child.props.title === name));
+    find(node, child => child.props.className === 'scene-object-name' &&
+      Children.toArray(child.props.children).some(part => part?.props?.children === name)));
   const buttons = name => Children.toArray(row(name).props.children).filter(node => typeof node.props.onClick === 'function');
+  const actions = name => {
+    const found = [];
+    const walk = node => {
+      if (!node?.props) return;
+      if (node.type?.name === 'ObjectListAction' ||
+        (typeof node.props.className === 'string' && node.props.className.split(/\s+/).includes('scene-object-action'))) found.push(node);
+      Children.toArray(node.props.children).forEach(walk);
+    };
+    walk(row(name));
+    return found;
+  };
   await act(() => root.render(createElement(Harness)));
   assert.ok(row('Lamp'), 'An ungrouped top-level object initially shows its children');
+  assert.equal(find(row('Lamp'), node => node.props.className === 'scene-object-name').props.title, undefined);
   await act(() => buttons('Gate')[0].props.onClick());
   assert.equal(row('Lamp'), undefined);
   await act(() => buttons('Gate')[0].props.onClick());
-  await act(() => buttons('Lamp').at(-1).props.onClick());
-  await act(() => buttons('Gate').at(-1).props.onClick());
+  await act(() => actions('Lamp').at(-2).props.onClick());
+  await act(() => actions('Gate').at(-2).props.onClick());
   assert.deepEqual(hidden, ['gate', 'lamp', 'ring']);
-  assert.equal(buttons('Ring').at(-1).props.disabled, true);
-  await act(() => buttons('Gate').at(-1).props.onClick());
+  assert.equal(actions('Ring').at(-2).props.disabled, true);
+  await act(() => actions('Gate').at(-2).props.onClick());
   assert.deepEqual(hidden, ['lamp']);
-  await act(() => buttons('Gate').at(-2).props.onClick());
+  await act(() => actions('Gate').at(-3).props.onClick());
   assert.deepEqual(focused, ['gate', 'ring']);
+  await act(() => actions('Lamp').at(-1).props.onClick());
+  assert.equal(removed, 'lamp');
 
   scene.areas = [{ id: 'gate', name: 'Courtyard' }, { id: 'hall', name: 'Ballroom' }];
   scene.boxes = [{ ...scene.boxes[0], areaId: 'gate' }, ...scene.boxes.slice(1),
@@ -1406,12 +1429,12 @@ test('the object list preserves child eye settings and focuses only visible fami
   assert.ok(row('Courtyard') && row('Ballroom'));
   assert.ok(row('Sky'), 'The unassigned folder is initially expanded');
   assert.ok(row('Bench') && row('Gate'));
-  await act(() => buttons('Courtyard').at(-1).props.onClick());
+  await act(() => actions('Courtyard').at(-1).props.onClick());
   assert.deepEqual(hidden, ['bench', 'gate', 'lamp', 'ring']);
-  assert.ok(buttons('Courtyard').at(-2).props.disabled && buttons('Bench').at(-1).props.disabled);
-  await act(() => buttons('Courtyard').at(-1).props.onClick());
+  assert.ok(actions('Courtyard').at(-2).props.disabled && actions('Bench').at(-2).props.disabled);
+  await act(() => actions('Courtyard').at(-1).props.onClick());
   assert.deepEqual(hidden, ['lamp'], 'A separately hidden child stays hidden');
-  await act(() => buttons('Courtyard').at(-2).props.onClick());
+  await act(() => actions('Courtyard').at(-2).props.onClick());
   assert.equal(focusedObject, undefined);
   assert.deepEqual(focused.sort(), ['bench', 'gate', 'ring']);
   await focusNative(focusedObject, focused);
@@ -1451,13 +1474,14 @@ test('the object list preserves child eye settings and focuses only visible fami
   assert.equal(row('Bench'), undefined, 'Reopening the panel preserves the manual collapse');
   assert.ok(row('Oak'), 'New first-level folders arrive expanded');
   assert.equal(row('Acorn'), undefined, 'The next level stays collapsed');
-  assert.equal(buttons('Garden').at(-1).props.disabled, true);
-  assert.equal(buttons('Oak').at(-1).props.disabled, true);
+  assert.equal(actions('Garden').at(-1).props.disabled, true);
+  assert.equal(actions('Oak').at(-2).props.disabled, true);
+  assert.equal(actions('Oak').at(-1).props.disabled, true);
   const header = find(tree, node => node.type === 'header');
   const restore = find(header, node => typeof node.props.onClick === 'function');
   assert.equal(restore.props.disabled, true, 'Restore is unavailable even with an individually hidden object');
   for (const name of ['Garden', 'Oak']) {
-    const focusButton = buttons(name).at(-2);
+    const focusButton = name === 'Oak' ? actions(name).at(-3) : actions(name).at(-2);
     assert.equal(focusButton.props.disabled, false);
     await act(() => focusButton.props.onClick());
     assert.deepEqual(focused, ['oak', 'acorn']);
@@ -1469,21 +1493,75 @@ test('the object list preserves child eye settings and focuses only visible fami
   inspection = undefined;
   await act(() => root.render(createElement(Harness)));
   assert.equal(row('Bench'), undefined, 'Restoring the task selection at handoff keeps the manual collapse');
+  removeLocked = true;
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(actions('Oak').at(-1).props.disabled, true, 'A camera path draft disables object deletion');
+  assert.equal(actions('Oak').at(-2).props.disabled, false, 'A camera path draft still allows hiding an object');
+  removeLocked = false;
+  await act(() => root.render(createElement(Harness)));
   scene.webScene = { areas: [{ id: 'gallery', name: 'Gallery' }], objects: [
     { objectId: 'wall', name: 'Wall', visible: false, areaId: 'gallery' },
     { objectId: 'sign', name: 'Sign', parentId: 'wall', visible: true, content: { type: 'html' } }
   ] };
   selected = 'sign';
   await act(() => root.render(createElement(Harness)));
-  assert.equal(buttons('Sign').at(-1).props.disabled, false);
-  assert.equal(buttons('Gallery').at(-2).props.disabled, false);
-  await act(() => buttons('Gallery').at(-2).props.onClick());
+  assert.equal(actions('Sign').at(-2).props.disabled, false);
+  assert.equal(actions('Gallery').at(-2).props.disabled, false);
+  await act(() => actions('Gallery').at(-2).props.onClick());
   assert.deepEqual(focused, ['sign']);
-  await act(() => buttons('Gallery').at(-1).props.onClick());
+  await act(() => actions('Gallery').at(-1).props.onClick());
   assert.deepEqual(hidden, ['sign', 'wall']);
-  assert.ok(buttons('Sign').at(-1).props.disabled && buttons('Gallery').at(-2).props.disabled);
-  await act(() => buttons('Gallery').at(-1).props.onClick());
+  assert.ok(actions('Sign').at(-2).props.disabled && actions('Gallery').at(-2).props.disabled);
+  await act(() => actions('Gallery').at(-1).props.onClick());
   assert.deepEqual(hidden, []);
-  assert.equal(buttons('Sign').at(-2).props.disabled, false);
-  assert.equal(buttons('Wall').at(-2).props.disabled, true);
+  assert.equal(actions('Sign').at(-3).props.disabled, false);
+  assert.equal(actions('Wall').at(-3).props.disabled, true);
+});
+
+test('the parameter panel reopens after a selection change and keeps a manual collapse across remounts', async t => {
+  const { ParameterPanel } = require('../src/renderer/inspector/parameter-panel.tsx');
+  const document = Object.assign(new EventTarget(), { nodeType: 9 });
+  let root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
+  global.window = { document, HTMLIFrameElement: class {} };
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+    delete global.window;
+  });
+  let tree, pinned = false, manualOpen = null, selectionKey = 'lamp';
+  function Harness() {
+    tree = ParameterPanel({
+      pinned, setPinned: value => { pinned = value; },
+      manualOpen, setManualOpen: value => { manualOpen = value; },
+      selectionKey, generating: false, children: createElement('aside'), objects: () => createElement('div')
+    });
+    return null;
+  }
+  const chrome = () => tree.props.value;
+  const renderPanel = () => act(() => root.render(createElement(Harness)));
+  await renderPanel();
+  assert.equal(chrome().open, true);
+  await act(() => chrome().togglePanel());
+  await renderPanel();
+  assert.equal(chrome().open, false);
+  assert.equal(chrome().pinned, false, 'Collapsing the panel also unpins it');
+  selectionKey = 'ring';
+  await renderPanel();
+  await renderPanel();
+  assert.equal(chrome().open, true, 'Changing the scene selection reopens a manually collapsed panel');
+  await act(() => chrome().setPinned(true));
+  await renderPanel();
+  selectionKey = '';
+  await renderPanel();
+  assert.equal(chrome().open, true, 'A pinned panel stays open after the selection is cleared');
+  await act(() => chrome().togglePanel());
+  await renderPanel();
+  assert.equal(chrome().open, false);
+  assert.equal(chrome().pinned, false);
+  await act(() => root.unmount());
+  root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
+  selectionKey = 'lamp';
+  await renderPanel();
+  assert.equal(chrome().open, false, 'Remounting the panel keeps the manual collapse');
 });

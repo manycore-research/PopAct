@@ -13,6 +13,11 @@ import { InspectorDisabledHint } from './inspector-disabled-hint';
 import { Switch } from '../components/ui/switch';
 import type { Message } from '../i18n/locale';
 
+function inspectorScroller(node: HTMLElement | null) {
+  return node?.closest<HTMLElement>('[data-slot="scroll-area-viewport"]')
+    ?? node?.closest<HTMLElement>('.camera-inspector') ?? null;
+}
+
 type Path = NonNullable<Shot['path']>;
 type Props = {
   view: CameraView;
@@ -113,13 +118,13 @@ export function CameraInspector(props: Props) {
   const poseSection = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (!props.selectedKey) {
-      const panel = poseSection.current?.closest<HTMLElement>('.camera-inspector');
+      const panel = inspectorScroller(poseSection.current);
       if (panel) panel.scrollTop = 0;
     }
   }, [shot?.id, props.selectedKey]);
   useLayoutEffect(() => {
     const section = poseSection.current;
-    const panel = section?.closest<HTMLElement>('.camera-inspector');
+    const panel = inspectorScroller(section);
     if (props.selectedKey && panel && section) {
       const heading = panel.querySelector('header')?.offsetHeight ?? 0;
       panel.scrollTop += section.getBoundingClientRect().top - panel.getBoundingClientRect().top - heading;

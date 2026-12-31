@@ -12,6 +12,9 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* shadcn data-horizontal/data-vertical map to Base UI data-orientation. */
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
 
 @theme inline {
   --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;

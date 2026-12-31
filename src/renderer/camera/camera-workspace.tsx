@@ -28,6 +28,7 @@ import { EditorControls } from '../viewport-controls/editor-controls';
 import { ObjectTransformInspector } from '../inspector/object-transform-inspector';
 import { stationPathMode } from '../../shared/station-curve';
 import { ParameterPanel } from '../inspector/parameter-panel';
+import { scenePanelSelectionKey } from '../inspector/parameter-panel-state';
 import { InspectorDisabledHint, InspectorLockReason } from '../inspector/inspector-disabled-hint';
 import type { Message } from '../i18n/locale';
 import { CameraInspector } from '../inspector/camera-inspector';
@@ -74,6 +75,12 @@ export function CameraWorkspace({ project, port, children }: {
   project: DisplayedProject; port: CameraPort | null; children: ReactNode;
 }) {
   const state = useCameraWorkspaceState(project, port);
+  const [panelPinned, setPanelPinned] = useState(!!project.generating);
+  const [panelManualOpen, setPanelManualOpen] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    setPanelManualOpen(null);
+    setPanelPinned(!!project.generating);
+  }, [project.projectId]);
   const [editingClips, reportClipEdit] = useReducer((count: number, active: boolean) => count + (active ? 1 : -1), 0);
   const [characterDraft, setCharacterDraft] = useState<CharacterPreview>();
   useLayoutEffect(() => setCharacterDraft(undefined), [project.revision, state.time, state.locked,
@@ -509,11 +516,20 @@ export function CameraWorkspace({ project, port, children }: {
         editable={framingEditable} playing={playing} busy={saving || busy}
         apply={view => edits.saveFraming(framingCamera.id, view)} exit={exitFraming}/>}
     </div>
-    {!framingCamera && <ParameterPanel generating={generating} objects={active => <SceneObjectList list={objectList} selected={viewportCommands.listSelection}
+    {visibleLayout !== 'shooting' && !framingCamera && <ParameterPanel pinned={panelPinned} setPinned={setPanelPinned} generating={generating}
+      manualOpen={panelManualOpen} setManualOpen={setPanelManualOpen}
+      selectionKey={scenePanelSelectionKey({
+        selectedObjectIds: project.selectedObjectIds, selectedObjectId: project.selectedObjectId,
+        selectedLightId: selectedLight?.objectId,
+        cameraId: selectedCameraBody || selection.size === 1 ? inspectorCamera?.id : undefined,
+        shotId: selection.size === 1 ? [...selection][0] : undefined,
+        selectedMaterial: project.selectedMaterial,
+      })}
+      objects={active => <SceneObjectList list={objectList} selected={viewportCommands.listSelection}
       active={active} generating={generating} inspection={viewportCommands.inspection}
-      locked={locked || !port} focusLocked={state.inspectionLocked || !port} port={port} select={viewportCommands.selectListObject} focus={viewportCommands.focusListObject}/>} lockReason={inspectorLockReason} inspectObject={port?.inspectObject}>
-      {visibleLayout === 'shooting' ? null
-      : selectedItem && 'role' in selectedItem && selectedItem.role === 'surroundings' ?
+      locked={locked || !port} removeLocked={!!guideDraft} focusLocked={state.inspectionLocked || !port} port={port} select={viewportCommands.selectListObject}
+      focus={viewportCommands.focusListObject} remove={viewportCommands.deleteObject}/>} lockReason={inspectorLockReason} inspectObject={port?.inspectObject}>
+      {selectedItem && 'role' in selectedItem && selectedItem.role === 'surroundings' ?
         <ObjectTransformInspector key={selectedItem.objectId} object={selectedItem} locked={locked} edit={edits.editSelectedTransform}/>
       : project.webScene && (binding?.canvas || (!inspectedObject && project.webScene.cameraSpace === '2d' && project.webScene.camera !== 'page' && project.webScene.mode !== 'preview')) ?
         <WebCanvasInspector scene={project.webScene} object={binding} timeline={sequence.canvas} time={time}

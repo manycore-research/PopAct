@@ -1,16 +1,18 @@
-import { Box, ChevronDown, ChevronRight, Crosshair, Eye, EyeOff, Folder } from 'lucide-react';
+import { Box, ChevronDown, ChevronRight, Crosshair, Eye, EyeOff, Folder, Trash2 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import type { DisplayedProject, SceneObject } from '../../shared/project';
 import { sceneObjects } from '../../shared/project';
 import { objectTree, subtreeIds } from '../../shared/object-hierarchy';
 import { useLanguage } from '../i18n/language';
 import { Button } from '../components/ui/button';
+import { ScrollArea } from '../components/ui/scroll-area';
 import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
 import type { CameraPort } from '../preview/shot-preview';
 
-function ObjectListAction({ label, ...props }: ComponentProps<typeof Button> & { label: string }) {
+function ObjectListAction({ label, className, ...props }: ComponentProps<typeof Button> & { label: string }) {
   return <ViewportTooltip label={label}>
-    <Button type="button" variant="ghost" size="icon-xs" aria-label={label} {...props}/>
+    <Button type="button" variant="ghost" size="icon-xs" className={className ? `scene-object-action ${className}` : 'scene-object-action'}
+      aria-label={label} {...props}/>
   </ViewportTooltip>;
 }
 
@@ -44,12 +46,12 @@ export function useSceneObjectList(project: DisplayedProject, port: CameraPort |
 }
 
 type Props = {
-  list: ReturnType<typeof useSceneObjectList>; selected?: string; locked: boolean; focusLocked: boolean; active: boolean;
+  list: ReturnType<typeof useSceneObjectList>; selected?: string; locked: boolean; removeLocked: boolean; focusLocked: boolean; active: boolean;
   generating: boolean; inspection?: { id: string };
-  select(id: string): void; focus(object: SceneObject | undefined, ids: string[]): void; port: CameraPort | null;
+  select(id: string): void; focus(object: SceneObject | undefined, ids: string[]): void; remove(id: string): void; port: CameraPort | null;
 };
 
-export function SceneObjectList({ list, selected, locked, focusLocked, active, generating, inspection, select, focus, port }: Props) {
+export function SceneObjectList({ list, selected, locked, removeLocked, focusLocked, active, generating, inspection, select, focus, remove, port }: Props) {
   const { t } = useLanguage();
   const { tree, hidden } = list;
   const [expanded, setExpanded] = useState(new Map<string, boolean>());
@@ -100,16 +102,16 @@ export function SceneObjectList({ list, selected, locked, focusLocked, active, g
     const unavailable = 'visible' in object && !object.visible;
     const open = expanded.get(id) ?? (depth === 0);
     const name = object.name;
-    const reason = hiddenAncestor ? t('objectList.inherited', { name: hiddenAncestor }) : unavailable ? t('objectList.invisible') : undefined;
-    const eyeLabel = t(isHidden ? 'objectList.show' : 'objectList.hide', { name });
-    const focusLabel = t('objectList.focus', { name });
+    const eyeLabel = t(isHidden ? 'objectList.show' : 'objectList.hide');
+    const focusLabel = t('objectList.focus');
+    const deleteLabel = t('objectList.delete');
     return <li key={id}>
       <div className="scene-object-row" aria-current={selected === id} data-muted={isHidden || unavailable || undefined}
-        style={{ paddingInlineStart: 4 + Math.min(depth, 10) * 14 }} title={reason}>
+        style={{ paddingInlineStart: 4 + Math.min(depth, 10) * 14 }}>
         {children ? <ObjectListAction aria-expanded={open} label={name}
           onClick={() => setExpanded(previous => new Map(previous).set(id, !open))}>{open ? <ChevronDown/> : <ChevronRight/>}</ObjectListAction>
           : <span className="scene-object-indent"/>}
-        <Button type="button" variant="ghost" size="xs" className="scene-object-name" title={name} disabled={focusLocked} onClick={() => select(id)}
+        <Button type="button" variant="ghost" size="xs" className="scene-object-name" disabled={focusLocked} onClick={() => select(id)}
           onPointerEnter={() => port?.hoverObject?.(isHidden || unavailable ? undefined : id)} onPointerLeave={() => port?.hoverObject?.()}>
           <Box/><span>{name}</span>
         </Button>
@@ -117,8 +119,9 @@ export function SceneObjectList({ list, selected, locked, focusLocked, active, g
           onClick={() => focus(object, [...subtreeIds(tree.children, [id])].filter(visibleMember))}>
           <Crosshair/>
         </ObjectListAction>
-        <ObjectListAction disabled={locked || !!hiddenAncestor || unavailable} label={reason ?? eyeLabel}
+        <ObjectListAction disabled={locked || !!hiddenAncestor || unavailable} label={eyeLabel}
           onClick={() => list.toggle(id)}>{isHidden || unavailable ? <EyeOff/> : <Eye/>}</ObjectListAction>
+        <ObjectListAction disabled={locked || removeLocked} label={deleteLabel} onClick={() => remove(id)}><Trash2/></ObjectListAction>
       </div>
       {children && open && <ul>{children.map(child => row(child, depth + 1, hiddenAncestor ?? (isHidden ? name : undefined)))}</ul>}
     </li>;
@@ -138,12 +141,12 @@ export function SceneObjectList({ list, selected, locked, focusLocked, active, g
     const isHidden = list.hiddenAreas.has(area.id);
     const canFocus = !focusLocked && roots.some(hasVisibleMember);
     const expand = () => setCollapsedAreas(previous => toggled(previous, area.id));
-    const focusLabel = t('objectList.focus', { name: area.name });
-    const eyeLabel = t(isHidden ? 'objectList.show' : 'objectList.hide', { name: area.name });
+    const focusLabel = t('objectList.focus');
+    const eyeLabel = t(isHidden ? 'objectList.show' : 'objectList.hide');
     return <li key={area.id ?? ''}>
       <div className="scene-object-row" data-muted={isHidden || undefined}>
         <ObjectListAction aria-expanded={open} label={area.name} onClick={expand}>{open ? <ChevronDown/> : <ChevronRight/>}</ObjectListAction>
-        <Button type="button" variant="ghost" size="xs" className="scene-object-name" title={area.name} aria-expanded={open} onClick={expand}>
+        <Button type="button" variant="ghost" size="xs" className="scene-object-name" aria-expanded={open} onClick={expand}>
           <Folder/><span>{area.name}</span>
         </Button>
         <ObjectListAction disabled={!canFocus} label={focusLabel}
@@ -158,8 +161,10 @@ export function SceneObjectList({ list, selected, locked, focusLocked, active, g
   return <aside className="scene-object-list" aria-label={t('objectList.tab')}>
     <header><span>{t('objectList.count', { count: tree.byId.size })}</span>
       <Button type="button" variant="ghost" size="xs" disabled={locked || !hidden.size} onClick={list.restore}>{t('objectList.restore')}</Button></header>
-    <ul ref={container}>{list.areas?.length
-      ? <>{list.areas.map(areaRow)}{areaRow({ name: t('objectList.unassigned') })}</>
-      : tree.areaRoots.get(undefined)?.map(id => row(id, 0))}</ul>
+    <ScrollArea className="h-full min-h-0 flex-1">
+      <ul ref={container}>{list.areas?.length
+        ? <>{list.areas.map(areaRow)}{areaRow({ name: t('objectList.unassigned') })}</>
+        : tree.areaRoots.get(undefined)?.map(id => row(id, 0))}</ul>
+    </ScrollArea>
   </aside>;
 }
