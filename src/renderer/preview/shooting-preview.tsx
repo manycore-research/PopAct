@@ -269,6 +269,7 @@ export function ShootingPreview({
               value={projectAspect}
               disabled={locked}
               showTooltip
+              header={t('preview.aspectValue')}
               items={aspectOptions}
               onChange={changeAspect}
               trigger={
