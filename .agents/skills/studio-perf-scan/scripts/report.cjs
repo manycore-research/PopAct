@@ -12,9 +12,9 @@ function compare(name, head, candidate) {
     incompatible = 'GPU 或 DPR 不一致';
   }
   const reason = errors || incompatible;
-  const values = coverage[name].flatMap(item => item.stats.map(({ key, unit, rule }) => {
+  const values = coverage[name].flatMap(item => item.stats.map(({ key, unit, rule, label }) => {
     const base = head.summary?.[key], current = candidate.summary?.[key];
-    const value = { key, unit, rule, priority: item.priority, base, current };
+    const value = { key, unit, rule, label, priority: item.priority, base, current };
     if (incompatible || !Number.isFinite(base) || !Number.isFinite(current)) {
       return { ...value, missing: incompatible || errors || '缺少有效采样 ' + key };
     }
@@ -29,7 +29,7 @@ function compare(name, head, candidate) {
     let state = '已覆盖';
     if (!samples.length || samples.every(v => v.missing)) state = '未覆盖';
     else if (missing.length) state = '部分覆盖';
-    return { priority: item.priority, label: item.label, state, note: [item.note, ...missing].filter(Boolean).join(' '), samples };
+    return { priority: item.priority, label: item.label, state, note: item.note, samples };
   });
   let status = '通过';
   if (reason || items.some(item => item.state !== '已覆盖')) status = '扫描未完成';
@@ -42,10 +42,11 @@ function confirmedFailure(value, initialValues) {
     !value.headOver && initialValues.some(first => first.key === value.key && first.over);
 }
 
-function recommendation(item, initialValues) {
-  if (item.samples.some(value => confirmedFailure(value, initialValues))) return '❌不通过';
-  if (item.samples.some(value => value.over && !value.missing)) return '⚠️建议修正';
-  if (item.state !== '已覆盖' || item.samples.some(value => value.missing)) return '待补采样';
+function recommendation(samples, initialValues) {
+  if (samples.some(value => confirmedFailure(value, initialValues))) return '❌不通过';
+  if (samples.some(value => value.over && !value.missing)) return '⚠️建议修正';
+  if (!samples.length || samples.some(value => value.missing)) return '待补采样';
+  if (samples.every(value => value.rule.kind === '记录')) return '仅记录';
   return '✅通过';
 }
 
@@ -60,20 +61,15 @@ function conclude(rounds) {
 
 const format = value => Number.isFinite(value) ? Number(value.toFixed(2)).toString() : '—';
 function statName(stat) {
-  return stat.key.endsWith('.p50') ? 'P50 ' : stat.key.endsWith('.p95') ? 'P95 ' : '';
+  return stat.label || (/\.(p50|p95)$/.exec(stat.key)?.[1] || '').toUpperCase();
 }
 
-function cells(samples, render) {
-  return samples.map(s => statName(s) + render(s)).join('<br>') || '—';
-}
-
-function judgement(s) {
-  if (s.missing) return '无法比较';
+function threshold(s) {
   const { rule } = s;
-  if (rule.kind === '记录') return rule.kind;
-  const limit = rule.kind === '复测线' ? '增加 > ' + rule.percent + '% 且 > ' + rule.absolute + ' ' + s.unit :
+  if (rule.kind === '记录') return '无阈值';
+  const limit = rule.kind === '复测线' ? '较 HEAD 增加 > ' + rule.percent + '% 且 > ' + rule.absolute + ' ' + s.unit :
     (rule.min === undefined ? '≤ ' + rule.max : '≥ ' + rule.min) + ' ' + s.unit;
-  return [rule.kind + ' ' + limit, s.headOver && 'HEAD 已超线', s.over ? '本次超线' : '线内'].filter(Boolean).join('，');
+  return rule.kind + ' ' + limit;
 }
 
 function detailStats(name, side) {
@@ -116,14 +112,18 @@ function save(dir, report) {
       const counts = ['已覆盖', '部分覆盖', '未覆盖'].map(state => state + ' ' + result.coverage.filter(item => item.state === state).length);
       lines.push('', '### ' + (i ? '复测' : '首测') + ' · ' + result.status, '', counts.join(' / '));
       if (result.reason) lines.push('', result.reason);
-      lines.push('', '| 开发回归指标 | 覆盖 | HEAD | 本次 | 差值 / 变化率 | 检测建议 | 判定及采样说明 |', '|---|---|---:|---:|---:|---|---|');
+      lines.push('', '| 开发回归指标 | 规范阈值 | HEAD | 本次值 | 结论 | 差值 / 变化率 | 采样说明 |', '|---|---|---:|---:|---|---:|---|');
       for (const item of result.coverage) {
-        item.recommendation = recommendation(item, i ? suite.rounds[0].comparison.values : []);
-        const { samples } = item;
-        const note = [samples.length && cells(samples, judgement), item.note].filter(Boolean).join('<br>');
-        lines.push('| ' + [item.priority + ' ' + item.label, item.state, cells(samples, s => format(s.base) + ' ' + s.unit),
-          cells(samples, s => format(s.current) + ' ' + s.unit), cells(samples, s => s.missing ? '—' :
-            format(s.delta) + ' ' + s.unit + ' / ' + (s.percent == null ? '—' : format(s.percent) + '%')), item.recommendation, note].join(' | ') + ' |');
+        const initialValues = i ? suite.rounds[0].comparison.values : [];
+        item.recommendation = recommendation(item.samples, initialValues);
+        for (const s of item.samples) {
+          s.recommendation = recommendation([s], initialValues);
+          const label = [item.priority, item.label, statName(s)].filter(Boolean).join(' ');
+          const measured = value => Number.isFinite(value) ? format(value) + ' ' + s.unit : '—';
+          const change = s.missing ? '—' : measured(s.delta) + ' / ' + (s.percent == null ? '—' : format(s.percent) + '%');
+          const notes = [s.missing, s.headOver && 'HEAD 已超线', item.note].filter(Boolean).join('，');
+          lines.push('| ' + [label, threshold(s), measured(s.base), measured(s.current), s.recommendation, change, notes].join(' | ') + ' |');
+        }
       }
       round.auxiliaryMedians = { head: detailStats(name, round.head), candidate: detailStats(name, round.candidate) };
     }

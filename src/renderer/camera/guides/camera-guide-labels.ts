@@ -193,12 +193,6 @@ export function cameraGuideLabels(canvas: HTMLCanvasElement, pressCamera: (id: s
         ctx.fill();
         ctx.stroke();
         ctx.restore();
-      } else {
-        const radius = marker.station ? (hovered ? 6 : 5) : (marker.selected ? 9 : 8);
-        ctx.fillStyle = active ? motionGuideColors.active : motionGuideColors.inactive;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius, 0, 2 * Math.PI);
-        ctx.fill();
       }
       const hoverLabel = marker.hoverLabel ?? marker.label;
       if (hovered && hoverLabel && !(marker.selected && marker.station)) {

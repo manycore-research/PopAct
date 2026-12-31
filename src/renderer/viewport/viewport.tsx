@@ -1,5 +1,7 @@
 import { editorVisibility, worldFront } from './editor-visibility';
 import { createWebAnchors, createWebViewport } from '../web-scene/web-viewport';
+import { createWebOverlayCamera, croppedWebFov } from '../web-scene/web-editor-camera';
+import { webGuideOcclusion } from '../web-scene/web-guide-occlusion';
 import { webCamera } from '../../shared/web-camera';
 import { modelReference } from '../agents/agent-references';
 import { setupShotLens } from '../preview/shot-depth-of-field';
@@ -83,6 +85,9 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     }
     camera.setPosition(direction.add(target));
     camera.lookAt(target);
+    const overlay = !planar && scene?.camera === 'studio' ? createWebOverlayCamera(app, camera) : undefined;
+    const displayCamera = overlay?.camera ?? camera;
+    const occlusion = overlay && webGuideOcclusion(app.graphicsDevice, element);
     const entityId = (entity: Entity) =>
       latest.webScene?.objects.find(o => view.entity(o.objectId) === entity)?.objectId ??
       latest.boxes.find(box => box.objectId && view.entity(box.objectId) === entity)?.objectId ??
@@ -90,7 +95,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     const picker = new Picker(app, 1, 1);
     function pickMesh(x: number, y: number) {
       picker.resize(element.clientWidth, element.clientHeight);
-      picker.prepare(camera.camera!, app.scene, [app.scene.layers.getLayerById(LAYERID_WORLD)!]);
+      picker.prepare(displayCamera.camera!, app.scene, [app.scene.layers.getLayerById(LAYERID_WORLD)!]);
       const mesh = picker.getSelection(x, y)[0];
       return mesh instanceof MeshInstance ? mesh : undefined;
     }
@@ -99,12 +104,17 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     }
     function dragging(): boolean { return models.dragging; }
     const web: ReturnType<typeof createWebViewport> | undefined = scene && createWebViewport(element, scene, () => latest, readCamera, dragging, view.entity, setWebError,
-      ratio => {
+      (ratio, area) => {
+        occlusion?.layout(area);
         visibleHeightRatio = ratio;
         updateEditorProjection();
+        overlay?.resize(ratio);
         app.renderNextFrame = true;
       }, { editable: () => models.canEdit(), error: () => setEditFailed(true), select: id => models.select(id),
-        names: { move: t('viewport.move'), rotate: t('viewport.rotate'), scale: t('scene.scale') } }, planar ? () => { app.renderNextFrame = true; } : undefined);
+        names: { move: t('viewport.move'), rotate: t('viewport.rotate'), scale: t('scene.scale') } }, (frame, depth) => {
+        if (overlay && frame.view) overlay.present(frame.view, occlusion?.update(depth));
+        else if (planar) app.renderNextFrame = true;
+      });
     const pick = (x: number, y: number) => web ? web.cached(x, y) : meshOwner(pickMesh(x, y));
     function pickModelReference(x: number, y: number) {
       if (web) return modelReference(web.cached(x, y));
@@ -112,13 +122,13 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       const id = meshOwner(mesh);
       return modelReference(id, id ? placed.partAt(id, mesh) : undefined);
     }
-    const models = objectControls(app, camera, element, {
+    const models = objectControls(app, displayCamera, element, {
       project: () => latest, entity: visibility.entity, subjects, pick, pickAsync: web?.pick,
       materialAt: (id, x, y) => placed.partAt(id, pickMesh(x, y)),
       materialSurface: selection => selection && visibility.entity(selection.objectId) && placed.surface(selection.objectId, selection.part),
       view: readCamera, focus: applyCamera, invalidate: () => { preview.invalidate(); web?.invalidate(); }, error: () => setEditFailed(true)
     });
-    const guides = cameraGuides(app, camera, subjects, entityId, models, {
+    const guides = cameraGuides(app, displayCamera, subjects, entityId, models, {
       selected: () => latest.selectedObjectId ? visibility.entity(latest.selectedObjectId) : undefined,
       isSelected: models.isSelected,
       select(entity) {
@@ -129,7 +139,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     }, subjects, planar && web ? {
       read: () => web.labels(new Set(latest.selectedObjectIds ?? [latest.selectedObjectId])),
       select: models.select, show: web.showNames
-    } : undefined);
+    } : undefined, occlusion);
     models.bindInput();
     camera.addComponent('script');
     const controls = camera.script!.create(CameraControls, { properties: {
@@ -152,7 +162,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     app.on('postrender', () => { if (!renderedAt) renderedAt = Date.now(); });
     if (!scene) setupShotLens(app, camera);
     const clean = <T,>(render: () => T) => visibility.withAuthoredVisibility(() => models.clean(() => guides.clean(render)));
-    const preview = createShotPreview(app, camera, clean, id => view.entity(id) ?? roots.get(id), visibility.withAuthoredVisibility);
+    const preview = createShotPreview(app, displayCamera, clean, id => view.entity(id) ?? roots.get(id), visibility.withAuthoredVisibility);
     const placed = placedAssets(app, {
       add(id, root) { roots.set(id, root); },
       loaded(id, root) {
@@ -202,15 +212,14 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       if (!previousPose.equals(pose)) {
         previousPose.copy(pose);
         web?.invalidate();
-        app.renderNextFrame = true;
+        if (!overlay) app.renderNextFrame = true;
       }
     });
     trackViewportSize(app, element, 2);
     app.start();
     function updateEditorProjection() {
       // The overlay camera projects into the visible crop of the iframe's frame.
-      const halfFov = editorFov * Math.PI / 360;
-      camera.camera!.fov = Math.atan(Math.tan(halfFov) * visibleHeightRatio) * 360 / Math.PI;
+      camera.camera!.fov = croppedWebFov(editorFov, visibleHeightRatio);
     }
     function readCamera(): CameraView {
       const focus = controls.focusPoint.clone();
@@ -233,7 +242,8 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       controls.zoomRange = new Vec2(Math.min(controls.zoomRange.x, pose.distance), Math.max(controls.zoomRange.y, pose.distance));
       controls.focusPoint = new Vec3(...pose.target);
       camera.camera!.farClip = Math.max(camera.camera!.farClip, pose.far ?? 0, pose.distance * 2);
-      app.renderNextFrame = true;
+      if (overlay) web?.invalidate();
+      else app.renderNextFrame = true;
     }
     onCameraReady({
       webViewport: web?.snapshot,
@@ -246,6 +256,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       interacting: () => guides.interacting() || models.interacting(),
       objectControls: models,
       guides(nodes) {
+        web?.showGuideDepth(!!occlusion && nodes.some(node => node.paths.length || node.points.length));
         models.pathEditing(nodes.some(n => n.trajectory === 'character' && n.active && n.interactive));
         guides.update(nodes);
       },
@@ -311,6 +322,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       picker.destroy();
       placed.destroy();
       guides.destroy();
+      occlusion?.destroy();
       view.destroy();
       app.destroy();
     };

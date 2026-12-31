@@ -18,6 +18,8 @@ export interface WebFrame {
   focusIds?: string[];
   /** Request normalized label anchors for the editing viewport. */
   showObjectNames?: true;
+  /** Editor overlay only. Ask for the visible surfaces in front of trajectory guides. */
+  guideDepth?: true;
   /** Only set in the inspector's isolated rendering session. */
   previewObjectId?: string;
 }
@@ -25,6 +27,11 @@ export interface WebFrame {
 export type WebPreviewSize = { width: number; height: number };
 
 const point = z.tuple([z.number(), z.number(), z.number()]);
+const guideDepth = z.strictObject({
+  width: z.int().positive().max(2048), height: z.int().positive().max(2048), samples: z.instanceof(Float32Array)
+}).refine(map => map.width * map.height === map.samples.length);
+/** Top-left origin. Reciprocal of camera-axis depth in metres, zero for empty pixels. */
+export type WebGuideDepth = z.infer<typeof guideDepth>;
 
 export const webReply = z.strictObject({
   version: z.literal(1), session: z.string().min(1), requestId: z.int().nonnegative(),
@@ -34,6 +41,7 @@ export const webReply = z.strictObject({
   previewCamera: z.boolean().optional(),
   previewResize: z.boolean().optional(),
   poseHistory: z.literal(true).optional(),
+  guideDepth: guideDepth.optional().catch(undefined),
   labelAnchors: z.array(z.tuple([z.string().max(128), z.number(), z.number()])).max(4096).optional(),
   previewBox: z.tuple([point, point]).optional(),
   focusWorldBounds: z.tuple([point, point]).optional(),

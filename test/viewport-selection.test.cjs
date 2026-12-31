@@ -88,7 +88,7 @@ test('midpoint insertion only suppresses coincident motion keys on the selected 
   assert.equal(midpointObscures({ clipId: 'a', station: 1 }, midpoint, insert, midpoint), false);
 });
 
-test('camera stations draw as dots until their camera or clip is selected', t => {
+test('the label canvas leaves trajectory dots to the depth-tested pass and paints active station icons', t => {
   const { cameraGuideLabels } = require('../src/renderer/camera/guides/camera-guide-labels.ts');
   const calls = [];
   const ctx = {
@@ -107,7 +107,7 @@ test('camera stations draw as dots until their camera or clip is selected', t =>
   const guide = { colorSlot: 3 };
   const position = { x: 100, y: 80 };
   labels.point(guide, { station: 1 }, position, undefined, true);
-  assert.deepEqual(calls.splice(0), [['dot', 100, 80], ['fill', '#246ba5']]);
+  assert.deepEqual(calls.splice(0), [], 'A second canvas dot would show through foreground geometry');
   for (const state of [{ active: true }, { selected: true }]) {
     labels.point(guide, { station: 1, ...state }, position);
     assert.deepEqual(calls.splice(0), [['icon', '#2a9aea'], ['station', '1']]);
@@ -115,7 +115,7 @@ test('camera stations draw as dots until their camera or clip is selected', t =>
   for (const trajectory of ['character', 'light']) {
     for (const selected of [false, true]) {
       labels.point({ colorSlot: 2, trajectory }, { selected }, position);
-      assert.deepEqual(calls.splice(0), [['dot', 100, 80], ['fill', selected ? '#2a9aea' : '#246ba5']], trajectory);
+      assert.deepEqual(calls.splice(0), [], trajectory);
     }
   }
 });
@@ -650,11 +650,15 @@ test('viewport hover follows the visible target and the latest pointer position'
     }
     const view = { target: [0, 0, 0], distance: 5, yaw: 0, pitch: 0 };
     const base = { id: 'camera', interactive: true, colorSlot: 0, paths: [], points: [], view };
+    const inFrontOfBox = camera.getPosition().clone().mulScalar(0.2).toArray();
     await t.test('camera stations and trajectory points clear pending and existing model hover', () => {
       for (const kind of ['camera', 'light', 'character']) {
         const marker = kind === 'camera' ? { station: 1 } : { label: '1 s' };
-        guides.update([{ ...base, id: kind, trajectory: kind === 'camera' ? undefined : kind,
-          points: [{ id: kind + '/marker', point: [0, 0, 0], ...marker }] }]);
+        const guide = { ...base, id: kind, trajectory: kind === 'camera' ? undefined : kind };
+        guides.update([{ ...guide, points: [{ id: kind + '/marker', point: [0, 0, 0], ...marker }] }]);
+        move(0); flush();
+        assert.equal(outline.enabled, true, `The box in front of the ${kind} marker receives hover`);
+        guides.update([{ ...guide, points: [{ id: kind + '/marker', point: inFrontOfBox, ...marker }] }]);
         pick.mock.resetCalls();
         move(40); flush();
         assert.equal(outline.enabled, true);
@@ -731,7 +735,7 @@ test('viewport hover follows the visible target and the latest pointer position'
 
     await t.test('pressing a committed station during placement hands that drag to the station', () => {
       const calls = [];
-      const station = { id: 'first', station: 1, point: [0, 0, 0], activateOnPress: true,
+      const station = { id: 'first', station: 1, point: inFrontOfBox, activateOnPress: true,
         select: () => calls.push('select'), change: (_point, preview) => calls.push(preview ? 'preview' : 'save') };
       const guide = { ...base, points: [station], context: {}, cancel() {} };
       guides.update([{ ...guide, placement: { points: [station.point],

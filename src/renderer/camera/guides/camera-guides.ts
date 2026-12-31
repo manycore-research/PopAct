@@ -8,6 +8,7 @@ import { contentCorners, subjectBounds } from '../../viewport-controls/subject-b
 import type { ModelLabelActions } from '../../viewport-controls/model-labels';
 import { cameraGuideLabels } from './camera-guide-labels';
 import { cameraGuideVisuals } from './camera-guide-visuals';
+import type { WebGuideOcclusion } from '../../web-scene/web-guide-occlusion';
 import { cameraSurfacePicker } from './camera-surface-pick';
 import { shotPlacementPoint } from '../../../shared/station-placement';
 import { cameraPalette } from '../../../shared/camera-palette';
@@ -56,11 +57,11 @@ export function cameraGuides(
   app: AppBase, editor: Entity, subjects: () => Iterable<Entity>, objectId: (entity: Entity) => string | undefined,
   modelControls: { gizmos: Gizmo[]; clearHover(): void }, modelActions?: ModelLabelActions, visibleSubjects = subjects,
   pageLabels?: { read(): { entity: string; name: string; selected: boolean; x: number; y: number }[];
-    select(id: string): void; show(visible: boolean): void }
+    select(id: string): void; show(visible: boolean): void }, occlusion?: WebGuideOcclusion
 ) {
   const root = new Entity('Camera guides', app);
   app.root.addChild(root);
-  const visuals = cameraGuideVisuals(app, editor, root);
+  const visuals = cameraGuideVisuals(app, editor, root, occlusion);
   const transform = cameraGuideTransform(app, editor);
   const gizmos = [...modelControls.gizmos, ...transform.gizmos];
   const canvas = app.graphicsDevice.canvas as HTMLCanvasElement;
@@ -102,7 +103,7 @@ export function cameraGuides(
     | undefined;
 
   const { project, projectSegment, depth, stationRects, screenRay, pointerRay, hitPoint, hitPath, hit, placementPoint } =
-    cameraGuidePicking(editor, canvas, visuals, ray => pickSurface(ray, visibleSubjects()));
+    cameraGuidePicking(editor, canvas, visuals, ray => pickSurface(ray, visibleSubjects()), occlusion?.hidden);
   let placement: StationPlacement | undefined;
   const input = bindStationPlacementInput(canvas, () => root.enabled ? placement : undefined, placementPoint,
     () => { app.renderNextFrame = true; }, events.signal, e => {

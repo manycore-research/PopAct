@@ -6,11 +6,23 @@ import type { WebObject } from '../../shared/web-scene';
 import type { ObjectPlane } from './web-object-plane';
 import type { CanvasOperation, CanvasRect } from './web-transform-handles';
 
+interface RotationBox {
+  id: string;
+  at: number;
+  revision: number;
+  width: number;
+  height: number;
+  normal: number;
+  winding: number;
+  angle: number;
+  scale: number;
+}
+
 interface Drag {
   pointer: number; project: DisplayedProject; revision: number; at: number; source: WebObject;
   operation: CanvasOperation; startX: number; startY: number; x: number; y: number;
   centerX: number; centerY: number; lastAngle: number; degrees: number;
-  pixels: number; current?: WebObject; plane?: ObjectPlane;
+  pixels: number; rect?: CanvasRect; current?: WebObject; plane?: ObjectPlane;
   waiting?: Promise<void>; abort: AbortController; miss?: boolean; picked?: string; moved: boolean; released: boolean; confirmed: boolean;
 }
 
@@ -84,6 +96,9 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
   const listen = { capture: true, signal: controller.signal };
   let drag: Drag | undefined;
   let saving: Drag | undefined;
+  // Legacy pages expose a screen-aligned bound. Keep the box grabbed by the user
+  // as the reference for subsequent turns at this playhead.
+  let rotationBox: RotationBox | undefined;
   function cancel() {
     if (!drag) return;
     const { pointer, abort } = drag;
@@ -97,9 +112,18 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
     return options.editable() && !scene.generating && !scene.selectedObjectIds && scene.selectedObjectId === d.source.objectId &&
       scene.projectId === d.project.projectId && scene.revision === d.revision && Math.round(options.time()) === d.at;
   }
+  function pendingSave() {
+    if (saving && !valid(saving)) saving = undefined;
+    return saving;
+  }
   function refresh(d: Drag) {
     if (!d.moved || !d.confirmed || d.miss || !valid(d)) return;
     d.current = transformed(d);
+    if (d.current && d.operation === 'rotate' && d.plane && d.rect && !d.source.canvas && !rotationBox) {
+      const { normal, winding } = d.plane;
+      rotationBox = { id: d.source.objectId, at: d.at, revision: d.revision, normal, winding,
+        width: d.rect.width / d.pixels, height: d.rect.height / d.pixels, angle: d.source.rotation[normal], scale: d.source.scale[0] };
+    }
     if (d.current) options.redraw();
   }
   function update(event: PointerEvent, d: Drag) {
@@ -139,7 +163,7 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
     if (drag === d) refresh(d);
   }
   function press(event: PointerEvent, handle?: CanvasOperation) {
-    if (drag || saving || !options.editable() || !event.isPrimary || event.button !== 0 || event.defaultPrevented ||
+    if (drag || pendingSave() || !options.editable() || !event.isPrimary || event.button !== 0 || event.defaultPrevented ||
         event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
     const project = options.project(), id = project.selectedObjectId;
     if (!id || project.generating || project.selectedObjectIds) return;
@@ -149,6 +173,7 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
     const at = Math.round(options.time());
     if (handle === 'rotate' && followsCanvasPath(track, at)) return;
     const rect = options.rect?.(id);
+    if (rotationBox && (rotationBox.id !== id || rotationBox.at !== at || rotationBox.revision !== project.revision)) rotationBox = undefined;
     const x = event.offsetX, y = event.offsetY;
     let hit: Promise<string | undefined> | undefined;
     if (!handle) {
@@ -169,7 +194,7 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
     const centerX = rect && viewport ? viewport.left + rect.left + rect.width / 2 : event.clientX;
     const centerY = rect && viewport ? viewport.top + rect.top + rect.height / 2 : event.clientY;
     const d: Drag = { pointer: event.pointerId, project, revision: project.revision, at, source, operation: handle ?? 'move',
-      startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, centerX, centerY, pixels,
+      startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, centerX, centerY, pixels, rect,
       lastAngle: Math.atan2(event.clientY - centerY, event.clientX - centerX), degrees: 0, moved: false, released: false, confirmed: !hit, abort: new AbortController() };
     drag = d;
     element.setPointerCapture(event.pointerId);
@@ -193,13 +218,27 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
     if (d.waiting) await d.waiting;
     if (drag !== d) return;
     const active = valid(d);
-    if (active && d.current) saving = d;
+    if (active && d.current) {
+      saving = d;
+      if (rotationBox) rotationBox.revision = d.revision + 1;
+    }
     cancel();
     if (!active) return;
     if (d.miss && !d.moved) options.select?.(d.picked ?? null);
     if (!d.current) return;
-    try { await saveDrag(d, d.current); } catch { options.error(); }
-    finally { saving = undefined; options.redraw(); }
+    try {
+      // IPC can complete before React publishes the new project to the viewport.
+      // Keep drawing the release pose until that project replaces the edited revision.
+      await saveDrag(d, d.current);
+    } catch {
+      if (saving === d) {
+        saving = undefined;
+        if (rotationBox) rotationBox.revision = d.revision;
+      }
+      if (controller.signal.aborted) return;
+      options.error();
+      options.redraw();
+    }
   }, listen);
   const finish = (event: PointerEvent) => { if (drag?.pointer === event.pointerId) cancel(); };
   element.addEventListener('pointercancel', finish, listen);
@@ -209,9 +248,22 @@ export function bindCanvasDrag(element: HTMLCanvasElement, options: {
   return {
     press,
     pose() {
-      const d = drag ?? saving;
+      const d = drag ?? pendingSave();
       return d && valid(d) ? d.current : undefined;
     },
-    dispose() { controller.abort(); cancel(); }
+    legacyBox(object: WebObject, at: number, revision: number) {
+      const basis = rotationBox;
+      if (!basis || object.canvas || basis.id !== object.objectId || basis.at !== Math.round(at) || revision > basis.revision) return;
+      const { normal, winding } = basis;
+      const ratio = (options.pageScale?.() ?? 0) * object.scale[0] / basis.scale;
+      return { width: basis.width * ratio, height: basis.height * ratio,
+        rotation: (object.rotation[normal] - basis.angle) * winding };
+    },
+    dispose() {
+      controller.abort();
+      cancel();
+      saving = undefined;
+      rotationBox = undefined;
+    }
   };
 }

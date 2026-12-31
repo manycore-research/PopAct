@@ -74,6 +74,7 @@
 }
 
 .web-transform-handles {
+  outline: 1px solid #38bdf8;
   position: absolute;
   z-index: 2;
   pointer-events: none;
@@ -93,6 +94,7 @@
   touch-action: none;
   user-select: none;
 }
+.web-transform-handles > [hidden] { display: none; }
 .web-transform-handles [data-operation=move] { left: 0; top: 50%; transform: translate(-50%, -50%); cursor: move; }
 .web-transform-handles [data-operation=rotate] { right: 0; top: 0; transform: translate(50%, -65%); cursor: grab; }
 .web-transform-handles [data-operation=scale] { right: 0; bottom: 0; transform: translate(50%, 65%); cursor: nwse-resize; }

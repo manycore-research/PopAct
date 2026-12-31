@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { createPoseSampler } from './pose-sampler';
 import { createContentLayer } from './content-layer';
-import type { WebFrame, WebPreviewSize } from '../shared/web-scene-protocol';
+import { sampleGuideDepth } from './guide-depth';
+import type { WebFrame, WebGuideDepth, WebPreviewSize } from '../shared/web-scene-protocol';
 import type { WebFrameMessage } from '../shared/web-frame-message';
 import type { WebScene } from '../shared/web-scene';
 
@@ -60,6 +61,7 @@ interface ThreeAPI {
   Vector3: new (x: number, y: number, z: number) => ThreeVector;
 }
 interface WebAdapter {
+  guideDepth?(): WebGuideDepth | undefined;
   poseHistory?: boolean;
   target?(id: string, frame: WebFrame): number[] | undefined;
   pick?(x: number, y: number): string | null;
@@ -74,7 +76,8 @@ interface WebAdapter {
 
 // This function is injected before author scripts in an opaque-origin sandbox.
 // Keep all runtime dependencies inside it so the same SDK works offline.
-export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof createContentLayer, makeSampler?: typeof createPoseSampler) {
+export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof createContentLayer, makeSampler?: typeof createPoseSampler,
+  sampleDepth?: typeof sampleGuideDepth) {
   let adapter: WebAdapter | undefined;
   let session = '';
   let tick = -1;
@@ -550,7 +553,18 @@ export function installWebSDK(mode: WebScene['mode'], createLayer?: typeof creat
         const preview = frame.previewObjectId && {
           previewType: content?.content?.type ?? previewType(frame.previewObjectId), previewCamera: !!content || !!cameraBinding
         };
-        send(id, 'frame.ready', { ...preview, ...focus, ...(labelAnchors && { labelAnchors }), ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
+        let guideDepth: WebGuideDepth | undefined;
+        if (frame.guideDepth && frame.camera === 'studio' && frame.view) {
+          guideDepth = adapter?.guideDepth?.();
+          if (!guideDepth) {
+            const pickObject = adapter?.pick?.bind(adapter) ?? pick;
+            const objectBounds = adapter?.bounds?.bind(adapter) ?? bounds;
+            if (pickObject && objectBounds) {
+              guideDepth = sampleDepth?.(frame, innerWidth, innerHeight, objectBounds, pickObject);
+            }
+          }
+        }
+        send(id, 'frame.ready', { ...preview, ...focus, ...(guideDepth && { guideDepth }), ...(labelAnchors && { labelAnchors }), ...(rect && { bounds: rect }), ...(box && { previewBox: box }) });
       }
     } catch (error) {
       send(id, 'scene.error', { message: errorText(error) });
@@ -564,7 +578,7 @@ export function webDocument(source: string, mode: WebScene['mode']) {
   samplerScript ??= readFileSync(join(__dirname, '../runtime/web-pose-sampler.js'), 'utf8');
   const script = '<script>(()=>{' + samplerScript.replace(/<\/script/gi, '<\\/script') + '\n;(' +
     installWebSDK.toString() + ')(' + JSON.stringify(mode) + ',' + createContentLayer.toString() +
-    ',createWebPoseSampler)})()</script>';
+    ',createWebPoseSampler,' + sampleGuideDepth.toString() + ')})()</script>';
   const resources = source.match(/<script type="application\/json" id="popact-resources">[^<]*<\/script>$/)?.[0] ?? '';
   const body = resources ? source.slice(0, -resources.length) : source;
   const doctype = body.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? '';
