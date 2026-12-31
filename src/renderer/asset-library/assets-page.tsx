@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PlusIcon } from 'lucide-react';
 import { Empty } from '../components/ui/empty';
 import { changeStoredAsset, storedAssets, subscribeAssets } from './asset-storage';
 import { AssetCard } from './asset-card';
-import type { GeneratingAsset } from '../../shared/model-library';
+import type { GeneratingAsset, ModelLibraryImportResult } from '../../shared/model-library';
 import { canHideGeneration, GeneratingAssetCard } from './generating-asset-card';
 import { readPreference, savePreference } from '../lib/preferences';
 import { acceptedFiles, assetFormatLabel, modelFormatFromFilename, maxAssetBytes, maxAssetMiB, type AssetFormat, type LibraryAsset } from './asset-library';
@@ -17,6 +18,13 @@ import { useCardClock } from '../lib/use-card-clock';
 
 type Card = { key: string; time: number } & ({ kind: 'asset'; asset: LibraryAsset } | { kind: 'task'; task: GeneratingAsset });
 type Status = 'assets.sizeLimit' | 'assets.invalidFile' | 'assets.importingModel' | 'assets.catalogSaveFailed' | 'assets.unsupportedFormat';
+const importStatuses: Record<ModelLibraryImportResult, Status | null> = {
+  imported: null,
+  cancelled: null,
+  fileTooLarge: 'assets.sizeLimit',
+  invalidFile: 'assets.invalidFile',
+  failed: 'assets.catalogSaveFailed'
+};
 const formats: (AssetFormat | 'assets.all')[] = ['assets.all', 'Mesh', '3DGS', 'Light', 'Studio'];
 const emptyTitles = {
   'assets.all': 'assets.emptyLocal',
@@ -97,6 +105,23 @@ export default function AssetsPage() {
     setHidden(previous => new Set(previous).add(id));
   }
 
+  async function importModel() {
+    setImporting(true);
+    setStatus('assets.importingModel');
+    try {
+      const result = await window.studio.importModelToLibrary();
+      if (result === 'imported') {
+        setFormat('assets.all');
+        setSearch('');
+      }
+      setStatus(importStatuses[result]);
+    } catch {
+      setStatus('assets.catalogSaveFailed');
+    } finally {
+      setImporting(false);
+    }
+  }
+
   function chooseFile(asset: LibraryAsset) {
     repair.current = asset;
     fileInput.current?.click();
@@ -142,6 +167,8 @@ export default function AssetsPage() {
       if (next) setFormat(next);
     }}>
       <WorkspacePageHeader title={t('navigation.assets')} description={t('assets.libraryDescription')}
+        actions={!selectedIds && <Button className="shrink-0" disabled={loading || loadFailed || importing}
+          onClick={() => void importModel()}><PlusIcon />{t('projects.importModel')}</Button>}
         listActions={batchActions}
         search={{ label: t('assets.search'), value: search, onChange: setSearch }}>
         <WorkspaceTabs label={t('assets.format')} options={formats.map(option => ({
@@ -167,7 +194,7 @@ export default function AssetsPage() {
                 onRelink={() => chooseFile(card.asset)} onDelete={() => void deleteAsset(card.asset.id)} />)}
           </ul> : <Empty title={t(query ? 'assets.noResults' : emptyTitles[format])}>
             {format === 'assets.all' && !query && <p className="text-sm text-muted-foreground">{t('assets.emptyLocalHint', {
-              save: t('assets.saveSelection')
+              importModel: t('projects.importModel'), save: t('assets.saveSelection')
             })}</p>}
             {scenePreset && !query && <p className="text-sm text-muted-foreground">{t(format === 'Light' ? 'assets.saveLightHint' : 'assets.saveStudioModelHint', {
               action: t('assets.saveSelection')

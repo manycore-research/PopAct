@@ -49,6 +49,7 @@ const studio: import('../shared/project').StudioBridge = {
   saveGenerationProfiles: batch => ipcRenderer.invoke('studio:save-generation-profiles', batch),
   readModelAsset: request => ipcRenderer.invoke('studio:read-model-asset', request),
   readProjectResource: (projectId, resourceId) => ipcRenderer.invoke('studio:read-project-resource', projectId, resourceId),
+  importModelToLibrary: () => ipcRenderer.invoke('studio:import-model-to-library'),
   listGeneratingAssets: () => ipcRenderer.invoke('studio:list-generating-assets'),
   retryAssetDownload: taskId => ipcRenderer.invoke('studio:retry-asset-download', taskId),
   onGeneratingAssetsChanged: listener => {

@@ -46,7 +46,7 @@ export default {
   "assets.saveLightHint": "장면에서 조명을 선택한 후 이름 옆 메뉴에서 ‘{action}’ 항목을 선택하세요.",
   "assets.saveStudioModelHint": "장면에서 동작, 포즈 또는 효과가 있는 모델을 선택한 후 이름 옆 메뉴에서 ‘{action}’ 항목을 선택하세요.",
   "assets.emptyLocal": "아직 로컬 에셋이 없습니다.",
-  "assets.emptyLocalHint": "프로젝트에 로컬 GLB를 가져오거나 프로젝트에서 모델이나 조명을 선택한 후 “{save}”을 누르세요.",
+  "assets.emptyLocalHint": "“{importModel}”을 눌러 로컬 GLB를 추가하거나 프로젝트에서 모델이나 조명을 선택한 후 “{save}”을 누르세요.",
   "assets.loading": "에셋을 불러오는 중…",
   "assets.libraryLoadFailed": "에셋 목록을 불러올 수 없습니다.",
   "assets.meshFormat": "메시",

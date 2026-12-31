@@ -409,11 +409,13 @@ async function launch() {
     if (!studioWindow.isDestroyed() && !studioWindow.webContents.isDestroyed())
       studioWindow.webContents.send('studio:project-summary-changed', summary);
   });
-  handle('import-into-project', (request: ProjectImportRequest) => importIntoProject(workspace, library, async extension => {
+  async function pickImportFile(extension: 'json' | 'glb') {
     const { canceled, filePaths } = await dialog.showOpenDialog(studioWindow, { properties: ['openFile'],
       filters: [{ name: extension.toUpperCase(), extensions: [extension] }] });
     return canceled ? undefined : filePaths[0];
-  }, request));
+  }
+  handle('import-model-to-library', () => library.importFromPicker(() => pickImportFile('glb')));
+  handle('import-into-project', (request: ProjectImportRequest) => importIntoProject(workspace, library, pickImportFile, request));
   handle('show-project-menu', ({ projectId, labels, importsEnabled, x, y }: ProjectMenuOptions) => {
     if (!workspace.isDisplayed(projectId)) return;
     const item = (action: ProjectMenuAction, enabled = true) => ({

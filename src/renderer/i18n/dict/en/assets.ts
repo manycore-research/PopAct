@@ -44,7 +44,7 @@ export default {
   "assets.saveLightHint": "Select a light in the scene, open the menu beside its name, and choose “{action}”.",
   "assets.saveStudioModelHint": "Select a model with actions, poses, or effects in the scene, open the menu beside its name, and choose “{action}”.",
   "assets.emptyLocal": "No local assets yet.",
-  "assets.emptyLocalHint": "Import a local GLB into a project, or select a model or light in the project and click “{save}”.",
+  "assets.emptyLocalHint": "Click “{importModel}” to add a local GLB, or select a model or light in a project and click “{save}”.",
   "assets.loading": "Loading assets…",
   "assets.libraryLoadFailed": "Could not load the asset library.",
   "assets.meshFormat": "Mesh",

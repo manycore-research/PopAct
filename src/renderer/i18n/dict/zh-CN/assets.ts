@@ -44,7 +44,7 @@ export default {
   "assets.saveLightHint": "在场景中选中灯光，点击灯光名称旁的下拉箭头，选择「{action}」。",
   "assets.saveStudioModelHint": "在场景中选中带动作、姿势或特效的模型，点击模型名称旁的下拉箭头，选择「{action}」。",
   "assets.emptyLocal": "还没有本地资产。",
-  "assets.emptyLocalHint": "在项目中导入本地 GLB，或选中模型、灯光后点击「{save}」。",
+  "assets.emptyLocalHint": "点击「{importModel}」添加本地 GLB，或在项目中选中模型、灯光后点击「{save}」。",
   "assets.loading": "正在加载资产…",
   "assets.libraryLoadFailed": "无法读取资产列表。",
   "assets.meshFormat": "网格模型",

@@ -46,7 +46,7 @@ export default {
   "assets.saveLightHint": "シーンでライトを選び、ライト名の横のメニューから「{action}」を選択してください。",
   "assets.saveStudioModelHint": "シーンでアクション、ポーズ、エフェクトのいずれかを持つモデルを選び、モデル名の横のメニューから「{action}」を選択してください。",
   "assets.emptyLocal": "ローカルアセットはまだありません。",
-  "assets.emptyLocalHint": "プロジェクトにローカルの GLB を読み込むか、プロジェクトでモデルやライトを選び「{save}」をクリックしてください。",
+  "assets.emptyLocalHint": "「{importModel}」をクリックしてローカルの GLB を追加するか、プロジェクトでモデルやライトを選び「{save}」をクリックしてください。",
   "assets.loading": "アセットを読み込み中…",
   "assets.libraryLoadFailed": "アセット一覧を読み込めません。",
   "assets.meshFormat": "メッシュ",

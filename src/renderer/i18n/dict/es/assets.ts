@@ -46,7 +46,7 @@ export default {
   "assets.saveLightHint": "Selecciona una luz en la escena, abre el menú junto a su nombre y elige «{action}».",
   "assets.saveStudioModelHint": "Selecciona un modelo con acciones, poses o efectos en la escena, abre el menú junto a su nombre y elige «{action}».",
   "assets.emptyLocal": "Aún no hay recursos locales.",
-  "assets.emptyLocalHint": "Importa un GLB local en un proyecto o selecciona un modelo o una luz en el proyecto y haz clic en «{save}».",
+  "assets.emptyLocalHint": "Haz clic en «{importModel}» para añadir un GLB local, o selecciona un modelo o una luz en un proyecto y haz clic en «{save}».",
   "assets.loading": "Cargando recursos…",
   "assets.libraryLoadFailed": "No se pudo cargar la biblioteca de recursos.",
   "assets.meshFormat": "Malla",
