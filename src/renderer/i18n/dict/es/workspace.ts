@@ -741,6 +741,7 @@ export default {
   "preview.exitFraming": "Salir del encuadre",
   "preview.framingHelp": "En pausa, usa W / S para avanzar y retroceder, A / D para moverte a los lados y Q / E para subir y bajar. Arrastra con el botón izquierdo para orientar la cámara, con el derecho para desplazarla y usa la rueda para acercar o alejar. Al terminar el ajuste, se guarda un fotograma clave.",
   "preview.minimize": "Minimizar vista previa",
+  "preview.aspectValue": "Proporción",
   "preview.aspect": "Relación de aspecto",
   "preview.captureFrame": "Capturar fotograma actual",
   "preview.viewMode": "Modo de vista previa",
