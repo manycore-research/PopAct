@@ -241,11 +241,31 @@ export const cinematography = sequenceEdit.superRefine(({ cameras, shots }, ctx)
       ctx.addIssue({ code: 'custom', message: 'Connected transitions require matching shot aspects.' });
   }
 });
+const axes = z.strictObject({
+  x: z.number().finite().optional(),
+  y: z.number().finite().optional(),
+  z: z.number().finite().optional()
+}).refine(v => v.x !== undefined || v.y !== undefined || v.z !== undefined, 'Provide at least one axis.');
+
+export const objectKeyChanges = z.array(z.strictObject({
+  objectId: id,
+  timeMs: z.number().int().nonnegative(),
+  segmentId: id.optional(),
+  position: axes.optional(),
+  positionDelta: axes.optional()
+}).refine(v => !!v.position !== !!v.positionDelta, 'Provide either position or positionDelta.'))
+  .min(1).max(256).describe('Patch existing root position keys at exact project times in world metres (Y up). Set position or add positionDelta on named axes only. Supply segmentId on segmented tracks. Send separately from timeline replacements.');
+
 export const updateScene = z.strictObject({
   areas: sceneAreas.optional().describe('Complete native scene area list. Assign areaId to root objects. Children inherit the root area.'),
+  objectKeyChanges: objectKeyChanges.optional(),
   webChanges: webChanges.optional(),
   addWebObjects: addWebObjects.optional(),
   projectId,
+  verifyMotion: z.strictObject({
+    timeMs: z.number().int().nonnegative(),
+    objectIds: z.array(z.string().min(1)).max(12).optional()
+  }).optional().describe('Compare before/after camera and listed root pivots on 24/30 fps export grids. Supply reference time in ms.'),
   cinematography: sequenceEdit.optional(),
   cameraPlans: z.array(cameraPlan).min(1).max(256).optional().describe('Run the bundled PopAct camera template planner for the named keyframe shots in cinematography. Supply the subject object ID and motions; use Z-up world coordinates for template controls.'),
   autoPaceShotIds: z.array(id).min(1).max(256).optional().describe('Assign station times by travelled distance for these new camera shots in cinematography. Use only when station timing is delegated.'),

@@ -377,6 +377,7 @@ function stationComponents() {
     if (id === '../i18n/language') return { useLanguage: () => ({ t: (key, args) => labels[key] ?? args.seconds + 's' }) };
     if (id === './viewport-tooltip') return { ViewportTooltip: ({ children }) => children };
     if (id === './viewport-panel-grip') return { ViewportPanelGrip: () => React.createElement('span', { 'data-test-grip': true }) };
+    if (id === '../../shared/timeline-time') return require('../dist/node/shared/timeline-time');
     if (id === './viewport-panel-position') return require('../src/renderer/viewport-controls/viewport-panel-position.ts');
     return require(id);
   };
@@ -397,7 +398,7 @@ test('the station label and the eligible extension buttons render for single, fi
       assert.match(button, /aria-disabled="true"/);
       assert.doesNotMatch(button, /\sdisabled[\s=>]/, 'blocked buttons must receive clicks to explain the restriction');
     }
-    assert.match(html, /拍摄 1\.5s/);
+    assert.match(html, /拍摄 0:01\.50/);
     assert.match(html, /data-draggable-viewport-panel="true".*data-test-grip="true"/);
     assert.equal(html.includes('aria-label="向前延长镜头"'), first);
     assert.equal(html.includes('aria-label="向后延长镜头"'), last);

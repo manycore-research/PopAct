@@ -23,6 +23,7 @@ export interface PreviewTile {
   onFrame?(): void;
 }
 export interface CameraPort {
+  noteSurface?: import('./note-surface').NoteSurface;
   inspectObject?(id: string, canvas: HTMLCanvasElement, failed: (value: boolean) => void, setType: (kind: string) => void): {
     update(pose: ObjectPreviewPose): void;
     dispose(): void;
@@ -30,17 +31,23 @@ export interface CameraPort {
   webViewport?(): NonNullable<import('../../shared/project').EditorSnapshot['webViewport']>;
   pickModelAsync?(clientX: number, clientY: number): Promise<string | undefined>;
   interacting?(): boolean;
+  centerFocus?(view: CameraView): { id?: string; point: Vector3 } | undefined;
+  pickGaze?(clientX: number, clientY: number, anchor: Vector3): { id?: string; point: Vector3 };
   pickModel?(clientX: number, clientY: number): string | undefined;
+  shotMask?(view: ShootingView, aspect: number, parts?: string[], maxEdge?: number): import('./shot-picker').ShotMask | undefined;
+  shotPivot?(view: ShootingView, aspect: number, point: { x: number; y: number }, ignoreSelection?: boolean): Vector3 | undefined;
+  pickShot(view: ShootingView, aspect: number, point: { x: number; y: number }): import('../agents/agent-references').ReferenceTarget | undefined;
   referenceParts: ReturnType<typeof import('../viewport/placed-assets').placedAssets>['referenceParts'];
   pickReference(target: Element, x: number, y: number, explicit: boolean): import('../agents/agent-references').ReferenceTarget | null | undefined;
-  objectControls?: Pick<ReturnType<typeof import('../viewport-controls/object-controls').objectControls>, 'highlightReference' | 'configure' | 'focus' | 'ground' | 'setToolbar' | 'moveToolbar'>;
+  objectControls?: Pick<ReturnType<typeof import('../viewport-controls/object-controls').objectControls>, 'hideInPreview' | 'highlightReference' | 'configure' | 'focus' | 'ground' | 'setToolbar' | 'moveToolbar'>;
   capturePreview?(canvas: HTMLCanvasElement): string;
   animate(frames: import('../../shared/object-animation').ObjectFrame[], timeMs: number, showEditor?: boolean,
     draftTracks?: import('../../shared/object-animation').ObjectTrack[]): void;
   guides(nodes: CameraGuide[]): void;
   updateGuideViews(cameras: GuideCameraView[]): void;
+  zoomBounds?(): [number, number];
   read(): CameraView;
-  contentPoints(): Vector3[];
+  contentPoints(scope?: 'objects' | 'boxZoom'): Vector3[];
   setEditorHidden?(ids: ReadonlySet<string>): void;
   hoverObject?(id?: string): void;
   setInspectionObject?(id?: string): void;
@@ -49,8 +56,8 @@ export interface CameraPort {
   objectFront?(id: string, local: Vector3): Vector3 | undefined;
   objectPoints?(id: string): Vector3[];
   previewSoftbox?(id: string, position?: Vector3): void;
-  showLightModels?(visible: boolean): void;
-  showNames(visible: boolean): void;
+  showLightModels?(visible: boolean, only?: string[]): void;
+  showNames(visible: boolean, keepSelected?: boolean): void;
   onOrientationChange(listener: () => void): () => void;
   captureReady(): boolean;
   exportPng(projectId: string, revision: number, view?: ShootingView, frame?: VideoFrameRequest): ViewportCaptureResult | undefined;
@@ -99,6 +106,31 @@ export function withShotPose<T>(app: AppBase, camera: Entity, view: ShootingView
     lens.farClip = far; lens.nearClip = near; lens.fov = fov;
     if (offset) lens.projectionOffset = offset;
     if (redrawEditor) app.renderNextFrame = true;
+  }
+}
+
+// Project the normalized image point through the same lens used by drawPreview.
+// The editor canvas can have a different aspect ratio from the delivered frame.
+export function pickShotReference<T>(app: AppBase, camera: Entity, pick: (x: number, y: number, distance: number, ignoreSelection?: boolean) => T) {
+  return (view: ShootingView, aspect: number, point: { x: number; y: number }, ignoreSelection?: boolean) => {
+    const canvas = app.graphicsDevice.canvas as HTMLCanvasElement;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    return withShotLens(app, camera, view, aspect, () =>
+      pick(Math.min(width - 1, point.x * width), Math.min(height - 1, point.y * height), view.distance, ignoreSelection));
+  };
+}
+
+export function withShotLens<T>(app: AppBase, camera: Entity, view: ShootingView, aspect: number, sample: () => T) {
+  const lens = camera.camera!;
+  const mode = lens.aspectRatioMode, ratio = lens.aspectRatio;
+  try {
+    lens.aspectRatioMode = ASPECT_MANUAL;
+    lens.aspectRatio = aspect;
+    return withShotPose(app, camera, view, sample);
+  } finally {
+    lens.aspectRatio = ratio;
+    lens.aspectRatioMode = mode;
   }
 }
 

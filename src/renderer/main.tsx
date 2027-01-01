@@ -2,6 +2,8 @@ import type { PageRequest } from '../shared/navigation';
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeLanguage, prefetchLanguages } from './i18n/locale';
+import { agentSetupKey, readPreference } from './lib/preferences';
+import { AgentSetupLoading } from './home/setup-steps';
 import { legacyGenerationSettings } from './api-settings/plugin-settings';
 import { settingsKey } from './api-settings/public-services';
 import { Spinner } from './components/ui/spinner';
@@ -35,8 +37,9 @@ function startEditor() {
   void initializeLanguage().then(() => {
     const root = createRoot(document.getElementById('root')!);
     function render(request?: PageRequest) {
+      const showSetup = !request && !readPreference(agentSetupKey);
       root.render(
-          <Suspense fallback={<main aria-busy="true" className="col-span-full grid place-items-center"><Spinner /></main>}>
+          <Suspense fallback={showSetup ? <AgentSetupLoading /> : <main aria-busy="true" className="col-span-full grid place-items-center"><Spinner /></main>}>
             <App requestedPage={request} />
           </Suspense>
       );

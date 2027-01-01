@@ -52,3 +52,14 @@ test('client identity uses MCP metadata and an explicit host override', () => {
   assert.equal(agentDisplayName({ name: 'generic' }, 'workbuddy'), 'WorkBuddy');
   assert.equal(agentDisplayName({ name: 'agent-42', title: 'My Studio Agent' }), 'My Studio Agent');
 });
+
+test('connection updates publish immediately without broadcasting duplicate heartbeats', () => {
+  const updates = [];
+  const agents = new AgentConnections(() => 1, undefined, items => updates.push(items));
+  const session = { name: 'Codex', sessionId: '1', online: true };
+  agents.connecting('Codex');
+  agents.report(session);
+  agents.report(session);
+  agents.report({ ...session, online: false });
+  assert.deepEqual(updates.map(items => items[0].state), ['connecting', 'connected', 'disconnected']);
+});

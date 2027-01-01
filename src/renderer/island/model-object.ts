@@ -151,6 +151,7 @@ export function buildParts(app: AppBase, parts: ModelPart[], articulated: boolea
     root,
     get decalsReady() { return decals.every(decal => decal.ready); },
     part: (key: string) => partsByKey.get(key),
+    batchRanges: (instance: MeshInstance) => batchParts.get(instance),
     partAt(instance: MeshInstance, index?: number) {
       const ranges = batchParts.get(instance);
       if (!ranges) return surfaceKeys.get(instance.node);

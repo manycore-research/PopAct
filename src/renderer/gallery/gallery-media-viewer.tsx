@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import { X } from 'lucide-react';
 import type { GalleryItem } from '../../shared/frame-render';
+import { Toast } from '../components/ui/toast';
 import { Button } from '../components/ui/button';
 import { DialogClose, DialogContent, DialogTitle } from '../components/ui/dialog';
 import { handleGalleryVideoSpace } from './gallery-video-playback';
@@ -201,7 +202,9 @@ function MediaCanvas({ media, onClose, videoRef }: { media: PreviewMedia; onClos
           className="absolute max-w-none cursor-grab select-none active:cursor-grabbing"
           onLoad={({ currentTarget }) => setAspect(currentTarget.naturalWidth / currentTarget.naturalHeight)}
           onError={() => setFailed(true)} />}
-    {fullscreenFailed && <span role="alert" className="absolute bottom-4">{t('gallery.fullscreenFailed')}</span>}
+    {fullscreenFailed && <div className="absolute inset-x-4 top-4 flex justify-center">
+      <Toast role="alert" onClose={() => setFullscreenFailed(false)}>{t('gallery.fullscreenFailed')}</Toast>
+    </div>}
   </div>;
 }
 

@@ -11,6 +11,10 @@ Export PopAct stills with `export_viewport` and videos with `export_timeline`. L
 
 In PopAct, use `list_skills` and `get_skill` to read `studio-scene-build`. Read `studio-camera-motion` when moving from layout to camera authoring. Set the project's delivery aspect before framing. Read the actual object IDs and timeline with `get_active_scene`, then merge and save cameras, shots, and animation through `update_scene.cinematography`. Check the output with `preview_timeline`, `export_viewport`, and `export_timeline`. Use `export_project_file` to deliver the editable PopAct project.
 
+## Saved annotations
+
+For saved PopAct annotations, follow `studio-annotation-review` via `get_skill` unless already following it. If unavailable, stop before editing and ask the user to enable it.
+
 ## Choose a production route before building
 
 Start with the requested deliverables and available assets. For a simple brief, choose an idea around the selling point and proceed with scene and camera planning. Default to 15 seconds. Ask only when a missing asset or conflicting requirement affects delivery. Choose the production environment independently from the production route.
@@ -82,6 +86,8 @@ Use the main action to time the camera arrival, lighting emphasis, and color cha
 In the same storyboard, record the trigger, actual frame, camera arrival, and when the highlight or supporting effect peaks and settles. Verify the selling point is visible at the actual event frame, then author animation, camera movement, and lighting on the same project timeline. If the event moves, recompute dependent keyframes and check fixed cuts and adjacent shots. Read [production handoff](references/hard-tech/production-handoff.md) to coordinate skills and production order.
 
 Use `studio-scene-build` when a scene is needed. Route A variants share a project. Reuse available geometry, materials, and object bindings, then light for the selected shot and material. Use a separate grayscale previs project for Route B. Give moving parts real pivots, local axes, travel limits, and supported feedback. Reuse lights, cameras, and animation where appropriate, restoring the starting state for each version.
+
+In PopAct, map storyboard beats to ordered shots on one timeline shared by all cameras. Check that new shot intervals do not overlap and that product actions still land at the intended cuts.
 
 After layout, hand off the actual subject, focus point, local axis, key reveal, closest framing, and available shooting angles to `studio-camera-motion`. Bind storyboard entries to PopAct scene object IDs or record the Blender handoff with `motion_handoff.store`. Save closed transforms, mating objects, and key contacts for parts that separate. Author cameras against the same storyboard, project, and animation ranges, then read back the timeline.
 

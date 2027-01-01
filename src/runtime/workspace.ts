@@ -1,4 +1,9 @@
 import { hierarchyError } from '../shared/object-hierarchy';
+import { copiedReview, noteImages, NoteRecovery } from './note-images';
+import { motionImpact } from './motion-impact';
+import { z } from 'zod';
+import { nextSelection, type ObjectTarget, type SelectionMode } from '../shared/object-selection';
+import { nextShotNotes, type NoteImage } from '../shared/shot-notes';
 import { softboxTimeRange } from '../shared/softbox-motion';
 import type { BuildOutcome, BuildProgress, SceneBuildTask } from '../shared/scene-build';
 import { objectTimelineEnd } from '../shared/object-animation';
@@ -29,6 +34,9 @@ export { StudioError } from './workspace-edit';
 
 interface GenerationLease { taskId: string; timer: NodeJS.Timeout; automatic: boolean }
 function publicScene({ editReceipts, ...scene }: StoredProject): StudioProject { return scene; }
+
+const targetsInput = z.array(z.strictObject({ objectId: z.string().min(1), part: z.string().min(1).optional() })).max(256);
+const selectionMode = z.enum(['replace', 'toggle', 'pick']);
 
 const historyLimit = 20;
 
@@ -99,7 +107,11 @@ export class Workspace {
   private requestedView?: DisplayedProject['requestedView'];
   private requestedTimeline?: DisplayedProject['requestedTimeline'];
   private selectedMaterial?: DisplayedProject['selectedMaterial'];
-  private selection: string[] = [];
+  private targets: ObjectTarget[] = [];
+  // Mixed part selections must never become a transform command on their owners.
+  private get selection() {
+    return this.targets.some(t => t.part) ? [] : this.targets.map(t => t.objectId);
+  }
   private objectSelectionSequence = 0;
   private timelineSelectionId?: string;
   private get selectedObjectId() { return this.selection.at(-1); }
@@ -331,6 +343,7 @@ export class Workspace {
       if (expectedRevision !== undefined && file.summary.revision !== expectedRevision)
         throw new StudioError('revision_conflict', 'Read the project revision again before deleting.');
       await unlink(file.path);
+      await this.noteImages(id).clear().catch(() => {});
       await this.unopenedScenes.set(id, false);
       await this.summaryCache.remove(file.path);
       this.files.delete(id);
@@ -381,7 +394,7 @@ export class Workspace {
       if (!scene || scene.projectId !== id || scene.revision !== revision)
         throw new StudioError('revision_conflict', 'Read the active scene again before exporting.');
       const source = buildId ? this.files.get(id)!.path : this.projectResourceSource(id);
-      await writeProjectPackage(publicScene(scene), source, destination);
+      await writeProjectPackage(publicScene(scene), source, destination, this.noteImages(id));
       return destination;
     });
   }
@@ -488,14 +501,21 @@ export class Workspace {
       if (!this.current || this.current.projectId !== id) throw new StudioError('project_conflict', 'The active project changed.');
       if (typeof suffix !== 'string' || !suffix.trim() || suffix.length > 40) throw new StudioError('invalid_input', 'Invalid copy suffix.');
       const source = this.current;
-      const project = { ...publicScene(source), projectId: randomUUID(), name: source.name + ' ' + suffix.trim(), revision: 0 };
+      const project = { ...publicScene(source), projectId: randomUUID(), name: source.name + ' ' + suffix.trim(), ...copiedReview(source) };
       const path = join(this.directory, project.projectId + '.json');
       const resources = project.assetResources ?? [];
       await copyProjectGlbs(this.projectResourceSource(id), path, resources);
       let file: Stats;
       try {
+        const images = this.noteImages(id);
+        const target = this.noteImages(project.projectId);
+        for (const [i, note] of (source.shotNotes?.items ?? []).entries()) {
+          const bytes = await images.readBytes(note);
+          if (bytes) await target.restore(project.shotNotes!.items[i], bytes);
+        }
         file = await this.projectFiles.save(path, project);
       } catch (error) {
+        await this.noteImages(project.projectId).clear();
         if (resources.length || project.webScene) await removeProjectResources(path);
         throw error;
       }
@@ -519,6 +539,7 @@ export class Workspace {
     if (this.generation.has(scene.projectId)) scene.generating = true;
     if (this.requestedCameraSelection) Object.assign(scene, { requestedCameraSelection: this.requestedCameraSelection });
     if (this.timelineSelectionId && (this.selectedObjectId || this.requestedCameraSelection?.id)) scene.timelineSelectionId = this.timelineSelectionId;
+    if (this.targets.some(t => t.part)) scene.selectedTargets = this.targets.map(t => ({ ...t }));
     if (this.selectedMaterial) scene.selectedMaterial = { ...this.selectedMaterial };
     if (this.selection.length > 1) scene.selectedObjectIds = [...this.selection];
     if (this.selectedObjectId) Object.assign(scene, { selectedObjectId: this.selectedObjectId, objectSelectionSequence: this.objectSelectionSequence });
@@ -593,7 +614,7 @@ export class Workspace {
       this.assertEditable(id);
       if (!hasSceneCamera(this.current, cameraId))
         throw new StudioError('unknown_camera', 'Unknown camera: ' + cameraId);
-      this.selection = [];
+      this.targets = [];
       this.selectedMaterial = undefined;
       this.timelineSelectionId = timelineSelectionId;
       this.requestedCameraSelection = { id: cameraId, sequence: ++this.viewSequence };
@@ -602,23 +623,41 @@ export class Workspace {
   }
 
   select(id: string, objectId: string | null, fromEditor = false, toggle = false, materialPart?: string, timelineSelectionId?: string) {
+    if (materialPart !== undefined && (!objectId || toggle))
+      return Promise.reject(new StudioError('invalid_input', 'Select an existing material part.'));
+    return this.applyTargets(id, objectId ? [{ objectId, ...(materialPart !== undefined && { part: materialPart }) }] : [],
+      toggle ? 'toggle' : 'replace', fromEditor, timelineSelectionId, materialPart !== undefined);
+  }
+
+  selectTargets(id: string, input: unknown, mode: unknown) {
+    return this.applyTargets(id, targetsInput.parse(input), selectionMode.parse(mode), true);
+  }
+
+  private applyTargets(id: string, incoming: ObjectTarget[], mode: SelectionMode, fromEditor: boolean,
+    timelineSelectionId?: string, materialRequired = false) {
     return this.run(async () => {
       if (fromEditor) this.assertEditable(id);
-      const objects = this.current && selectableObjects(this.current);
-      if (this.current?.projectId !== id || (objectId !== null && !objects))
+      const scene = this.current;
+      if (!scene || scene.projectId !== id)
         throw new StudioError('project_conflict', 'The active project changed.');
-      if (objectId !== null && !objects?.some(object => object.objectId === objectId))
-        throw new StudioError('unknown_object', 'Unknown object: ' + objectId);
-      const material = materialPart !== undefined && objectId && !toggle
-        ? await this.resolveMaterial(this.current, { objectId, part: materialPart }) : undefined;
-      if (materialPart !== undefined && !material)
+      const objects = new Set(selectableObjects(scene).map(item => item.objectId));
+      const lights = new Set(scene.modeling?.softboxes?.map(box => box.objectId));
+      const next = nextSelection(this.targets, incoming, mode, owner => lights.has(owner));
+      if (next.length > 256 || (next.length > 1 && next.some(t => lights.has(t.objectId))))
+        throw new StudioError('invalid_input', 'Select up to 256 objects or one light.');
+      const seen = new Set<string>();
+      for (const target of next) {
+        if (!objects.has(target.objectId)) throw new StudioError('unknown_object', 'Unknown object: ' + target.objectId);
+        const key = JSON.stringify([target.objectId, target.part]);
+        if (seen.has(key)) throw new StudioError('invalid_input', 'Duplicate target.');
+        seen.add(key);
+      }
+      const first = next[0];
+      const material = next.length === 1 && first.part
+        ? await this.resolveMaterial(scene, { objectId: first.objectId, part: first.part }) : undefined;
+      if (materialRequired && !material)
         throw new StudioError('invalid_input', 'Select an existing material part.');
-      const light = (id: string) => this.current?.modeling?.softboxes?.some(box => box.objectId === id);
-      if (toggle && objectId && !light(objectId) && !this.selection.some(light)) {
-        const next = this.selection.includes(objectId) ? this.selection.filter(id => id !== objectId) : [...this.selection, objectId];
-        if (next.length > 256) throw new StudioError('invalid_input', 'Select at most 256 objects per edit.');
-        this.selection = next;
-      } else this.selection = objectId && !material ? [objectId] : [];
+      this.targets = next;
       this.selectedMaterial = material;
       this.timelineSelectionId = timelineSelectionId;
       this.requestedCameraSelection = this.selection.length ? undefined : { id: null, sequence: ++this.viewSequence };
@@ -699,7 +738,7 @@ export class Workspace {
     const history = this.tabHistory.get(id);
     this.tabHistory.delete(id);
     this.requestedView = undefined;
-    this.selection = [];
+    this.targets = [];
     this.timelineSelectionId = undefined;
     this.selectedMaterial = undefined;
     this.requestedTimeline = undefined;
@@ -719,6 +758,32 @@ export class Workspace {
     const scene = this.displayed()!;
     this.changed(scene, undefined, tabKey, !present);
     return scene;
+  }
+
+  // Review metadata has its own optimistic version. It does not edit the scene or reset playback/history.
+  private readonly noteRecovery = new NoteRecovery();
+  noteImages(id: string) {
+    return noteImages(this.directory, id);
+  }
+
+  saveShotNotes(id: string, revision: number, version: number, items: unknown, image?: NoteImage, replay = false) {
+    return this.run(async () => {
+      const current = this.current;
+      if (!current || current.projectId !== id || current.revision !== revision || (current.shotNotes?.version ?? 0) !== version)
+        throw new StudioError('revision_conflict', 'Read the displayed scene and notes again.');
+      this.assertEditable(id);
+      const recovery = this.noteRecovery.forProject(id);
+      const shotNotes = nextShotNotes(current.shotNotes, items, replay ? item => recovery.number(item) : undefined);
+      const next = { ...current, shotNotes };
+      const path = this.files.get(id)!.path;
+      const file = await this.projectFiles.save(path, next);
+      await this.index(path, next, file);
+      // A missing visual aid must never prevent saving the text and geometry.
+      await this.noteImages(id).update(shotNotes.items, image, recovery, current.shotNotes?.items, replay).catch(() => {});
+      this.current = next;
+      this.changed(this.displayed(), undefined, undefined, true);
+      return shotNotes;
+    });
   }
 
   private async commit(next: StoredProject, past: StudioProject[], future: StudioProject[], finishAutomaticBuild = false,
@@ -753,9 +818,9 @@ export class Workspace {
       this.timelineSelectionId = undefined;
     }
     this.requestedTimeline = undefined;
-    if (this.selection.length) {
+    if (this.targets.length) {
       const present = new Set(selectableObjects(next).map(object => object.objectId));
-      this.selection = this.selection.filter(id => present.has(id));
+      this.targets = this.targets.filter(t => present.has(t.objectId) && !(this.selectedMaterial && !material));
     }
     this.selectedMaterial = material;
     const displayed = this.displayed()!;
@@ -779,7 +844,7 @@ export class Workspace {
       const previous = (undo ? this.past : this.future).at(-1);
       if (!previous) throw new StudioError('invalid_input', 'No matching history entry.');
       // Project names are metadata outside the scene edit history.
-      const next = { ...previous, name: current.name, revision: nextRevision(current), editReceipts: current.editReceipts };
+      const next = { ...previous, name: current.name, shotNotes: current.shotNotes, revision: nextRevision(current), editReceipts: current.editReceipts };
       const snapshot = publicScene(current);
       await this.commit(next, undo ? this.past.slice(0, -1) : [...this.past, snapshot],
         undo ? [...this.future, snapshot] : this.future.slice(0, -1));
@@ -798,6 +863,8 @@ export class Workspace {
         this.current?.projectId === edit.projectId ? this.selectedMaterial : undefined);
       const { next, result, sceneChanged, objectEdit } = prepared;
       if (!next) return result;
+      // The receipt references this result and is persisted atomically with the edit.
+      if (edit.verifyMotion) result.motionImpact = motionImpact(current, next, edit.verifyMotion);
       await this.commit(next, sceneChanged ? [...this.past.slice(1 - historyLimit), publicScene(current)] : this.past,
         sceneChanged ? [] : this.future, !fromEditor && !!edit.cinematography?.shots.length,
         objectEdit);

@@ -1,3 +1,4 @@
+import { WindowToast } from '../components/ui/toast';
 import type { CameraReady } from '../preview/shot-preview';
 import { useExitCover } from '../projects/use-exit-cover';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -58,9 +59,7 @@ export default function ModelViewport({ project, initialCamera, onCameraReady, o
     {status !== 'ready' && <p role="status" className="absolute inset-0 grid place-items-center bg-muted text-sm">
       {t(status === 'loading' ? 'viewport.loading' : 'viewport.loadFailed')}
     </p>}
-    {editFailed && <button role="alert" className="absolute bottom-10 left-3 rounded bg-card p-2 text-sm" onClick={() => setEditFailed(false)}>
-      {t('scene.editNotSaved')}
-    </button>}
-    {assetFailed && <p role="alert" className="absolute bottom-3 left-3 rounded bg-card p-2 text-sm">{t('assets.previewFailed')}</p>}
+    {editFailed && <WindowToast role="alert" onClose={() => setEditFailed(false)}>{t('scene.editNotSaved')}</WindowToast>}
+    {assetFailed && <WindowToast role="alert" onClose={() => setAssetFailed(false)}>{t('assets.previewFailed')}</WindowToast>}
   </section>;
 }

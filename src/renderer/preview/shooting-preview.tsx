@@ -1,3 +1,4 @@
+import { Scan } from 'lucide-react';
 import { aspectRatio, projectAspectPresets, type ProjectAspect } from '../../shared/shot-aspect';
 import { cameraPalette } from '../../shared/camera-palette';
 import type { ObjectFrame } from '../../shared/object-animation';
@@ -264,25 +265,26 @@ export function ShootingPreview({
                 </PopoverContent>
               </Popover>
             </div>
-            <Select<ProjectAspect>
-              label={t('preview.aspect')}
-              value={projectAspect}
-              disabled={locked}
-              showTooltip
-              header={t('preview.aspectValue')}
-              items={aspectOptions}
-              onChange={changeAspect}
-              trigger={
-                <Button type="button" variant="ghost" size="sm" className="preview-aspect-trigger">
-                  <span>{projectAspect}</span>
-                  <PreviewChevronIcon />
-                </Button>
-              }
-            />
-            <span className="preview-divider" aria-hidden="true" />
-            <FrameCapture projectId={projectId} revision={revision} sampleTime={sampleTime}
-              disabled={!target} camera={target ?? current} sampleObjects={sampleObjects} aspect={aspect}
-              port={port} onScreenshotFinished={onScreenshotFinished} />
+            {!floating && <>
+              <Select<ProjectAspect>
+                label={t('preview.aspect')}
+                value={projectAspect}
+                disabled={locked}
+                showTooltip header={t('preview.aspectValue')}
+                items={aspectOptions}
+                onChange={changeAspect}
+                trigger={
+                  <Button type="button" variant="ghost" size="sm" className="preview-aspect-trigger">
+                    <span>{projectAspect}</span>
+                    <PreviewChevronIcon />
+                  </Button>
+                }
+              />
+              <span className="preview-divider" aria-hidden="true" />
+              <FrameCapture projectId={projectId} revision={revision} sampleTime={sampleTime}
+                disabled={!target} camera={target ?? current} sampleObjects={sampleObjects} aspect={aspect}
+                port={port} onScreenshotFinished={onScreenshotFinished} />
+            </>}
             <span className="preview-spacer" />
             <ViewportTooltip label={t(floating ? 'preview.expand' : 'preview.backToEditor')}>
               <Button size="icon-xs" variant="ghost" className="size-7" aria-label={t(floating ? 'preview.expand' : 'preview.backToEditor')}
@@ -328,8 +330,11 @@ export function ShootingPreview({
                     style={{ background: swatch.color, color: swatch.text }}>{c.name}</span>}
                 </button>}
                 {adjustFraming && !locked && !output && !c.noFrame &&
-                  <Button type="button" variant="secondary" size="sm" className="preview-adjust-framing"
-                    onClick={() => adjustFraming(c.id)}>{t('preview.adjustFraming')}</Button>}
+                  <div className="preview-adjust-framing framing-pill">
+                    <button type="button" onClick={() => adjustFraming(c.id)}>
+                      <Scan size={14} aria-hidden="true"/>{t('preview.adjustFraming')}
+                    </button>
+                  </div>}
               </div>;
             })}
           </div>

@@ -1,3 +1,4 @@
+import { shotNotesSchema } from '../shared/shot-notes';
 import { createHash } from 'node:crypto';
 import { webAssets } from './web-resources';
 import { webScene, webBindingError } from '../shared/web-scene';
@@ -77,6 +78,7 @@ function parseStoredProject(stored: ReturnType<typeof JSON.parse>, filename: str
     || (project.assetInstances !== undefined && !z.array(assetInstance).safeParse(project.assetInstances).success)
     || (project.areas !== undefined && !sceneAreas.safeParse(project.areas).success)
     || (project.savedViews !== undefined && !z.array(cameraView).safeParse(project.savedViews).success)
+    || (project.shotNotes !== undefined && !shotNotesSchema.safeParse(project.shotNotes).success)
     || (project.cinematography !== undefined && !cinematography.safeParse(project.cinematography).success)
     || (project.modeling !== undefined && (!modeledScene.safeParse(project.modeling).success || project.island !== undefined || project.boxes?.length !== 0))
     || (project.island !== undefined && (!islandScene.safeParse(project.island).success || project.boxes?.length !== 0))

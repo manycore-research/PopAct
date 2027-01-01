@@ -1,3 +1,4 @@
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { Plus } from 'lucide-react';
 import { useRef, useState, type RefObject } from 'react';
 import type { ExtensionDirection, SelectedStation } from '../../shared/station-timing';
@@ -121,7 +122,7 @@ export function StationTools({ menu, station, durationKey, disabled, extensionRe
       <span>{t('camera.station')} {station.number}</span>
       <DurationControl key={durationKey} value={holdMs} min={0} max={maxHoldMs} disabled={disabled}
         title={t(station.bound ? 'camera.bindingWarning' : 'camera.holdDuration')}
-        label={t('camera.stationHold') + ' ' + t('timeline.seconds', { seconds: holdMs / 1000 })}
+        label={t('camera.stationHold') + ' ' + formatTimelineTime(holdMs)}
         commit={setDuration} warn={warning}/>
     </div>
     {(['prepend', 'append'] as const).filter(dir => dir === 'prepend' ? station.first : station.last).map(dir => {

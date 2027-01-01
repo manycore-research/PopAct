@@ -9,22 +9,42 @@ import { useLanguage } from '../i18n/language';
 export const motionPathLabels = { straight: 'camera.straight', 's-curve': 'camera.sCurve', semicircle: 'camera.semicircle' } as const;
 type Path = keyof typeof motionPathLabels;
 
-export function MotionPathHeading({ canAdd, locked, addPath, pathDisabled, disabledReason }: {
+type MotionActions = {
   canAdd: boolean;
   locked: boolean;
   addPath(path: Path): void;
+  drawPath?(): void;
   pathDisabled?(path: Path): boolean;
   disabledReason?: Message;
-}) {
+};
+
+export function pathOptions(t: ReturnType<typeof useLanguage>['t'], { drawPath, pathDisabled, canAdd, locked, addPath }: MotionActions) {
+  const items = (Object.keys(motionPathLabels) as Path[])
+    .filter(path => !drawPath || path !== 'semicircle')
+    .map(path => ({ value: path, label: t(motionPathLabels[path]), disabled: pathDisabled?.(path) }));
+  const choices: { value: Path | 'draw'; label: string; disabled?: boolean }[] = items;
+  if (drawPath) choices.push({ value: 'draw', label: t('prop.drawPath') });
+  return choices.map(item => ({ ...item, disabled: locked || !canAdd || !!item.disabled,
+    run: () => item.value === 'draw' ? drawPath?.() : addPath(item.value) }));
+}
+
+export function MotionPathMenu({ actions, timeline, iconOnly }: { actions: MotionActions; timeline?: boolean; iconOnly?: boolean }) {
   const { t } = useLanguage();
-  const label = t('camera.addMotionPath');
-  const control = canAdd && <Select<Path> label={label} value={null} disabled={locked} onChange={addPath}
-    items={(Object.keys(motionPathLabels) as Path[]).map(path => ({
-      value: path, label: t(motionPathLabels[path]), disabled: pathDisabled?.(path)
-    }))}
-    trigger={<Button size="xs" variant="secondary"><Plus aria-hidden="true" />{label}</Button>} />;
+  const label = t(timeline || actions.drawPath ? 'prop.addAnimation' : 'camera.addMotionPath');
+  const items = pathOptions(t, actions);
+  return <Select label={label} compactPopup={timeline} side={timeline ? 'top' : 'bottom'} value={null} disabled={actions.locked || !actions.canAdd}
+    onChange={value => items.find(item => item.value === value)?.run()} items={items} showTooltip={iconOnly}
+    trigger={timeline ? <button type="button" className="timeline-empty"><Plus/>{label}</button> :
+      iconOnly ? <Button size="icon-xs" variant="ghost"><Plus className="size-4" aria-hidden="true"/></Button> :
+      <Button size="xs" variant="secondary"><Plus aria-hidden="true" />{label}</Button>}/>;
+}
+
+export function MotionPathHeading({ iconOnly, ...actions }: MotionActions & { iconOnly?: boolean }) {
+  const { t } = useLanguage();
+  const { canAdd, locked, disabledReason, drawPath } = actions;
+  const control = canAdd && <MotionPathMenu actions={actions} iconOnly={iconOnly}/>;
   return <div className="camera-field-heading">
-    <h4>{t('timeline.motionPath')}</h4>
+    <h4>{t(drawPath ? 'prop.objectAnimation' : 'timeline.motionPath')}</h4>
     {control && locked && disabledReason
       ? <InspectorDisabledHint disabled reason={disabledReason}><div>{control}</div></InspectorDisabledHint>
       : control}
@@ -46,9 +66,11 @@ export function InspectorKeyedField({ label, headingAction, keyActions, children
   </div>;
 }
 
-export function InspectorKeyActions({ label, times, time, keyed, locked, toggleDisabled, toggle, seek }: {
+export function InspectorKeyActions({ label, times, time, keyed, locked, toggleDisabled, toggle, seek, compact, toggleOnly }: {
   label: string;
   times: number[];
+  toggleOnly?: boolean;
+  compact?: boolean;
   time: number;
   keyed?: boolean;
   locked: boolean;
@@ -61,15 +83,15 @@ export function InspectorKeyActions({ label, times, time, keyed, locked, toggleD
   const previous = Math.max(...times.filter((v) => v < time - 1e-6));
   const next = Math.min(...times.filter((v) => v > time + 1e-6));
   return (
-    <div className="camera-key-actions" role="group" aria-label={label}>
-      <Button variant="ghost" size="icon-xs" className="w-5"
+    <div className="camera-key-actions" role="group" aria-label={label} data-animated={!!times.length || undefined}>
+      {!toggleOnly && (!compact || !!times.length) && <Button variant="ghost" size="icon-xs" className="w-5"
         title={t('timeline.previousKeyframe')}
         aria-label={t('timeline.previousKeyframe')}
         disabled={locked || !Number.isFinite(previous)}
         onClick={() => seek(previous)}
       >
         <ChevronLeft />
-      </Button>
+      </Button>}
       <Button variant="ghost" size="icon-xs" className="w-5"
         title={t(current ? 'timeline.removeKeyframe' : 'camera.recordKeyframe')}
         aria-label={t(current ? 'timeline.removeKeyframe' : 'camera.recordKeyframe')}
@@ -79,14 +101,14 @@ export function InspectorKeyActions({ label, times, time, keyed, locked, toggleD
       >
         <Diamond />
       </Button>
-      <Button variant="ghost" size="icon-xs" className="w-5"
+      {!toggleOnly && (!compact || !!times.length) && <Button variant="ghost" size="icon-xs" className="w-5"
         title={t('timeline.nextKeyframe')}
         aria-label={t('timeline.nextKeyframe')}
         disabled={locked || !Number.isFinite(next)}
         onClick={() => seek(next)}
       >
         <ChevronRight />
-      </Button>
+      </Button>}
     </div>
   );
 }

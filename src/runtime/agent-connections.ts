@@ -21,7 +21,18 @@ export class AgentConnections {
   private sessions = new Map<string, { name: string; expires: number }>();
   private attempts = new Map<string, number>();
 
-  constructor(private readonly now = Date.now, private readonly onConnected?: (source: McpConnection) => void) {}
+  constructor(private readonly now = Date.now, private readonly onConnected?: (source: McpConnection) => void,
+    private readonly onChange?: (connections: AgentConnection[]) => void) {}
+
+  private lastState = '[]';
+
+  private publish() {
+    const connections = this.list();
+    const state = JSON.stringify(connections);
+    if (state === this.lastState) return;
+    this.lastState = state;
+    this.onChange?.(connections);
+  }
 
   report({ sessionId, name, online }: z.infer<typeof presenceReport>, source?: McpConnection | null) {
     const now = this.now();
@@ -29,22 +40,25 @@ export class AgentConnections {
     if (!online && firstReport) return;
     this.sessions.set(sessionId, { name, expires: online ? now + leaseMs : now });
     if (online) this.attempts.delete(name);
-    this.list();
+    this.publish();
     if (firstReport && source?.sessionId === sessionId) this.onConnected?.(source);
   }
 
   connecting(name: string) {
     this.attempts.set(name, this.now() + 5 * 60_000);
+    this.publish();
   }
 
   failed(name: string) {
     if (this.attempts.has(name)) this.attempts.set(name, this.now());
+    this.publish();
   }
 
   // A desktop app that is not installed never starts a session. Drop that launch
   // attempt so the project does not show a disconnected badge. A real session remains.
   cancel(name: string) {
     this.attempts.delete(name);
+    this.publish();
   }
 
   list(): AgentConnection[] {

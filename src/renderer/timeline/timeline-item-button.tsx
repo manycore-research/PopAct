@@ -37,12 +37,14 @@ export function TimelineTrackAction({ action, disabled, onClick }: {
 type Props = Omit<TimelineButtonProps, 'ref'> & {
   locked: boolean;
   deleteLabel: string;
+  locate?(): void;
   menuItems?(): { label: string; disabled: boolean; run(): void }[];
   selectForMenu(): void;
   remove(): void;
 };
 
-export function TimelineItemButton({ locked, deleteLabel, selectForMenu, remove, menuItems, ...button }: Props) {
+export function TimelineItemButton({ locate, locked, deleteLabel, selectForMenu, remove, menuItems, ...button }: Props) {
+  const { t } = useLanguage();
   const trigger = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<{ getBoundingClientRect(): DOMRect }>();
 
@@ -61,6 +63,10 @@ export function TimelineItemButton({ locked, deleteLabel, selectForMenu, remove,
       <Menu.Portal>
         <Menu.Positioner anchor={anchor} align="start" className="z-50">
           <Menu.Popup finalFocus={trigger} className="min-w-36 rounded-xl border bg-popover p-1 shadow-md outline-none">
+            {locate && <Menu.Item disabled={locked} onClick={locate}
+              className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-accent">
+              <Crosshair size={14}/>{t('timeline.locate')}
+            </Menu.Item>}
             {menuItems?.().map(item => <Menu.Item key={item.label} disabled={locked || item.disabled} onClick={item.run}
               className="cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-highlighted:bg-accent data-disabled:opacity-50">
               {item.label}

@@ -1,8 +1,13 @@
 import { createContext, useContext, useEffectEvent, useLayoutEffect, useRef } from 'react';
 
+// Target about 96px between snap steps and label every second step.
+export function timelineTickStep(scale: number) {
+  return [.05,.1,.2,.3,.5,1,2,3,5,10,20,50,100].reduce((best,s)=>
+    Math.abs(Math.log(s*scale/96))<Math.abs(Math.log(best*scale/96))?s:best,5);
+}
+
 export const TimelineTime = createContext(0);
 export const TimelineSnapHint = createContext<((time?: number) => void) | null>(null);
-export const TimelineScroll = createContext(0);
 
 export const TimelineEditActivity = createContext<((active: boolean) => void) | null>(null);
 
@@ -15,7 +20,8 @@ export function useTimelineEdit(active: boolean) {
   }, [active, report]);
 }
 
-export interface TimelinePlayback { from: number; startedAt: number }
+export const TimelineScroll = createContext(0);
+export interface TimelinePlayback { from: number; startedAt: number; rate?: number }
 
 const textInputTypes = new Set(['text', 'search', 'email', 'password', 'tel', 'url', 'number']);
 
@@ -26,7 +32,8 @@ export function usePlaybackShortcut(canPlay: boolean, togglePlayback: () => void
     if (target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'TEXTAREA')) return;
     if (target instanceof HTMLInputElement && textInputTypes.has(target.type)) return;
     if (target instanceof HTMLElement && target.closest('[data-gallery-preview="video"]')) return;
-    if (target instanceof HTMLElement && target.closest('.shooting-panel, .preview-camera-picker, [role="listbox"], [role="dialog"], [data-editor-orientation]')) return;
+    if (target instanceof HTMLElement && target.closest('.review-controls [aria-haspopup], [role="menu"]')) return;
+    if (target instanceof HTMLElement && target.closest('.shooting-panel:not([data-noting]), .preview-camera-picker, [role="listbox"], [role="dialog"], [data-editor-orientation]')) return;
 
     // Controls can activate on either keydown or keyup.
     event.preventDefault();
@@ -42,17 +49,18 @@ export function usePlaybackShortcut(canPlay: boolean, togglePlayback: () => void
   }, []);
 }
 
-export function startPlayback(from: number): TimelinePlayback {
-  return { from, startedAt: performance.now() };
+export function startPlayback(from: number, rate = 1): TimelinePlayback {
+  return { from, startedAt: performance.now(), rate };
 }
 
 export function playbackPosition(playback: TimelinePlayback, now: number, end: number) {
-  return Math.min(end, Math.round(playback.from + Math.max(0, now - playback.startedAt)));
+  return Math.min(end, Math.round(playback.from + Math.max(0, now - playback.startedAt) * (playback.rate ?? 1)));
 }
+
 
 export function timelinePlayheadWindow(markerPx: number, scrollLeft: number, visibleWidth: number) {
   // Leave room for the time label between the line and the zoom controls.
-  const followWidth = Math.max(0, visibleWidth - 22);
+  const followWidth = Math.max(0, visibleWidth - 31);
   const rightEdge = scrollLeft + followWidth;
   return {
     scrollLeft: Math.min(markerPx, Math.max(scrollLeft, markerPx - followWidth)),
@@ -66,10 +74,4 @@ export function useTimelineActions<T>(actions: T) {
   const latest = useRef(actions);
   useLayoutEffect(() => { latest.current = actions; });
   return latest;
-}
-
-export function formatTimelineTime(ms: number) {
-  const centiseconds = Math.floor(ms / 10);
-  return Math.floor(centiseconds / 6000) + ':' + String(Math.floor(centiseconds / 100) % 60).padStart(2, '0')
-    + '.' + String(centiseconds % 100).padStart(2, '0');
 }

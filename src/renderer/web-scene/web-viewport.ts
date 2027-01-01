@@ -1,4 +1,5 @@
 import { fitWebObjectFront } from './web-object-focus';
+import { webNoteSurface } from './web-note-surface';
 import { readObjectPlane } from './web-object-plane';
 import { canvasHandleBox, webTransformHandles, type CanvasOperation } from './web-transform-handles';
 import { bindCanvasDrag, followsCanvasPath } from './web-canvas-drag';
@@ -308,6 +309,9 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       pan.x = pan.y = 0;
       resize();
     },
+    currentFrame() {
+      return !closed && !drawing && latestDraw && sameWebFrame(latestDraw.frame, displayedFrame) ? displayedFrame : undefined;
+    },
     state: () => state,
     frame: () => displayedFrame,
     project: () => displayedProject,
@@ -505,6 +509,13 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     return hit.id;
   }
   return {
+    noteSurface: webNoteSurface(scene, project, cameraId => {
+      if (queued || closed) return;
+      const tile = tiles.find(t => t.cover && t.cameraId === cameraId);
+      const surface = tile && surfaces.get(tile.canvas);
+      const frame = surface?.currentFrame();
+      if (tile && surface && frame) return { tile, frame, pick: surface.pick };
+    }),
     coverFrame() {
       const tile = tiles.find(tile => tile.cover);
       const frame = tile && surfaces.get(tile.canvas)?.coverFrame();

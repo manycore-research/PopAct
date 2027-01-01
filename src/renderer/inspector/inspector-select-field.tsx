@@ -19,7 +19,7 @@ export function InspectorSelectField<T extends string>({
 }: InspectorSelectFieldProps<T>) {
   const id = useId();
   const selected = options.find(option => option.value === value) ?? options[0];
-  const select = <Select id={id} variant="field" label={label} value={selected?.value ?? value}
+  const select = <Select id={id} variant="field" className="h-7 rounded-[6px] pl-2 text-xs font-normal" label={label} value={selected?.value ?? value}
     items={options} disabled={disabled} onChange={onChange} />;
   const control = disabled ? <InspectorDisabledHint disabled reason={disabledReason}>
     <div className="min-w-0">{select}</div>

@@ -26,13 +26,13 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ShotRange, Shot } from '../../shared/cinematography';
 import type { CameraWorkspaceState } from './camera-workspace-state';
 import type { CameraWorkspaceEdits } from './camera-workspace-edits';
-import { formatTimelineTime } from '../timeline/timeline-position';
+import { formatTimelineTime } from '../../shared/timeline-time';
 
 export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: CameraWorkspaceEdits,
   characterTracks: typeof state.sequence.objects, characterModels: ModelObject[] | undefined, editingTimeline: boolean) {
   const {
     t, generating, committed, guideDraft, setGuideDraft, sequence, shots, cameras, ranges,
-    softboxes, exportRange, showGuides, selection, setSelection, setRevealTrack, cameraId,
+    softboxes, exportRange, showGuides, display, selection, setSelection, setRevealTrack, cameraId,
     trajectoryTarget, selected, time, setFocusShot,
     selectedCameraBody, setSelectedCameraBody, range, fraction, currentKey, targets, selectedLight,
     setLightDraft, displayedLight, tracks, liveCameras, playing, exporting, locked,
@@ -117,7 +117,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
     const deleting = key === 'delete' || key === 'backspace';
     const light = lightKey.current;
     if (deleting && light && light.selection === selection && selectedLight?.objectId === light.id) {
-      if (showGuides && softboxes)
+      if (display.lights && softboxes)
         void saveLights(softboxes.map(box => box === selectedLight ? (light.intervalStart === undefined ? setSoftboxKey(box, light.time) : editLightMotion(box, light.intervalStart, light.time)) : box), light.id);
       return true;
     }
@@ -187,7 +187,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
       port.guides([]);
       return;
     }
-    const characterGuides = showGuides ? characterTrajectoryGuides({
+    const characterGuides = display.paths ? characterTrajectoryGuides({
       models: characterModels ?? state.inspectorObjects, tracks: characterTracks ?? [], selected: trajectoryTarget,
       locked, context: guideContext, base: committed, select: selectTrajectory,
       change: (track, preview) => applyGuide({ ...sequence,
@@ -195,7 +195,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
       cancel: () => setGuideDraft(undefined)
     }) : [];
     const cameraGuides = tracks.flatMap<CameraGuide>(({ camera, paths, track }, i) => {
-      if (camera.hidden) return [];
+      if (camera.hidden || (!showGuides && !placing)) return [];
       const view = liveCameras[i].view;
       const placement = placing?.cameraId === camera.id ? placing : undefined;
       const owner = camera.id === selected?.id;
@@ -306,7 +306,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
         canDrag: canDragStation,
         locked,
         stationName: n => t('camera.station') + ' ' + n,
-        holdLabel: ms => t('camera.stationHold') + ' ' + t('timeline.seconds', { seconds: ms / 1000 }),
+        holdLabel: ms => t('camera.stationHold') + ' ' + formatTimelineTime(ms),
         keyLabel: formatTimelineTime,
         select: (r, ms, endpoint) => {
           const ids = seek(ms, r.shot.id, endpoint, true);
@@ -352,14 +352,14 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
           name: camera.name,
           colorSlot: camera.colorSlot ?? 0,
           view,
-          paths,
+          paths: display.paths || placement ? paths : [],
           pathActive,
           previewGroup: guideDraft?.base === committed && guideDraft.station?.cameraId === camera.id
             ? guideDraft.station.groupId ?? guideDraft.station.id : undefined,
           pathGroups: track.map(r => r.shot.groupId ?? r.shot.id),
           showFrustum: showGuides,
           pathIds: track.map((r) => r.shot.id),
-          points,
+          points: display.paths || placement ? points : [],
           active: whole || pathActive.some(Boolean),
           aspect: liveCameras[i].aspect ?? 16 / 9,
           mergeStation,
@@ -455,7 +455,7 @@ export function useCameraWorkspaceGuides(state: CameraWorkspaceState, edits: Cam
     });
     const followTrack = displayedLight?.follow && sequence.objects?.find(track =>
       track.id === displayedLight.follow?.id && !track.hidden && !track.part);
-    const lightGuides = showGuides && softboxes && selectedLight && displayedLight && !displayedLight.animationMuted && displayedLight.type !== 'mesh' && (displayedLight.positionKeys?.length || followTrack) ? [
+    const lightGuides = display.lights && display.paths && softboxes && selectedLight && displayedLight && !displayedLight.animationMuted && displayedLight.type !== 'mesh' && (displayedLight.positionKeys?.length || followTrack) ? [
       softboxGuide(displayedLight, {
         base: selectedLight, targets, followTrack, context: guideContext, locked,
         time: !playing && state.lightKeySelection.current?.ids === selection && !state.lightKeySelection.current.clips &&

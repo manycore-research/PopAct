@@ -7,7 +7,7 @@ const { join } = require('node:path');
 const { TimelineVideoExporter } = require('../../dist/node/desktop/timeline-video');
 const { galleryVideoMetadata } = require('../../dist/node/desktop/cloud-video-file');
 const { openWebCapture } = require('../../dist/node/desktop/web-scene-capture');
-const { captureWebCover, webCoverFrame } = require('../../dist/node/desktop/web-project-cover');
+const { captureWebCover, captureWebFramePixels, webCoverFrame } = require('../../dist/node/desktop/web-project-cover');
 const { webFrame } = require('../../dist/node/shared/web-frame');
 const { webScene } = require('../../dist/node/shared/web-scene');
 const sharp = require('sharp');
@@ -63,6 +63,12 @@ async function smoke() {
   const exitFrame = { ...webFrame(scene, 8500), selectedId: 'editor-selection' };
   const cover = webCoverFrame.parse({ sourceHash: scene.webScene.sourceHash,
     frame: exitFrame, crop: { left: 0.25, top: 0, right: 0.75, bottom: 1 } });
+  const note = await captureWebFramePixels(scene, cover, 1280);
+  const notePixels = sharp(note);
+  const { width, height } = await notePixels.metadata();
+  assert.deepEqual([width, height], [320, 480]);
+  const notePixel = await notePixels.extract({ left: 100, top: 400, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+  assert.deepEqual([...notePixel], [255, 0, 0], 'the annotation captures the Web frame at 8500 ms');
   const image = await captureWebCover(scene, cover);
   const { data, info } = await sharp(Buffer.from(image.split(',')[1], 'base64')).removeAlpha().raw()
     .toBuffer({ resolveWithObject: true });
@@ -75,14 +81,15 @@ async function smoke() {
   assert.ok(coverPixel(200, 10)[2] > 245, 'the capture keeps the WebGL canvas');
   assert.ok(coverPixel(100, 250)[0] > 245, 'the cover uses the exit frame time');
   console.log('Web exit cover OK');
+  const finished = Promise.withResolvers();
   const movies = new TimelineVideoExporter(dir, async () => scene, () => {
     throw new Error('Unexpected editor capture.');
-  }, () => {});
+  }, status => { if (status.state !== 'rendering') finished.resolve(status); });
   const job = await movies.startSnapshot({ projectId: scene.projectId, revision: 1, fps: 30, format: 'mp4', resolution: 1080 }, {
     scene, open: signal => openWebCapture(scene, signal)
   }, false);
-  while (movies.status(job.id).state === 'rendering') await new Promise(resolve => setTimeout(resolve, 100));
-  const result = movies.status(job.id);
+  const result = await finished.promise;
+  assert.equal(result.id, job.id);
   assert.equal(result.state, 'completed', result.error);
   assert.equal(result.frames, 450);
   assert.ok(result.timing, 'the first completed status includes its final timing');

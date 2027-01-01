@@ -1,4 +1,6 @@
 import { editorVisibility, worldFront } from '../viewport/editor-visibility';
+import type { ShootingView } from '../../shared/camera-focus';
+import { ShotPicker, withPartPicks } from '../preview/shot-picker';
 import { modelReference } from '../agents/agent-references';
 import { setupShotLens } from '../preview/shot-depth-of-field';
 import { sceneTargets, type TargetLookup } from '../../shared/camera-targets';
@@ -13,10 +15,10 @@ import { animatedObjects } from '../viewport/animated-objects';
 import { cameraGuides, type CameraGuide } from '../camera/guides/camera-guides';
 import type { VideoFrameRequest } from '../../shared/video-export';
 import { createViewportApp, trackViewportSize } from '../viewport/playcanvas-app';
-import { createShotPreview, capturePng } from '../preview/shot-preview';
+import { pickShotReference, withShotLens, createShotPreview, capturePng } from '../preview/shot-preview';
 import { encodeCover } from '../lib/cover-image';
 import {
-  AppBase, Color, Entity, LAYERID_WORLD, MeshInstance, Picker, Ray, Vec3
+  AppBase, Color, Entity, LAYERID_WORLD, MeshInstance, Ray, Vec3
 } from 'playcanvas';
 import type { CameraView, DisplayedProject, Vector3, ViewPreset } from '../../shared/project';
 import { modelObjectId } from './model-object';
@@ -98,7 +100,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     rig.setTime(timeMs, controls.draggingLightId);
     objects.sample(timeMs);
   }
-  const picker = new Picker(app, 1, 1);
+  const picker = new ShotPicker(app, 1, 1);
   const world = app.scene.layers.getLayerById(LAYERID_WORLD)!;
   let latest: DisplayedProject;
   let viewSequence: number | undefined;
@@ -131,7 +133,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
   }
   const controls = objectControls(app, camera, canvas, {
     project: () => latest, entity: id => visibility.entity(id) ?? (showLights ? rig.panel(id) : undefined),
-    subjects: visibleEntities, pick,
+    subjects: visibleEntities, pick, pickMesh, pickModelReference,
     lights: {
       previewMove: rig.updatePose,
       transform: (box, entity, operation) => transformedLight(box, entity, operation, Math.round(timelineTime), lightTargets),
@@ -143,6 +145,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
       }
     },
     materialAt: (id, x, y) => partAt(id, pickMesh(x, y), x, y),
+    retainOutlines: objects.retainOutlines,
     materialSurface(selection, subtree) {
       if (selection && !visibility.entity(selection.objectId)) return;
       const branch = subtree && selection && objects.part(selection.objectId, selection.part);
@@ -303,19 +306,20 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
   const guides = cameraGuides(app, camera, visibleEntities, entity => objectIds.get(entity), controls, {
     selected: () => latest?.selectedObjectId ? visibility.entity(latest.selectedObjectId) ?? rig.panel(latest.selectedObjectId) : undefined,
     isSelected: controls.isSelected,
+    isHovered: controls.isHovered,
     select(entity) {
       const id = objectIds.get(entity) ?? rig.ids.get(entity);
       if (id) controls.select(id);
     }
   }, function* () { yield* visibleEntities(); yield* rig.panels(); });
   controls.bindInput();
-  const preview = createShotPreview(app, camera, withoutGizmos, id => {
+  const preview = createShotPreview(app, camera, (render, exterior) => withoutGizmos(render, exterior, true), id => {
     const binding = latest.modeling?.softboxes?.find(box => box.objectId === id)?.meshBinding;
     return entities.get(binding?.objectId ?? id) ?? rig.panel(id);
   }, visibility.withAuthoredVisibility);
   const events = new AbortController();
   const listen = { signal: events.signal };
-  bindOrbitDrag(canvas, { read: readCamera, apply: applyCamera }, events.signal);
+  bindOrbitDrag(canvas, { read: readCamera, apply: applyCamera, orbitPivot: controls.orbitPivot }, events.signal);
   canvas.parentElement!.addEventListener('wheel', event => {
     if (event.target !== canvas && !(event.target instanceof Element && event.target.closest('.model-name-label'))) return;
     event.preventDefault();
@@ -327,10 +331,10 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
 
   const viewportSize = trackViewportSize(app, canvas, 1.5);
   app.start();
-  function withoutGizmos<T>(read: () => T, showExterior = true) {
-    return visibility.withAuthoredVisibility(() => renderWithoutGizmos(read, showExterior));
+  function withoutGizmos<T>(read: () => T, showExterior = true, reviewing = false) {
+    return visibility.withAuthoredVisibility(() => renderWithoutGizmos(read, showExterior, reviewing));
   }
-  function renderWithoutGizmos<T>(read: () => T, showExterior: boolean) {
+  function renderWithoutGizmos<T>(read: () => T, showExterior: boolean, reviewing: boolean) {
     const hidden: Entity[] = [];
     if (!showExterior) {
       if (ground?.entity.enabled) hidden.push(ground.entity);
@@ -341,7 +345,7 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     }
     try {
       for (const entity of hidden) entity.enabled = false;
-      return controls.clean(() => guides.clean(() => rig.withoutModels(() => !showExterior && outdoor ? outdoor.withoutExterior(read) : read())));
+      return controls.clean(() => guides.clean(() => rig.withoutModels(() => !showExterior && outdoor ? outdoor.withoutExterior(read) : read())), reviewing);
     } finally {
       for (const entity of hidden) entity.enabled = true;
     }
@@ -353,6 +357,21 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
     get assetsReady() { return placed.ready && objects.decalsReady; },
     cameraPort: {
       referenceParts: placed.referenceParts,
+      shotMask: (view: ShootingView, aspect: number, parts?: string[], maxEdge?: number) =>
+        withShotLens(app, camera, view, aspect, () => withoutGizmos(() => {
+          const capture = (keys?: Map<MeshInstance, string>) => picker.snapshot(app, camera.camera!, world, aspect, mesh => {
+            const id = meshOwner(mesh);
+            return modelReference(id, id ? keys?.get(mesh) ?? placed.partAt(id, mesh) ?? objects.partAt(id, mesh) : undefined);
+          }, maxEdge);
+          if (!parts?.length) return capture();
+          const owners = new Set(parts);
+          return withPartPicks(world, mesh => {
+            const id = meshOwner(mesh);
+            return id && owners.has(id) ? objects.batchRanges(id, mesh) : undefined;
+          }, capture);
+        }, true, true)),
+      shotPivot: pickShotReference(app, camera, (x, y, distance, ignoreSelection) => withoutGizmos(() => controls.orbitPivot(x, y, distance, ignoreSelection), true, true)),
+      pickShot: pickShotReference(app, camera, (x, y) => withoutGizmos(() => pickModelReference(x, y), true, true)),
       pickReference: (target: Element, x: number, y: number, explicit: boolean) => controls.saving || latest.generating ? undefined : guides.pickReference(target, x, y, explicit, pickModelReference),
       interacting: () => guides.interacting() || controls.interacting(),
       objectControls: controls,
@@ -382,7 +401,9 @@ function mountEditor(app: AppBase, canvas: HTMLCanvasElement, studio: boolean, r
         return preview.capture(tile);
       },
       read: readCamera,
-      contentPoints: () => contentCorners(objects.framingEntities(latest)),
+      contentPoints: (scope: 'objects' | 'boxZoom') => contentCorners(scope === 'objects'
+        ? visibleEntities()
+        : [...objects.framingEntities(latest), ...rig.panels()]),
       setEditorHidden(ids: ReadonlySet<string>) {
         visibility.set(ids);
         controls.sync();

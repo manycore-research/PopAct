@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronRight, PlugIcon } from 'lucide-react';
 import { agentStatus, homeAgents, type HomeAgent, type HomeAgentSetup } from '../../shared/home-agents';
 import type { CodexLaunch } from '../../shared/codex-launch';
+import { AgentMark, CheckingAgent, SetupSteps } from '../home/setup-steps';
 import { AgentConnectionDialog } from './agent-connection-dialog';
 import { codexLaunchMessage } from './codex-launch-message';
 import { Button } from '../components/ui/button';
@@ -11,16 +12,17 @@ import { useAgentConnections } from './use-agent-connections';
 
 export function useHomeAgents() {
   const live = useAgentConnections();
-  const [setup, setSetup] = useState<HomeAgentSetup>();
+  const [setup, setSetup] = useState<Partial<HomeAgentSetup>>({});
   const [launch, setLaunch] = useState<CodexLaunch>({ phase: 'idle' });
   const [opening, setOpening] = useState<HomeAgent>();
   const [failure, setFailure] = useState<{ agent: HomeAgent; config: boolean }>();
   const revision = useRef(0);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(() => {
     const id = ++revision.current;
-    const status = await window.studio.getHomeAgentSetup().catch(() => undefined);
-    if (id === revision.current) {
-      setSetup(status ?? { Codex: 'unknown', 'Claude Code': 'unknown', WorkBuddy: 'unknown' });
+    for (const name of homeAgents) {
+      void window.studio.getHomeAgentSetup(name).catch(() => 'unknown' as const).then(status => {
+        if (id === revision.current) setSetup(previous => ({ ...previous, [name]: status }));
+      });
     }
   }, []);
   useEffect(() => {
@@ -86,36 +88,31 @@ export function useHomeAgents() {
   const available = rows.filter(row => row.ready).length;
   const busy = rows.some(row => row.status === 'connecting');
   const summary = available ? t('start.available', { count: available })
-    : busy ? t('start.connecting') : !setup ? t('start.checking') : t('start.offline');
+    : busy ? t('start.connecting') : rows.some(row => row.status === 'checking') ? t('start.checking') : t('start.offline');
   return { rows, summary, launch, opening, failure, connect };
 }
 
 export type HomeAgents = ReturnType<typeof useHomeAgents>;
 
-export function AgentMark({ name }: { name: string }) {
-  return <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-sm font-semibold" aria-hidden="true">
-    {name === 'Codex' ? '⌘' : name === 'Claude Code' ? '✳' : name[0]}
-  </span>;
-}
-
 export function HomeConnections({ agents, first, onHome, onCopied }: {
   agents: HomeAgents; first: boolean; onHome(): void; onCopied(): void;
 }) {
   const { t } = useLanguage();
-  return <section className="mx-auto grid max-w-xl gap-5 py-6">
-    <div>
+  return <section className={first ? 'grid w-full max-w-lg shrink-0 gap-(--setup-gap)' : 'mx-auto grid max-w-xl gap-5 py-6'}>
+    {first ? <SetupSteps  /> : <div>
       <h1 className="font-heading text-2xl font-bold tracking-tight">{t('start.agents')}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{t('start.intro')}</p>
-    </div>
-    <div className="grid gap-3">
+    </div>}
+    <div className={first ? 'setup-agents grid gap-2' : 'grid gap-3'}>
       {agents.rows.map(({ name, status, ready, label }) => {
+        if (first && status === 'checking') return <CheckingAgent key={name} name={name} />;
         const failed = !ready && agents.failure?.agent === name ? agents.failure : undefined;
         const pending = status === 'connecting' || status === 'checking';
         const conflict = name === 'Codex' && agents.launch.phase === 'conflict';
         const message = failed ? t(failed.config ? 'home.agentConfigFailed' : 'home.agentOpenFailed', {
           agent: name, file: name === 'WorkBuddy' ? 'mcp.json' : '.claude.json'
         }) : name === 'Codex' && !ready ? codexLaunchMessage(agents.launch, t) : '';
-        return <div key={name} className="rounded-2xl border bg-card p-4">
+        return <div key={name} className={'rounded-2xl border bg-card ' + (first ? 'px-4 py-3' : 'p-4')}>
           <div className="flex flex-wrap items-center gap-3">
             <AgentMark name={name} />
             <span className="flex-1 font-semibold whitespace-nowrap">{name}</span>
@@ -134,11 +131,13 @@ export function HomeConnections({ agents, first, onHome, onCopied }: {
         </div>;
       })}
       <AgentConnectionDialog onCopied={onCopied} trigger={
-        <Button variant="outline" className="h-auto justify-start rounded-2xl p-4">
+        <Button variant="outline" className={'h-auto justify-start rounded-2xl ' + (first ? 'px-4 py-3' : 'p-4')}>
           <PlugIcon />{t('start.other')}<ChevronRight className="ml-auto" />
         </Button>
       } />
     </div>
-    {first && <Button size="lg" onClick={onHome}>{t('start.enter')}</Button>}
+    {first && <div className="flex gap-3">
+      <Button variant="brand" className="flex-1" size="lg" onClick={onHome}>{t('start.enter')}</Button>
+    </div>}
   </section>;
 }

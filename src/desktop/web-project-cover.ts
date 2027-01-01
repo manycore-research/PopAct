@@ -26,7 +26,7 @@ export const webCoverFrame = z.object({
   })
 }) satisfies z.ZodType<WebCoverFrame>;
 
-export async function captureWebCover(project: StudioProject, cover: WebCoverFrame) {
+export async function captureWebFramePixels(project: StudioProject, cover: WebCoverFrame, maxEdge: number) {
   const scene = project.webScene;
   if (!scene || scene.sourceHash !== cover.sourceHash) throw new Error('Web cover source changed.');
   const { width, height } = scene;
@@ -35,16 +35,19 @@ export async function captureWebCover(project: StudioProject, cover: WebCoverFra
   const y = Math.min(height - 1, Math.floor(top * height));
   const crop = { x, y, width: Math.ceil(right * width) - x, height: Math.ceil(bottom * height) - y };
   const viewport = await openWebCapture(project, AbortSignal.timeout(5000));
-  let thumb: Buffer;
   try {
     const frame = await viewport.captureFrame(cover.frame, crop);
     const size = frame.getSize();
-    const scale = Math.min(1, 320 / Math.max(size.width, size.height));
-    thumb = frame.resize({ width: Math.max(1, Math.round(size.width * scale)),
+    const scale = Math.min(1, maxEdge / Math.max(size.width, size.height));
+    return frame.resize({ width: Math.max(1, Math.round(size.width * scale)),
       height: Math.max(1, Math.round(size.height * scale)) }).toPNG({ scaleFactor: 1 });
   } finally {
     viewport.close();
   }
+}
+
+export async function captureWebCover(project: StudioProject, cover: WebCoverFrame) {
+  const thumb = await captureWebFramePixels(project, cover, 320);
   for (const side of [320, 240, 160, 80]) {
     const image = await sharp(thumb).resize(side, side, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 60 }).toBuffer();

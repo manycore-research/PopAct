@@ -248,14 +248,14 @@ export function cameraWorkspaceEdits(state: CameraWorkspaceState) {
       onCommit ?? (() => seek(item.start + at * item.shot.durationMs, item.shot.id, endpoint, true)), item.shot);
   }
 
-  function saveFraming(cameraId: string, view: CameraView) {
+  function saveFraming(cameraId: string, view: CameraView, onCommit?: () => void) {
     const camera = cameras.find(item => item.id === cameraId);
     if (locked || !camera || state.framingCamera?.id !== cameraId) return;
     const active = range?.shot.cameraId === cameraId ? range : undefined;
     const plan = planFramingKey(state.sequence, ranges, camera, active, time, view, targets, () => crypto.randomUUID());
-    if (plan?.kind === 'save') void saveInspector(plan.sequence);
+    if (plan?.kind === 'save') void saveInspector(plan.sequence, onCommit);
     if (plan?.kind === 'gaze-conflict') {
-      return { unbind: () => { void saveInspector(plan.unbound); } };
+      return { unbind: () => { void saveInspector(plan.unbound, onCommit); } };
     }
   }
   function updateShot(changes: Partial<Shot>, committed?: () => void) {

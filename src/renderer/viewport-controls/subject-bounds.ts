@@ -46,7 +46,8 @@ export function subjectBounds(entity: Entity, visibleMeshesOnly = false, forFram
 export function contentCorners(entities: Iterable<Entity>): Vector3[] {
   const points: Vector3[] = [];
   for (const entity of entities) {
-    const bounds = subjectBounds(entity, false, true);
+    if (!entity.enabled) continue;
+    const bounds = subjectBounds(entity, true, true);
     if (!bounds) continue;
     const min = bounds.getMin(), max = bounds.getMax();
     for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) points.push([x, y, z]);

@@ -7,7 +7,13 @@ description: Scout shots and author camera and object animation in an existing P
 
 Export PopAct stills with `export_viewport` and videos with `export_timeline`. Label a delivered .blend storyboard link “Editable storyboard project (.blend).” Name Blender when the user asks about the software or needs installation, path selection, or compatibility help.
 
+## Saved annotations
+
+For saved PopAct annotations, follow `studio-annotation-review` via `get_skill` unless already following it. If unavailable, stop before editing and ask the user to enable it.
+
 ## PopAct projects
+
+Use one chronological shot track across all PopAct cameras. Reuse a camera ID when appropriate. Keep shot IDs stable and never overlap shot intervals, even on different cameras. Omit startMs for consecutive shots. For an existing layered sequence, preserve priority and covered shots. Verify both sides of each cut. Keep object and light timing unchanged unless explicitly requested.
 
 Use the built-in camera template planner for new motion. Read the scene and identify the candidate views and subject. Submit the complete `cinematography` and `cameraPlans` in one `update_scene` call. For each planned shot set `motion: "keyframes", keys: []` with its original start and end times and camera. Bind the plan by `shotId` and merge existing shots and character tracks through `update_scene.cinematography`.
 

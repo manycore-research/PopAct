@@ -1,4 +1,7 @@
 import { editorVisibility, worldFront } from './editor-visibility';
+import { WindowToast } from '../components/ui/toast';
+import type { ShootingView } from '../../shared/camera-focus';
+import { ShotPicker } from '../preview/shot-picker';
 import { createWebAnchors, createWebViewport } from '../web-scene/web-viewport';
 import { createWebOverlayCamera, croppedWebFov } from '../web-scene/web-editor-camera';
 import { webGuideOcclusion } from '../web-scene/web-guide-occlusion';
@@ -10,9 +13,9 @@ import { bindOrbitDrag, bindViewportDrag } from '../viewport-controls/orbit-drag
 import { contentCorners } from '../viewport-controls/subject-bounds';
 import {animatedObjects} from './animated-objects';
 import { cameraGuides } from '../camera/guides/camera-guides';
-import { Color, Entity, LAYERID_WORLD, MeshInstance, Picker, type RenderComponent, Vec2, Vec3 } from 'playcanvas';
+import { Color, Entity, LAYERID_WORLD, MeshInstance, type RenderComponent, Vec2, Vec3 } from 'playcanvas';
 import { placedAssets } from './placed-assets';
-import { createShotPreview, positionCamera, capturePng, type CameraReady } from '../preview/shot-preview';
+import { pickShotReference, withShotLens, createShotPreview, positionCamera, capturePng, type CameraReady } from '../preview/shot-preview';
 import { CameraControls } from 'playcanvas/scripts/esm/camera-controls.mjs';
 import { createViewportApp, trackViewportSize } from './playcanvas-app';
 import { encodeCover } from '../lib/cover-image';
@@ -92,7 +95,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       latest.webScene?.objects.find(o => view.entity(o.objectId) === entity)?.objectId ??
       latest.boxes.find(box => box.objectId && view.entity(box.objectId) === entity)?.objectId ??
       latest.assetInstances?.find(instance => roots.get(instance.objectId) === entity)?.objectId;
-    const picker = new Picker(app, 1, 1);
+    const picker = new ShotPicker(app, 1, 1);
     function pickMesh(x: number, y: number) {
       picker.resize(element.clientWidth, element.clientHeight);
       picker.prepare(displayCamera.camera!, app.scene, [app.scene.layers.getLayerById(LAYERID_WORLD)!]);
@@ -123,7 +126,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
       return modelReference(id, id ? placed.partAt(id, mesh) : undefined);
     }
     const models = objectControls(app, displayCamera, element, {
-      project: () => latest, entity: visibility.entity, subjects, pick, pickAsync: web?.pick,
+      project: () => latest, entity: visibility.entity, subjects, pick, pickAsync: web?.pick, pickMesh, pickModelReference,
       materialAt: (id, x, y) => placed.partAt(id, pickMesh(x, y)),
       materialSurface: selection => selection && visibility.entity(selection.objectId) && placed.surface(selection.objectId, selection.part),
       view: readCamera, focus: applyCamera, invalidate: () => { preview.invalidate(); web?.invalidate(); }, error: () => setEditFailed(true)
@@ -152,7 +155,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     if (planar && web) {
       controls.enabled = false;
       bindViewportDrag(element, web.pan, orbitEvents.signal);
-    } else bindOrbitDrag(element, { read: readCamera, apply: applyCamera }, orbitEvents.signal, event => {
+    } else bindOrbitDrag(element, { read: readCamera, apply: applyCamera, orbitPivot: models.orbitPivot }, orbitEvents.signal, event => {
       if (event.pointerType !== 'mouse') return false;
       controls.leftButton = event.shiftKey ? 'pan' : 'none';
       return !event.shiftKey;
@@ -162,7 +165,8 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     app.on('postrender', () => { if (!renderedAt) renderedAt = Date.now(); });
     if (!scene) setupShotLens(app, camera);
     const clean = <T,>(render: () => T) => visibility.withAuthoredVisibility(() => models.clean(() => guides.clean(render)));
-    const preview = createShotPreview(app, displayCamera, clean, id => view.entity(id) ?? roots.get(id), visibility.withAuthoredVisibility);
+    const review = <T,>(render: () => T) => visibility.withAuthoredVisibility(() => models.clean(() => guides.clean(render), true));
+    const preview = createShotPreview(app, displayCamera, review, id => view.entity(id) ?? roots.get(id), visibility.withAuthoredVisibility);
     const placed = placedAssets(app, {
       add(id, root) { roots.set(id, root); },
       loaded(id, root) {
@@ -247,11 +251,20 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
     }
     onCameraReady({
       webViewport: web?.snapshot,
+      noteSurface: web?.noteSurface,
       pickModelAsync: web && ((x, y) => {
         const bounds = element.getBoundingClientRect();
         return web.pick(x - bounds.left, y - bounds.top);
       }),
       referenceParts: placed.referenceParts,
+      shotMask: (view: ShootingView, aspect: number, _parts?: string[], maxEdge?: number) =>
+        withShotLens(app, camera, view, aspect, () => review(() =>
+          picker.snapshot(app, camera.camera!, app.scene.layers.getLayerById(LAYERID_WORLD)!, aspect, mesh => {
+            const id = meshOwner(mesh);
+            return modelReference(id, id ? placed.partAt(id, mesh) : undefined);
+          }, maxEdge))),
+      shotPivot: pickShotReference(app, camera, (x, y, distance, ignoreSelection) => review(() => models.orbitPivot(x, y, distance, ignoreSelection))),
+      pickShot: pickShotReference(app, camera, (x, y) => review(() => pickModelReference(x, y))),
       pickReference: (target, x, y, explicit) => latest.generating ? undefined : guides.pickReference(target, x, y, explicit, pickModelReference),
       interacting: () => guides.interacting() || models.interacting(),
       objectControls: models,
@@ -267,6 +280,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         preview.invalidate();
         app.renderNextFrame = true;
       },
+      zoomBounds: () => [controls.zoomRange.x, controls.zoomRange.y],
       read: readCamera,
       contentPoints: () => contentCorners(subjects()),
       setEditorHidden(ids) {
@@ -349,7 +363,7 @@ export default function Viewport({ project, initialCamera, onCameraReady, onCapt
         }}>{t('common.retry')}</Button></AlertAction>
       </Alert>
     </div>}
-    {editFailed && <button role="alert" className="absolute bottom-10 rounded bg-card p-2 text-sm" onClick={() => setEditFailed(false)}>{t('scene.editNotSaved')}</button>}
+    {editFailed && <WindowToast role="alert" onClose={() => setEditFailed(false)}>{t('scene.editNotSaved')}</WindowToast>}
     {assetFailed && <Alert variant="destructive" className="mx-4 max-w-md">
       <AlertDescription>{t('assets.previewFailed')}</AlertDescription>
     </Alert>}

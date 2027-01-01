@@ -214,14 +214,14 @@ function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpene
   const selectedVideoSrc = current && galleryVideoSource(current, projectId);
   const videoResolution = ({ resolution }: Pick<GalleryVideo, 'resolution'>) => resolution ? t('gallery.videoResolution', { resolution }) : '';
   return <>
-    {!open && failureNotice > 0 && <WindowToast role="alert" className="bg-background text-destructive"
+    {!open && failureNotice > 0 && <WindowToast role="alert"
       onClose={() => setFailureNotice(0)}>{t('gallery.failed')}</WindowToast>}
     {!onClose && <span ref={arrivals.anchor} className="relative inline-flex">
       <ViewportTooltip label={galleryLabel} delayMs={0}>
-        <Button size="icon-sm" variant="ghost" className="relative" aria-label={t('render.gallery')}
+        <Button size="sm" variant="outline" className="relative" aria-label={t('render.gallery')}
           aria-description={arrivals.unseen > 0 ? galleryLabel : rendering ? t('gallery.rendering') : undefined}
           aria-haspopup="dialog" aria-expanded={open} onClick={openGallery}>
-          <Image />
+          <Image />{t('render.gallery')}
           {rendering && <span aria-hidden="true" className="pointer-events-none absolute right-0 bottom-0 grid size-3.5 place-items-center">
             <LoaderCircle className="size-3.5 rounded-full bg-background motion-safe:animate-spin" />
           </span>}
@@ -246,7 +246,9 @@ function Gallery({ projectId, exportingVideo, onClose, openVideoId, onVideoOpene
         <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
           {!entries.length && galleryLoaded && !videoError &&
             <Empty title={t('render.emptyGallery')}
-              className="mx-auto mt-0 min-h-full w-fit max-w-full content-center border-0 bg-transparent py-0" />}
+              className="mx-auto mt-0 min-h-full w-fit max-w-full content-center border-0 bg-transparent py-0">
+              <p className="text-sm text-muted-foreground">{t('render.galleryHint')}</p>
+            </Empty>}
           <div className="grid grid-cols-2 gap-x-2.5 gap-y-2.5 min-[480px]:grid-cols-3 sm:grid-cols-5">
             {entries.map(item => {
               const playable = available(item);

@@ -1,3 +1,5 @@
+import type { ObjectTarget, SelectionMode } from './object-selection';
+import type { NoteImage, ShotNote, ShotNotes } from './shot-notes';
 import type { MediaBridge } from './media-generation';
 import type { ProjectAspect } from './shot-aspect';
 import type { CodexLaunch } from './codex-launch';
@@ -82,6 +84,7 @@ export interface StudioProject {
   /** Opaque v2 extension values whose names also occur on the editable projection. */
   fileExtensions?: { areas?: unknown; fileExtensions?: unknown };
   areas?: import('./object-hierarchy').SceneArea[];
+  shotNotes?: ShotNotes;
   webScene?: import('./web-scene').WebScene;
   /** Private source retained in the saved project, omitted from editor broadcasts and MCP. */
   webSource?: string;
@@ -185,6 +188,7 @@ export interface EditorSnapshot extends TimelinePreview {
   shootingCameraId?: string;
   activeShotId?: string;
   selectedShotIds: string[];
+  selectedTargets?: ObjectTarget[];
   selectedObjectIds: string[];
   selectedMaterial?: DisplayedProject['selectedMaterial'];
   cameras: { id: string; name: string; view: import('./camera-focus').ShootingView; aspect?: number }[];
@@ -208,13 +212,14 @@ export interface DisplayedProject extends StudioProject {
   selectedObjectId?: string;
   objectSelectionSequence?: number;
   timelineSelectionId?: string; // Correlates the scene owner with the timeline detail picked in the editor.
+  selectedTargets?: ObjectTarget[]; // Exact selection for parts and mixed targets.
   selectedObjectIds?: string[]; // Present for an editable model group. The last member is primary.
   requestedCameraSelection?: { id: string | null; sequence: number };
   requestedTimeline?: TimelinePreview & { revision: number; sequence: number };
   requestedView?: { preset: ViewPreset; sequence: number; framing?: Framing };
 }
 
-export type SceneInteraction = Pick<DisplayedProject, 'projectId' | 'revision' | 'selectedObjectId' | 'selectedObjectIds' | 'selectedMaterial' | 'timelineSelectionId' | 'objectSelectionSequence' | 'requestedCameraSelection'
+export type SceneInteraction = Pick<DisplayedProject, 'projectId' | 'revision' | 'selectedObjectId' | 'selectedObjectIds' | 'selectedTargets' | 'selectedMaterial' | 'timelineSelectionId' | 'objectSelectionSequence' | 'requestedCameraSelection'
   | 'requestedTimeline' | 'requestedView' | 'generating' | 'history'>;
 
 export type ProjectMenuAction = 'create' | 'duplicate' | 'localModel' | 'cameraPath' | 'libraryModel';
@@ -247,7 +252,8 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   onProjectDeleted(listener: (projectId: string) => void): () => void;
   onSkillsChanged(listener: () => void): () => void;
   onEditorStateRequest(read: () => EditorSnapshot): () => void;
-  getHomeAgentSetup(): Promise<import('./home-agents').HomeAgentSetup>;
+  getHomeAgentSetup(agent: import('./home-agents').HomeAgent): Promise<import('./home-agents').AgentSetup>;
+  onAgentConnectionsChanged(listener: (items: AgentConnection[]) => void): () => void;
   listAgentConnections(): Promise<AgentConnection[]>;
   openWorkBuddyAuthorization(): Promise<void | 'configFailed'>;
   openDesktopAgent(agent: DesktopAgent, entry?: 'home', draft?: QuickStartDraft | string): Promise<void | 'configFailed'>;
@@ -283,6 +289,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   dismissBuildResult(taskId: string): Promise<void>;
   getActiveScene(): Promise<DisplayedProject | null>;
   openProject(projectId: string, completedTaskId?: string, tabKey?: string): Promise<void>;
+  saveShotNotes(projectId: string, revision: number, version: number, items: ShotNote[], image?: NoteImage, replay?: boolean): Promise<ShotNotes>;
   prepareAgentDraft(projectId: string, agent: 'Codex' | 'WorkBuddy', text: string): Promise<void>;
   fillCodexDraft(projectId: string, text: string): Promise<void>;
   importIntoProject(request: ProjectImportRequest): Promise<ProjectImportResult>;
@@ -304,6 +311,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   dismissBlenderExportReceipt(projectId: string, jobId: string): Promise<void>;
   cancelBlenderExport(jobId: string): Promise<void>;
   exportWebPlayer(request: { projectId: string; revision: number; format: 'html' | 'zip' }): Promise<string | null>;
+  captureWebNote(projectId: string, frame: WebCoverFrame): Promise<string | undefined>;
   captureWebFrame(input: import('./frame-render').FrameInput): Promise<void>;
   exportWebStill(request: { projectId: string; revision: number; timeMs: number }): Promise<string | null>;
   exportProjectFile(request: { projectId: string; revision: number }): Promise<string | null>;
@@ -325,6 +333,7 @@ export interface StudioBridge extends MediaBridge, FrameRenderBridge, Generation
   onProjectSummaryChanged(listener: (summary: ProjectSummary) => void): () => void;
   listUnavailableProjectFiles(): Promise<string[]>;
   selectCamera(projectId: string, cameraId: string, timelineSelectionId?: string): Promise<void>;
+  selectTargets(projectId: string, targets: ObjectTarget[], mode: SelectionMode): Promise<void>;
   selectObject(projectId: string, objectId: string | null, toggle?: boolean, materialPart?: string, timelineSelectionId?: string): Promise<void>;
   restoreProject(projectId: string, expectedRevision: number, direction: 'undo' | 'redo'): Promise<Cinematography | undefined>;
   saveSoftboxes(edit: { expectedSelectedObjectId?: string; projectId: string; expectedRevision: number; requestId: string;

@@ -7,6 +7,7 @@ export interface ProjectedLabel {
     height: number;
     selected: boolean;
     previouslyVisible?: boolean;
+    hovered?: boolean;
 }
 
 interface LabelRect {
@@ -72,13 +73,16 @@ export function getVisibleLabels<T extends ProjectedLabel>(
     // Retain the last frame's labels while they fit. Newly entering labels need
     // a small gap before they can take a place during an orbit.
     labels.forEach((label) => {
-        if (label.selected) tryPlace(label);
+        if (label.hovered) tryPlace(label);
     });
     labels.forEach((label) => {
-        if (!label.selected && label.previouslyVisible) tryPlace(label);
+        if (!label.hovered && label.selected) tryPlace(label);
     });
     labels.forEach((label) => {
-        if (!label.selected && !label.previouslyVisible) tryPlace(label, 3);
+        if (!label.hovered && !label.selected && label.previouslyVisible) tryPlace(label, 3);
+    });
+    labels.forEach((label) => {
+        if (!label.hovered && !label.selected && !label.previouslyVisible) tryPlace(label, 6);
     });
     return visible;
 }

@@ -118,6 +118,7 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
     return null;
   }
   await act(() => root.render(createElement(Harness)));
+  await act(() => control(tree, 'WorkspaceModeButton').change('edit'));
   const get = name => {
     const result = control(tree, name);
     assert.ok(result, name);
@@ -437,6 +438,24 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   assert.equal(await viewport.pick(200, 200), 'lamp');
   const picks = requests.filter(r => r.type === 'scene.pick');
   assert.deepEqual(picks.map(r => [r.x, r.y]), [[0.25, 0.5], [0.25, 0.5], [0.125, 1 / 3]]);
+  const note = { projectId: scene.projectId, revision: scene.revision, cameraId: 'wide', timeMs: 1750,
+    aspect: 16 / 9, view: { ...view, yaw: 20 } };
+  let captureFrame;
+  window.studio = { captureWebNote: async (id, cover) => {
+    assert.equal(id, scene.projectId);
+    captureFrame = cover;
+    return 'data:image/png;base64,fixture';
+  } };
+  const originalImage = global.Image;
+  global.Image = class { async decode() {} };
+  t.after(() => { if (originalImage) global.Image = originalImage; else delete global.Image; });
+  for (const mismatch of [{ projectId: 'other' }, { revision: 0 }, { timeMs: 0 }, { cameraId: 'other' }, { view }])
+    assert.equal(await viewport.noteSurface.capture({ ...note, ...mismatch }), undefined);
+  assert.equal(captureFrame, undefined);
+  assert.equal((await viewport.noteSurface.capture(note)).source.src, 'data:image/png;base64,fixture');
+  assert.deepEqual(captureFrame, viewport.coverFrame());
+  assert.deepEqual(await viewport.noteSurface.pick(note, { x: .25, y: .5 }), { kind: 'object', id: 'lamp' });
+  assert.deepEqual([requests.at(-1).x, requests.at(-1).y], [.25, .5]);
   const pending = viewport.pick(200, 300);
   scene.revision++;
   assert.equal(await pending, undefined);
@@ -794,7 +813,7 @@ test('a selected object has a preview between the inspector title and visibility
     createElement(ObjectTransformInspector, { object, web: object },
       createElement(WebProperties, { object, locked: false }))));
   const html = render(() => {});
-  assert.match(html, /<header>Desk lamp<\/header>.*<canvas[^>]+aria-label="Desk lamp".*web.visible/);
+  assert.match(html, /<header[^>]*>.*Desk lamp.*<\/header>.*<canvas[^>]+aria-label="Desk lamp".*web.visible/);
   assert.match(html, /<span[^>]*left-2 top-2[^>]*>object<\/span>/);
   assert.doesNotMatch(render(undefined), /<canvas/);
 });
@@ -1347,6 +1366,7 @@ test('an explicitly selected outgoing shot keeps its own target at a cut while p
     return null;
   }
   await act(() => root.render(createElement(Harness)));
+  await act(() => control(tree, 'WorkspaceModeButton').change('edit'));
   await act(() => control(tree, 'CameraTimeline').seekPlayhead(3000, false));
   const preview = () => control(tree, 'ShootingPreview').current;
   assert.equal(preview().binding.id, 'second');

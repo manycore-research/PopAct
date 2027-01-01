@@ -28,6 +28,7 @@ export interface EditResult {
   revision: number;
   objectIds: string[];
   savedPath: string;
+  motionImpact?: ReturnType<typeof import('./motion-impact').motionImpact>;
   cameraPlans?: Awaited<ReturnType<typeof planCameraShots>>['receipts'];
   reconciliation?: { requestId: string; fromRevision: number; ontoRevision: number };
 }
@@ -289,6 +290,32 @@ function validateTimelineNames(previous: Cinematography | undefined, next: Cinem
   }
 }
 
+function patchPositionKeys(current: StoredProject, changes: NonNullable<SceneEdit['objectKeyChanges']>) {
+  if (!current.cinematography) throw new StudioError('invalid_input', 'Missing timeline.');
+  const sequence = structuredClone(current.cinematography);
+  const tracks = new Map(sequence.objects?.filter(t => !t.part).map(t => [t.id, t]));
+  const seen = new Set<string>();
+  for (const change of changes) {
+    const { objectId, segmentId, timeMs, position, positionDelta } = change;
+    const track = tracks.get(objectId);
+    const keys = segmentId !== undefined ? track?.segments?.find(s => s.id === segmentId)?.keys
+      : track?.segments?.length ? undefined : track?.keys;
+    const key = keys?.find(k => k.time === timeMs);
+    if (!key) throw new StudioError('invalid_input', 'Expected an existing root position key at the specified time and segment.');
+    const identity = JSON.stringify([objectId, segmentId, timeMs]);
+    if (seen.has(identity)) throw new StudioError('invalid_input', 'Duplicate position key change.');
+    seen.add(identity);
+    for (const [index, axis] of (['x', 'y', 'z'] as const).entries()) {
+      const delta = positionDelta?.[axis];
+      const value = delta === undefined ? position?.[axis] : key.position[index] + delta;
+      if (value === undefined) continue;
+      if (!Number.isFinite(value)) throw new StudioError('invalid_input', 'Position exceeds numeric range.');
+      key.position[index] = value;
+    }
+  }
+  return sequence;
+}
+
 export async function prepareWorkspaceEdit(
   current: StoredProject,
   edit: SceneEdit,
@@ -302,7 +329,7 @@ export async function prepareWorkspaceEdit(
   const hash = createHash('sha256').update(JSON.stringify(edit)).digest('hex');
   const generationTaskId = edit.addAssetInstances?.generationTaskId;
   if (generationTaskId && (edit.areas || edit.addWebObjects || edit.webChanges || edit.addModels || edit.addObjects || edit.changes || edit.removeObjects || edit.removeAssetInstances ||
-      edit.environment || edit.cinematography || edit.shotChanges || edit.renderer))
+      edit.environment || edit.cinematography || edit.shotChanges || edit.objectKeyChanges || edit.renderer))
     throw new StudioError('invalid_input', 'Place a generated model in a separate scene edit.');
   const receipt = current.editReceipts?.find(item => item.requestId === edit.requestId);
   if (receipt) {
@@ -346,7 +373,12 @@ export async function prepareWorkspaceEdit(
     throw new StudioError('invalid_input', error.message);
   }
   const aspect = aspectRatio(current.projectAspect ?? defaultProjectAspect);
-  if (edit.shotChanges) {
+  if (edit.objectKeyChanges) {
+    if (edit.cinematography || edit.shotChanges || edit.cameraPlans || edit.autoPaceShotIds) {
+      throw new StudioError('invalid_input', 'Send object key changes separately from camera and sequence edits.');
+    }
+    edit = { ...edit, cinematography: patchPositionKeys(current, edit.objectKeyChanges) };
+  } else if (edit.shotChanges) {
     const sequence = current.cinematography;
     if (edit.cinematography || !sequence) throw new StudioError('invalid_input', 'Shot changes require an existing timeline and cannot replace it.');
     const changes = new Map(edit.shotChanges.map(shot => [shot.id, shot]));
@@ -568,7 +600,7 @@ export async function prepareWorkspaceEdit(
       throw new StudioError('invalid_input', error instanceof Error ? error.message : String(error));
     }
   }
-  if (edit.cinematography && !edit.shotChanges) {
+  if (edit.cinematography && !edit.shotChanges && !edit.objectKeyChanges) {
     next.cinematography = connectNewOverheadShots(next, current.cinematography,
       aspectRatio(next.projectAspect ?? defaultProjectAspect));
   }
@@ -589,7 +621,7 @@ export async function prepareWorkspaceEdit(
   }
   const revision = nextRevision(current);
   next.revision = revision;
-  const result = { projectId: edit.projectId, revision, savedPath, ...(cameraPlans && { cameraPlans }),
+  const result: EditResult = { projectId: edit.projectId, revision, savedPath, ...(cameraPlans && { cameraPlans }),
     objectIds: [...new Set([...modified, ...removed])], ...(reconciliation && { reconciliation }) };
   next.editReceipts = [...(current.editReceipts ?? []),
     ...(reconciliation ? [{ requestId: edit.requestId, hash: createHash('sha256').update(JSON.stringify(edit)).digest('hex'), result }] : []),

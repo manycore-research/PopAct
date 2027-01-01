@@ -1,4 +1,5 @@
 import { TimelineMarkerIcon } from './timeline-icons';
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { TimelineScroll } from './timeline-position';
 import { useContext, useState } from 'react';
 import { useTimelineKeyDrag } from './use-timeline-key-drag';
@@ -9,7 +10,7 @@ import { useLanguage } from '../i18n/language';
 import { handleTimelineDelete, TimelineButton, TimelineItemButton } from './timeline-item-button';
 
 function markerLabel(t: ReturnType<typeof useLanguage>['t'], lane: KeyLane, ms: number) {
-  return t('timeline.labelAtTime', { label: t(lane === 'motion' ? 'timeline.motionKeyframe' : 'timeline.framingKeyframe'), time: (ms / 1000).toFixed(3) });
+  return t('timeline.labelAtTime', { label: t(lane === 'motion' ? 'timeline.motionKeyframe' : 'timeline.framingKeyframe'), time: formatTimelineTime(ms) });
 }
 
 export function PreviewKeyMarker({ lane, time, left, pressed, locked = false, select, remove, onProtectedDelete }: {

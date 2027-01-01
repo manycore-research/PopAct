@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject, type ReactNode } from 'react';
-import { Toast } from '../components/ui/toast';
+import { WindowToast } from '../components/ui/toast';
 import { useLanguage } from '../i18n/language';
 import type { CameraPort } from '../preview/shot-preview';
 import { bindViewportNavigation } from '../viewport-controls/keyboard-navigation';
@@ -87,9 +87,7 @@ function SceneGenerationOverlay({ editor, port }: {
     onDrop={event => { event.preventDefault(); notify(); }} />;
   return <>
     {gestureSurface}
-    {notice && <div className="pointer-events-none absolute inset-x-4 top-4 z-50 flex justify-center">
-      <Toast onClose={dismissNotice}>{t('scene.generating')}</Toast>
-    </div>}
+    {notice && <WindowToast onClose={dismissNotice}>{t('scene.generating')}</WindowToast>}
   </>;
 }
 

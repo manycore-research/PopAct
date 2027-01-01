@@ -23,7 +23,7 @@ function projectedAxes(view: CameraView) {
   }).sort((a, b) => a.depth - b.depth);
 }
 
-export function OrientationGizmo({ port, disabled }: { port: CameraPort; disabled: boolean }) {
+export function OrientationGizmo({ port, disabled }: { port: Pick<CameraPort, 'read' | 'apply' | 'onOrientationChange'>; disabled: boolean }) {
   const { t } = useLanguage();
   const [points, setPoints] = useState(() => projectedAxes(port.read()));
   const press = useRef<{ id: number; x: number; y: number; view: CameraView; axis?: Axis; moved: boolean }>(undefined);

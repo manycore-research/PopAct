@@ -8,9 +8,11 @@ export function useTimelineKeyDrag({ timeMs, startMs, endMs, scale, locked, snap
 }) {
   const hint = useContext(TimelineSnapHint);
   const origin = useRef<{ pointerId: number; x: number; dragged: boolean; cleanup(): void } | null>(null);
+  const [limit, setLimit] = useState<{ x: number; y: number; min: boolean }>();
   const [draft, setDraft] = useState<number | null>(null);
   useTimelineEdit(draft !== null);
   function show(ms: number | null) {
+    if (ms === null) setLimit(undefined);
     setDraft(ms);
     preview?.(ms);
   }
@@ -19,6 +21,7 @@ export function useTimelineKeyDrag({ timeMs, startMs, endMs, scale, locked, snap
     const ms = timeMs + dx * 1000 / scale;
     const snapped = event.altKey ? Math.round(ms) : snapTime(ms);
     const bounded = Math.max(startMs, Math.min(endMs, snapped));
+    setLimit(bounded === snapped ? undefined : { x: event.clientX, y: event.clientY, min: snapped < bounded });
     const writable = projectTime ? projectTime(bounded) : bounded;
     if (writable !== snapped) hint?.();
     return writable;
@@ -33,7 +36,7 @@ export function useTimelineKeyDrag({ timeMs, startMs, endMs, scale, locked, snap
     return true;
   }
   useLayoutEffect(() => () => { cancel(); }, [locked, timeMs, startMs, endMs, scale]);
-  return { draft, cancel, handlers: {
+  return { draft, limit, cancel, handlers: {
     onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
       if (event.key === 'Escape' && cancel()) {
         event.preventDefault();

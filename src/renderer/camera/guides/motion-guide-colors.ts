@@ -1,5 +1,5 @@
 export const motionGuideColors = {
-  inactive: '#246ba5',
-  active: '#2a9aea',
-  stationText: '#10263a'
+  inactive: '#708ba8',
+  active: '#2878ef',
+  stationText: '#ffffff'
 };

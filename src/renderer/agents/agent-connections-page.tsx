@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { SidebarInset } from '../components/ui/sidebar';
 import { WindowToast } from '../components/ui/toast';
 import { HomeConnections, type HomeAgents } from './home-agents';
+import { setupPageClass } from '../home/setup-steps';
 import { useLanguage } from '../i18n/language';
 
 interface Props {
@@ -21,11 +22,12 @@ export function AgentConnectionsPage({ agents, first = false, onBack }: Props) {
     return () => window.clearTimeout(timeout);
   }, [copied]);
 
-  return <SidebarInset className="workspace-page home-page block">
+  const Container = first ? 'main' : SidebarInset;
+  return <Container className={first ? setupPageClass : 'workspace-page home-page block'}>
     {!first && <Button variant="ghost" size="sm" onClick={onBack}>
       <ChevronLeft />{t('start.back')}
     </Button>}
     <HomeConnections agents={agents} first={first} onHome={onBack} onCopied={() => setCopied(true)} />
     {copied && <WindowToast onClose={() => setCopied(false)}>{t('home.promptCopied')}</WindowToast>}
-  </SidebarInset>;
+  </Container>;
 }

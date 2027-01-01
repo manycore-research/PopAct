@@ -1,18 +1,31 @@
+// Re-evaluate a stationary pointer as well as pointer moves, without changing selection.
+export function bindPartModifier(change: (active: boolean) => void, signal: AbortSignal) {
+  const key = (event: KeyboardEvent) => {
+    if (event.key === 'Alt' && !event.repeat) change(event.type === 'keydown');
+  };
+  window.addEventListener('keydown', key, { signal, capture: true });
+  window.addEventListener('keyup', key, { signal, capture: true });
+  window.addEventListener('blur', () => change(false), { signal });
+}
+
 // Navigation and transform tools consume their own gestures before this listener.
 export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
   blocked(): boolean;
   pick(x: number, y: number): string | undefined;
   pickAsync?(x: number, y: number): Promise<string | undefined>;
   select(id: string | null, toggle: boolean): void;
+  selectPart?(id: string, toggle: boolean, x: number, y: number): void;
   clearModels(): void;
   doubleClick(id: string, toggle: boolean, x: number, y: number): void;
 }, signal: AbortSignal) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pendingPick: (() => void) | undefined;
   let down: { id: number; button: number; x: number; y: number } | undefined;
   let previous: string | undefined;
   let doubleTarget: string | undefined;
   let generation = 0;
   function cancelPending() {
+    pendingPick = undefined;
     generation++;
     clearTimeout(timer);
     timer = undefined;
@@ -33,15 +46,23 @@ export function bindModelClicks(canvas: HTMLCanvasElement, actions: {
       return;
     }
     const toggle = event.shiftKey || event.metaKey;
-    timer = setTimeout(() => {
-      timer = undefined;
+    if (event.altKey && actions.selectPart) {
+      reset();
+      actions.selectPart(id, toggle, event.offsetX, event.offsetY);
+      return;
+    }
+    pendingPick = () => {
+      cancelPending();
       if (!actions.blocked()) actions.select(id, toggle);
-    }, 200);
+    };
+    timer = setTimeout(pendingPick, 200);
   }
   const listen = { signal };
   // A new interaction (including a label, camera handle or timeline click)
   // supersedes an earlier hit that is still waiting for the double-click window.
   window.addEventListener('pointerdown', e => {
+    // Switching workspace during the double-click interval must keep the last pick.
+    if ((e.target as Element | null)?.closest?.('[data-viewport-switch]')) pendingPick?.();
     if (e.target !== canvas || e.button !== 0) reset();
     else {
       cancelPending();

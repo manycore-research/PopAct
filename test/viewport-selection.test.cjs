@@ -27,7 +27,7 @@ const { cameraSurfacePicker } = require('../src/renderer/camera/guides/camera-su
 
 test('timeline playback keeps the playhead at the same screen position while the ruler scrolls', () => {
   const { timelinePlayheadWindow } = require('../src/renderer/timeline/timeline-position.ts');
-  const visibleWidth = 400, rightEdge = 378;
+  const visibleWidth = 400, rightEdge = 369;
   let scrollLeft = 0;
   for (const marker of [320, 367.5, 378, 387.6, 397.1, 466.3, 502.7, 502.7]) {
     const next = timelinePlayheadWindow(marker, scrollLeft, visibleWidth);
@@ -41,7 +41,7 @@ test('timeline playback keeps the playhead at the same screen position while the
     }
   }
   assert.equal(timelinePlayheadWindow(20, scrollLeft, visibleWidth).scrollLeft, 20, 'Seeking left reveals the playhead');
-  assert.equal(timelinePlayheadWindow(320, 100, visibleWidth).animationLimitPx, 478,
+  assert.equal(timelinePlayheadWindow(320, 100, visibleWidth).animationLimitPx, 100 + rightEdge,
     'Playback in a scrolled viewport animates up to its visible edge');
 });
 
@@ -110,7 +110,7 @@ test('the label canvas leaves trajectory dots to the depth-tested pass and paint
   assert.deepEqual(calls.splice(0), [], 'A second canvas dot would show through foreground geometry');
   for (const state of [{ active: true }, { selected: true }]) {
     labels.point(guide, { station: 1, ...state }, position);
-    assert.deepEqual(calls.splice(0), [['icon', '#2a9aea'], ['station', '1']]);
+    assert.deepEqual(calls.splice(0), [['icon', '#2878ef'], ['station', '1']]);
   }
   for (const trajectory of ['character', 'light']) {
     for (const selected of [false, true]) {
@@ -690,7 +690,7 @@ test('viewport hover follows the visible target and the latest pointer position'
         ...base, id: trajectory ?? 'camera', trajectory, colorSlot: index + 2,
         paths: [[[index, 0, 0], [index, 1, 0]]], pathIds: [trajectory ?? 'camera'], pathGroups: []
       }));
-      for (const [active, expected] of [[false, '#246ba5'], [true, '#2a9aea']]) {
+      for (const [active, expected] of [[false, '#708ba8'], [true, '#2878ef']]) {
         setColors.mock.resetCalls();
         guides.update(traces.map(guide => ({ ...guide, pathActive: [active] })));
         assert.deepEqual(setColors.mock.calls.map(call => call.arguments[0].toString()),
@@ -2313,9 +2313,7 @@ test('expanded timeline key parity with camera', async t => {
     button = children[0].props;
     const positioner = children[1]?.props?.children.props.children;
     const popup = positioner?.props.children;
-    const items = Children.toArray(popup?.props.children);
-    if (popup) assert.equal(items.length, 1, 'A key marker only offers deletion');
-    item = items[0]?.props;
+    item = require('react').Children.toArray(popup?.props.children).find(node => node.props.onClick === trigger.props.remove)?.props;
     return null;
   }
   const pointer = { button: 0, pointerId: 1, currentTarget: { focus() {}, setPointerCapture() {} }, clientX: 0 };
@@ -2832,4 +2830,116 @@ test('transmissive GLB materials share one scene color request and release it af
   app.assets.remove(opaque);
   assert.deepEqual(changes, [true, false], 'Only the first and last transmissive material change the render passes');
   patterned.resource.refractionMap.destroy();
+});
+test('axis labels scrub with capture, fine control, one commit and cancellable previews', t => {
+  const { startAxisScrub } = require('../src/renderer/camera/axis-scrub.ts');
+  global.window = new EventTarget();
+  global.HTMLInputElement = class {};
+  t.after(() => { delete global.window; delete global.HTMLInputElement; });
+  let captured;
+  const input = { value: '1', disabled: false };
+  const handle = Object.assign(new EventTarget(), {
+    parentElement: { querySelector: () => input }, ownerDocument: {}, dataset: {},
+    setPointerCapture: id => { captured = id; }, hasPointerCapture: id => captured === id,
+    releasePointerCapture: () => { captured = undefined; }
+  });
+  const previews = [], changes = [];
+  const begin = () => startAxisScrub({ currentTarget: handle, button: 0, pointerId: 1, isPrimary: true,
+    clientX: 50, preventDefault() {}, stopPropagation() {} }, {
+    value: 1, min: Number.MIN_VALUE, max: 2, precision: 4, step: 0.01,
+    preview: n => previews.push(n), change: n => changes.push(n)
+  });
+  function fire(type, clientX, shiftKey = false) {
+    handle.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, clientX, shiftKey }));
+  }
+  begin();
+  fire('pointermove', 70);
+  assert.equal(input.value, '1.2');
+  fire('pointermove', 80, true);
+  assert.equal(input.value, '1.21');
+  assert.deepEqual(changes, []);
+  fire('pointerup', 80);
+  assert.equal(captured, undefined);
+  assert.deepEqual(previews, [1.2, 1.21, undefined]);
+  assert.deepEqual(changes, [1.21]);
+  begin();
+  fire('pointermove', -500);
+  assert.equal(input.value, '0.0001');
+  window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  assert.equal(input.value, '1');
+  fire('pointerup', -500);
+  begin();
+  fire('pointermove', 200);
+  assert.equal(input.value, '2');
+  fire('pointercancel', 200);
+  begin();
+  fire('pointerup', 51);
+  assert.deepEqual(changes, [1.21]);
+  assert.equal(captured, undefined);
+  assert.equal(input.value, '1');
+});
+
+test('linked scaling previews sibling values without remounting the edited axis', async t => {
+  const { TransformVector } = require('../src/renderer/inspector/object-transform-inspector.tsx');
+  const { createElement, act } = require('react');
+  const { createRoot } = require('react-dom/client');
+  const doc = Object.assign(new EventTarget(), { nodeType: 9 });
+  const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: doc }));
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  global.window = { document: doc, HTMLIFrameElement: class {} };
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.window;
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+  });
+  t.mock.method(require('../src/renderer/i18n/language.ts'), 'useLanguage', () => ({ t: key => key }));
+  let toggle, fields;
+  function Inspector() {
+    const vector = TransformVector({ extent: true, value: [2, 3, 4], title: 'scale', locked: false });
+    toggle = vector.props.children[0].props.children[1].props.children.props.onClick;
+    fields = vector.props.children[1].props.children.map(node => node.props);
+    return null;
+  }
+  await act(() => root.render(createElement(Inspector)));
+  await act(() => toggle());
+  await act(() => fields[0].preview(4));
+  assert.deepEqual(fields.map(f => f.value), [2, 8, 6]);
+  await act(() => fields[0].preview(3));
+  assert.deepEqual(fields.map(f => f.value), [2, 6, 4.5]);
+  await act(() => fields[0].preview());
+  assert.deepEqual(fields.map(f => f.value), [2, 4, 3]);
+});
+
+test('animation timing wheel batches an edit, respects bounds and supports fine steps', async t => {
+  const { bindNumberWheel } = require('../src/renderer/inspector/camera-inspector-fields.tsx');
+  const field = new EventTarget();
+  const input = Object.assign(new EventTarget(), {
+    parentElement: field, min: '0.001', max: '1.15', value: '1', focus() {},
+    blur() { this.dispatchEvent(new Event('blur')); }
+  });
+  Object.defineProperty(input, 'valueAsNumber', { get: () => Number(input.value) });
+  const commits = [];
+  input.addEventListener('blur', () => commits.push(input.value));
+  const dispose = bindNumberWheel(input, 0.1, 3);
+  t.after(dispose);
+  function scroll(deltaY, options = {}) {
+    const e = Object.assign(new Event('wheel', { cancelable: true }), { deltaY, deltaX: 0, deltaMode: 0, ...options });
+    field.dispatchEvent(e);
+    return e.defaultPrevented;
+  }
+  assert.equal(scroll(-100, { ctrlKey: true }), false);
+  assert.equal(scroll(-100), true);
+  assert.equal(input.value, '1.1');
+  scroll(-100);
+  assert.equal(input.value, '1.15');
+  scroll(100, { shiftKey: true });
+  assert.equal(input.value, '1.14');
+  assert.deepEqual(commits, []);
+  await new Promise(resolve => setTimeout(resolve, 230));
+  assert.deepEqual(commits, ['1.14']);
+  input.value = '0.05';
+  scroll(100);
+  assert.equal(input.value, '0.001');
+  dispose();
+  assert.equal(scroll(-100), false);
 });

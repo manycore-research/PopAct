@@ -2,7 +2,7 @@ import type { Softbox } from '../../shared/softbox-motion';
 import { canScaleLight } from '../../shared/studio-light';
 import { Menu } from '@base-ui/react/menu';
 import { ArrowDownToLine, Check, ChevronDown, ChevronRight, CircleAlert, Combine, Crosshair, EyeOff, GripVertical, Library, LoaderCircle, Move3d, Scaling, Trash2 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Button } from '../components/ui/button';
 import type { CameraPort } from '../preview/shot-preview';
 import { useLanguage } from '../i18n/language';
@@ -44,8 +44,8 @@ function SaveAssetButton({ save }: { save(): Promise<void> }) {
   </>;
 }
 
-export function ObjectToolbar({ port, editor, count, transformId, boundName, light, asset, locked, visible, remove }: {
-  port: CameraPort | null; editor: RefObject<HTMLDivElement | null>; count: number; transformId?: string; boundName?: string; light?: Softbox;
+export function ObjectToolbar({ preview, port, editor, count, transformId, boundName, light, asset, locked, visible, remove }: {
+  preview?: boolean; port: CameraPort | null; editor: RefObject<HTMLDivElement | null>; count: number; transformId?: string; boundName?: string; light?: Softbox;
   asset?: { name: string; save(): Promise<void> };
   locked: boolean; visible: boolean; remove(): void;
 }) {
@@ -53,14 +53,13 @@ export function ObjectToolbar({ port, editor, count, transformId, boundName, lig
   const [mode, setMode] = useState<Transform>('simple');
   const [equalRatio, setEqualRatio] = useState(true);
   const controls = port?.objectControls;
-  const drag = useRef<{ id: number; x: number; y: number }>(undefined);
   const shortcut = (label: string, key: string) => t('viewport.toolShortcut', { label, key });
   useLayoutEffect(() => {
-    controls?.configure(mode, locked, !!transformId && equalRatio);
-  }, [controls, mode, locked, transformId, equalRatio]);
+    controls?.configure(preview ? 'simple' : mode, locked, !!transformId && equalRatio, preview);
+  }, [controls, mode, locked, transformId, equalRatio, preview]);
   useLayoutEffect(() => {
     const root = editor.current;
-    if (!root || !controls || !count || locked || !visible) return;
+    if (preview || !root || !controls || !count || locked || !visible) return;
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
           event.isComposing || port?.interacting?.() || !(event.target instanceof Element) || !root.contains(event.target) ||
@@ -75,9 +74,9 @@ export function ObjectToolbar({ port, editor, count, transformId, boundName, lig
     };
     root.addEventListener('keydown', key);
     return () => root.removeEventListener('keydown', key);
-  }, [editor, controls, count, locked, visible, mode, port, light]);
+  }, [editor, controls, count, locked, visible, mode, port, light, preview]);
   const transformMenu = !!transformId && count === 1;
-  if (!controls || !visible || locked || (!transformMenu && !asset)) return null;
+  if (preview || !controls || !visible || locked || (!transformMenu && !asset)) return null;
   const ModeIcon = { combined: Combine, simple: Move3d, scale: Scaling }[mode];
   const transform = shortcut(t('viewport.transformMode'), 'R');
   const ground = shortcut(t('viewport.groundModel'), 'G');
@@ -89,21 +88,8 @@ export function ObjectToolbar({ port, editor, count, transformId, boundName, lig
     setEqualRatio(proportional);
     setMode('scale');
   }
-  return <div ref={controls.setToolbar} className="object-toolbar gap-1 rounded-full border border-border bg-card p-1 text-card-foreground shadow-sm"
-    role="toolbar" aria-label={menuName ? t('assets.moreActionsFor', { name: menuName }) : t('viewport.characterMenu')}>
-    <ViewportTooltip label={t('viewport.dragMenu')}>
-      <span className="object-toolbar-grip grid place-items-center self-stretch rounded-full px-1 text-muted-foreground hover:bg-muted hover:text-foreground" onPointerDown={event => {
-        if (!event.isPrimary || event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-        event.preventDefault();
-      }} onPointerMove={event => {
-        const last = drag.current;
-        if (last?.id !== event.pointerId) return;
-        controls.moveToolbar(event.clientX - last.x, event.clientY - last.y);
-        last.x = event.clientX; last.y = event.clientY;
-      }} onLostPointerCapture={() => { drag.current = undefined; }}><GripVertical size={14}/></span>
-    </ViewportTooltip>
+  return <ObjectToolbarFrame toolbarRef={controls.setToolbar} moveToolbar={controls.moveToolbar}
+    label={menuName ? t('assets.moreActionsFor', { name: menuName }) : t('viewport.characterMenu')}>
     {transformMenu && <>
       <ViewportTooltip label={t('viewport.focusModel')}>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={t('viewport.focusModel')} onClick={controls.focus}><Crosshair/></Button>
@@ -135,5 +121,29 @@ export function ObjectToolbar({ port, editor, count, transformId, boundName, lig
       </ViewportTooltip>
     </>}
     {asset && <SaveAssetButton save={asset.save}/>}
+  </ObjectToolbarFrame>;
+}
+
+export function ObjectToolbarFrame({ toolbarRef, moveToolbar, label, children }: {
+  toolbarRef: Ref<HTMLDivElement>; moveToolbar(dx: number, dy: number): void; label: string; children: ReactNode;
+}) {
+  const { t } = useLanguage();
+  const drag = useRef<{ id: number; x: number; y: number }>(undefined);
+  return <div ref={toolbarRef} className="object-toolbar gap-1 rounded-full border border-border bg-card p-1 text-card-foreground shadow-sm"
+    role="toolbar" aria-label={label}>
+    <ViewportTooltip label={t('viewport.dragMenu')}>
+      <span className="object-toolbar-grip grid place-items-center self-stretch rounded-full px-1 text-muted-foreground hover:bg-muted hover:text-foreground" onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        event.preventDefault();
+      }} onPointerMove={event => {
+        const last = drag.current;
+        if (last?.id !== event.pointerId) return;
+        moveToolbar(event.clientX - last.x, event.clientY - last.y);
+        last.x = event.clientX; last.y = event.clientY;
+      }} onLostPointerCapture={() => { drag.current = undefined; }}><GripVertical size={14}/></span>
+    </ViewportTooltip>
+    {children}
   </div>;
 }

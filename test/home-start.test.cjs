@@ -45,3 +45,56 @@ test('home discovery leaves absent configs alone and distinguishes PopAct profil
     assert.equal(await registeredAgent(agent, home, other, {}), false);
   }
 });
+
+const { readFileSync } = require('node:fs');
+const { runInNewContext } = require('node:vm');
+const ts = require('typescript');
+const renderer = join(__dirname, '../src/renderer');
+
+test('a slow Codex probe does not block other home agents or override newer results', async () => {
+  const source = readFileSync(join(renderer, 'agents/home-agents.tsx'), 'utf8');
+  const hooks = {};
+  const requests = [];
+  const browser = Object.assign(new EventTarget(), { clearTimeout, studio: {
+    getHomeAgentSetup: name => new Promise(resolve => requests.push({ name, resolve })),
+    getCodexLaunch: async () => ({ phase: 'idle' })
+  } });
+  let setup;
+  const cleanups = [];
+  const react = {
+    useState(initial) {
+      if (initial && !initial.phase) {
+        setup = initial;
+        return [setup, update => { setup = update(setup); }];
+      }
+      return [initial, () => {}];
+    },
+    useCallback: callback => callback,
+    useRef: current => ({ current }),
+    useEffect: effect => cleanups.push(effect())
+  };
+  runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText, {
+    exports: hooks, window: browser,
+    require: name => ({
+      react, '../../shared/home-agents': require('../dist/node/shared/home-agents'),
+      '../i18n/language': { useLanguage: () => ({ t: key => key }) },
+      './use-agent-connections': { useAgentConnections: () => [] }
+    })[name] ?? {}
+  });
+  hooks.useHomeAgents();
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  requests.find(item => item.name === 'Claude Code').resolve('configured');
+  await tick();
+  assert.equal(setup['Claude Code'], 'configured');
+  assert.equal(setup.Codex, undefined);
+  browser.dispatchEvent(new Event('focus'));
+  const [old, current] = requests.filter(item => item.name === 'Codex');
+  current.resolve('configured');
+  await tick();
+  old.resolve('missing');
+  await tick();
+  assert.equal(setup.Codex, 'configured');
+  cleanups.forEach(cleanup => cleanup());
+});

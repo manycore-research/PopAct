@@ -12,7 +12,7 @@ import { Select } from '../components/ui/select';
 import { bindBoxSelection } from './box-selection';
 import { cameraHeightLockKey } from './keyboard-navigation';
 import { readPreference, savePreference } from '../lib/preferences';
-import { Compass, LockKeyhole, LockKeyholeOpen, PackagePlusIcon } from 'lucide-react';
+import { Compass, LockKeyhole, LockKeyholeOpen, PackagePlusIcon, ListFilter, Camera, Lightbulb, Route, Tag, Check } from 'lucide-react';
 import { OrientationGizmo } from './orientation-gizmo';
 import './editor-controls.css';
 
@@ -41,20 +41,13 @@ function ViewButton({ label, children, ...props }: ComponentProps<typeof Button>
   </ViewportTooltip>;
 }
 
-function GuideIcon({ visible }: { visible: boolean }) {
-  return <svg className="size-5" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 4h6v5H3zM9 5l4-2v7L9 8" /><path d="m13 10 4 7" strokeDasharray="2 2" />
-    <path d="m12 16 9 5m-9 0 9-5" />{!visible && <path d="m3 3 18 18" strokeWidth="2" />}
-  </svg>;
-}
-
 type ImportModelAction = 'localModel' | 'libraryModel';
 
-export function EditorControls({ port, disabled, points, names, toggleNames, guides, toggleGuides,
+export function EditorControls({ port, disabled, points, names, toggleNames, display, toggleDisplay,
   addCamera, cameraLimitReached, addLight, lightLimitReached, addingDisabled, importModel, importBusy, placing, onPlacementClick }: {
   port: CameraPort; disabled: boolean; points(): Vector3[]; names: boolean; toggleNames(): void;
-  guides: boolean; toggleGuides(): void;
+  display: Record<'cameras' | 'lights' | 'paths', boolean>;
+  toggleDisplay(key: 'cameras' | 'lights' | 'paths'): void;
   placing: boolean; onPlacementClick?(): void;
   addCamera(): void; cameraLimitReached: boolean; addLight?(): void; lightLimitReached: boolean; addingDisabled: boolean;
   importModel(action: ImportModelAction): void; importBusy: boolean;
@@ -64,8 +57,12 @@ export function EditorControls({ port, disabled, points, names, toggleNames, gui
   const [box, setBox] = useState(false);
   const toolbar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { setBox(false); }, [disabled, port]);
-  const namesLabel = t(names ? 'viewport.hideModelNames' : 'viewport.showModelNames');
-  const guidesLabel = t(guides ? 'viewport.hideCameraGuides' : 'viewport.showCameraGuides');
+  const filters = [
+    ['cameras', Camera, t('timeline.cameras')],
+    ['lights', Lightbulb, t('light.lights')],
+    ['paths', Route, t('prop.path')],
+    ['names', Tag, t('viewport.modelNames')]
+  ] as const;
   const orientationLabel = t('viewport.orientation');
 
   return <>
@@ -118,7 +115,7 @@ export function EditorControls({ port, disabled, points, names, toggleNames, gui
             data-box-zoom-toggle aria-pressed={box} onClick={() => setBox(!box)}>
             <i className="view-box-zoom-icon" aria-hidden="true" />
           </ViewButton>
-          <ViewButton disabled={disabled} label={t('viewport.reset')} onClick={() => {
+          <ViewButton disabled={disabled} label={t('viewport.showAllObjects')} onClick={() => {
             setBox(false);
             const editor = toolbar.current!.parentElement!;
             const next = resetEditorView(port.read(), points(), { width: editor.clientWidth, height: editor.clientHeight });
@@ -129,10 +126,23 @@ export function EditorControls({ port, disabled, points, names, toggleNames, gui
             {heightLocked ? <LockKeyhole/> : <LockKeyholeOpen/>}
           </ViewButton>
           <span className="view-controls-divider" aria-hidden="true" />
-          <ViewButton disabled={disabled || box} label={namesLabel} aria-pressed={names}
-            onClick={toggleNames}><i className="view-names-icon" aria-hidden="true" /></ViewButton>
-          <ViewButton disabled={disabled || box} label={guidesLabel} aria-pressed={guides}
-            onClick={toggleGuides}><GuideIcon visible={guides} /></ViewButton>
+          <Popover>
+            <ViewportTooltip label={t('viewport.filter')}>
+              <PopoverTrigger render={<Button type="button" variant="ghost" size="icon-sm" className="view-tool-button"
+                disabled={disabled || box} aria-label={t('viewport.filter')}/>}>
+                <ListFilter aria-hidden="true"/>
+              </PopoverTrigger>
+            </ViewportTooltip>
+            <PopoverContent side="top" align="end" className="w-48 gap-0.5 rounded-xl p-1.5" aria-label={t('viewport.filter')}>
+              {filters.map(([key, Icon, label]) => {
+                const active = key === 'names' ? names : display[key];
+                return <Button key={key} type="button" variant="ghost" size="sm"
+                className="justify-start gap-2 rounded-lg" aria-pressed={active} onClick={() => key === 'names' ? toggleNames() : toggleDisplay(key)}>
+                <Icon aria-hidden="true"/>{label}{active && <Check className="ml-auto" aria-hidden="true"/>}
+                </Button>;
+              })}
+            </PopoverContent>
+          </Popover>
           <Popover>
             <PopoverTrigger openOnHover delay={120} closeDelay={200} disabled={disabled || box}
               data-editor-orientation aria-label={orientationLabel}
