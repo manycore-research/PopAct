@@ -6,19 +6,22 @@ import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from
 import type { CameraPort } from './preview/shot-preview';
 import type { CameraView, DisplayedProject, ProjectSummary, StudioBridge } from '../shared/project';
 import { ProjectErrorBoundary } from './projects/project-error-boundary';
-import { ProjectList, type ProjectSort } from './projects/project-list';
+import type { ProjectSort } from './projects/project-list';
 import { forgetCover } from './projects/project-cover-cache';
-import { readPreference, removePreference, savePreference } from './lib/preferences';
+import { agentSetupKey, readPreference, removePreference, savePreference } from './lib/preferences';
 import { useStarActivity } from './account/use-star-activity';
 import { HomePage } from './home/home-page';
 import { Alert, AlertAction, AlertDescription } from './components/ui/alert';
 import { Button } from './components/ui/button';
+import { WindowToast } from './components/ui/toast';
 import { SidebarInset } from './components/ui/sidebar';
 import { Spinner } from './components/ui/spinner';
 import { StudioSidebar } from './workspace/sidebar';
 import { WindowTabs } from './workspace/window-tabs';
 import { initialView, projectOpenRequestPrefix, workbenchPage, workspaceView, type TabProject, type WorkspaceTab } from '../shared/workspace-tabs';
 
+const ProjectList = lazy(() => import('./projects/project-list').then(module => ({ default: module.ProjectList })));
+const CameraWorkspace = lazy(() => import('./camera/camera-workspace').then(module => ({ default: module.CameraWorkspace })));
 const AssetsPage = lazy(() => import('./asset-library/assets-page'));
 const SkillsPage = lazy(() => import('./skills/skills-panel'));
 const ApiPage = lazy(() => import('./api-settings/plugins-page'));
@@ -78,6 +81,7 @@ function PageMounted({ request }: { request: PageRequest }) {
 
 export function App({ requestedPage }: { requestedPage?: PageRequest }) {
   const { t } = useLanguage();
+  const [first, setFirst] = useState(() => !readPreference(agentSetupKey));
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [lastUsed, setLastUsed] = useState(() => new Map<string, number>());
   const lastVisit = useRef(0);
@@ -106,8 +110,15 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     previousRequest.current = requestedPage;
   }, [requestedPage]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [warning, setWarning] = useState<'projects.sceneSyncFailed' | 'projects.fileCheckFailed' | 'projects.closeFailed'>();
+  useEffect(() => {
+    if (!warning) return;
+    const timeout = window.setTimeout(() => setWarning(undefined), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [warning]);
   useStarActivity(projects, status === 'ready');
   const [attempt, setAttempt] = useState(0);
+  const retry = () => { setWarning(undefined); setStatus('loading'); setAttempt(value => value + 1); };
   useEffect(() => {
     let active = true;
     let catalogChanged = false;
@@ -121,17 +132,25 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
         updateProject(summary);
       }
       dispatch({ type: 'scene', scene, openedTab, background });
-    }, () => setStatus('failed'));
+    }, reportSceneFailure);
     const offSummary = window.studio.onProjectSummaryChanged(summary => {
       catalogChanged = true;
       updateProject(summary);
       dispatch({ type: 'renameProject', project: summary });
     });
-    Promise.all([window.studio.listLocalProjects(), subscription.ready, window.studio.listUnavailableProjectFiles()]).then(([available, , unavailable]) => {
+    function reportSceneFailure() {
+      if (active) setWarning('projects.sceneSyncFailed');
+    }
+    void subscription.ready.catch(reportSceneFailure);
+    void window.studio.listUnavailableProjectFiles().then(files => {
+      if (active) setUnavailableFiles(files);
+    }).catch(() => {
+      if (active) setWarning('projects.fileCheckFailed');
+    });
+    void window.studio.listLocalProjects().then(available => {
       if (!active) return;
       for (const project of available) knownProjects.add(project.projectId);
       catalogReady = true;
-      setUnavailableFiles(unavailable);
       const saved = new Map<string, number>();
       for (const { projectId } of available) {
         const time = Number(readPreference(recentKey(projectId)));
@@ -210,7 +229,7 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
       await window.studio.closeProject();
       return true;
     } catch {
-      setStatus('failed');
+      setWarning('projects.closeFailed');
       return false;
     }
   }
@@ -232,10 +251,16 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
     dispatch({ type: 'remove', key: tab.key });
   }
 
-  const titlebar = <WindowTabs tabs={view.tabs} page={workbenchPage(view)} active={view.active}
-    onSelect={selectTab}
-    onClose={tab => { void closeTab(tab).catch(() => setStatus('failed')); }}
-    onNew={() => { void showPage({ type: 'draft', key: crypto.randomUUID() }); }} />;
+  const onboarding = first && current === 'home' && !activeTab?.project;
+  const titlebar = <>
+    {!onboarding && <WindowTabs tabs={view.tabs} page={workbenchPage(view)} active={view.active}
+      onSelect={selectTab}
+      onClose={tab => { void closeTab(tab).catch(() => setWarning('projects.closeFailed')); }}
+      onNew={() => { void showPage({ type: 'draft', key: crypto.randomUUID() }); }} />}
+    {warning && status !== 'failed' && <WindowToast role="alert" onClose={() => setWarning(undefined)}>
+      {t(warning)}
+    </WindowToast>}
+  </>;
   const sidebar = <StudioSidebar recent={recent} current={view.scene ?? activeTab?.project ?? current}
     onNavigate={navigate} onOpen={open} onDelete={deleteProject} />;
   if (typeof current !== 'string') return <>
@@ -265,13 +290,18 @@ export function App({ requestedPage }: { requestedPage?: PageRequest }) {
   const mounted = requestedPage && current === requestedPage.page ? <PageMounted request={requestedPage} /> : null;
   return <>
     {titlebar}
-    {sidebar}
-    {current === 'home' && <><HomePage ready={status === 'ready'} recent={recent} onOpen={open} onDelete={deleteProject}
+    {!onboarding && sidebar}
+    {current === 'home' && <><HomePage first={first} onFinishSetup={() => {
+      savePreference(agentSetupKey, '1');
+      setFirst(false);
+    }} status={status} onRetry={retry} recent={recent} onOpen={open} onDelete={deleteProject}
       onNavigate={navigate} />{mounted}</>}
-    {current === 'projects' && <><ProjectList key={view.active ?? 'projects'} projects={projects} unavailableFiles={unavailableFiles} loading={status === 'loading'} failed={status === 'failed'}
-      onRetry={() => { setStatus('loading'); setAttempt(value => value + 1); }}
-      sort={projectSort} onSortChange={setProjectSort} draftTabKey={view.active ?? undefined}
-      onOpen={project => open(project, view.active ?? undefined)} onDelete={deleteProject} />{mounted}</>}
+    {current === 'projects' && <Suspense fallback={<SidebarInset aria-busy="true" className="items-center justify-center"><Spinner /></SidebarInset>}>
+      <ProjectList key={view.active ?? 'projects'} projects={projects} unavailableFiles={unavailableFiles} loading={status === 'loading'} failed={status === 'failed'}
+        onRetry={retry} sort={projectSort} onSortChange={setProjectSort} draftTabKey={view.active ?? undefined}
+        onOpen={project => open(project, view.active ?? undefined)} onDelete={deleteProject} />
+      {mounted}
+    </Suspense>}
     {(current === 'plugins' || current === 'api' || current === 'assets') && <Suspense fallback={<SidebarInset aria-busy="true" aria-label={t(pageLabels[current])} className="items-center justify-center"><Spinner /></SidebarInset>}>
       {current === 'assets' ? <AssetsPage /> : current === 'plugins' ? <SkillsPage /> : <ApiPage />}{mounted}
     </Suspense>}

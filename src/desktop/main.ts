@@ -1,3 +1,5 @@
+import { homeAgents, type HomeAgent, type AgentSetup } from '../shared/home-agents';
+import type { NoteImage } from '../shared/shot-notes';
 import { frameInput, FrameRenders, localFrameRegion } from './frame-render';
 import type { FrameInput } from '../shared/frame-render';
 import { convertAsset } from './asset-conversion';
@@ -26,7 +28,7 @@ import { startStudioServer } from '../runtime/server';
 import { prepareRetest, type RetestRequest } from '../runtime/retest';
 import { publishDesktopSession, sessionFile } from '../runtime/session';
 import { ProjectCoverStore } from './project-cover-store';
-import { captureWebCover, webCoverFrame } from './web-project-cover';
+import { captureWebCover, captureWebFramePixels, webCoverFrame } from './web-project-cover';
 import { isDevelopmentReload, PageNavigation } from './page-navigation';
 import type { PageRequest } from '../shared/navigation';
 import { readWindowState, rememberWindowState } from './window-state';
@@ -101,8 +103,13 @@ async function launch() {
     }
   };
   const opensProject = !!startup && process.env.STUDIO_OPEN_PROJECT === '1';
-  await installExampleProjects(directory, app.getLocale());
-  await workspace.init(opensProject);
+  // Keep MCP offline until a successful scan, including a retry from the home page.
+  let scanned!: () => void;
+  const catalogReady = new Promise<void>(resolve => { scanned = resolve; });
+  let initialization: Promise<void> | undefined;
+  const projectsReady = () => initialization ??= installExampleProjects(directory, app.getLocale())
+    .then(() => workspace.init(opensProject)).then(scanned)
+    .catch(error => { initialization = undefined; throw error; });
   const release = clientRelease(app.isPackaged, require('./release.json'));
   const windowStateFile = join(app.getPath('userData'), 'window-state.json');
   const savedWindow = await readWindowState(windowStateFile);
@@ -159,24 +166,27 @@ async function launch() {
     const cli = await desktop.cli();
     return !!cli && isCodexThreadArchived(cli, id);
   };
-  const agents = new AgentConnections();
+  const agents = new AgentConnections(Date.now, undefined, items => {
+    if (!studioWindow.isDestroyed()) studioWindow.webContents.send('studio:agent-connections-changed', items);
+  });
   handle('agent-connections', () => agents.list());
-  handle('home-agent-setup', async () => {
-    const home = app.getPath('home');
-    async function inspectCodex() {
-      const cli = await desktop.cli();
-      if (!cli) return 'unavailable';
-      return await withCodexServer(cli, call => configuration.registered(call)) ? 'configured' : 'missing';
-    }
-    async function inspect(agent: 'Claude Code' | 'WorkBuddy') {
-      return await registeredAgent(agent, home, configuration.connection) ? 'configured' : 'missing';
-    }
-    const [codexStatus, claude, workBuddy] = await Promise.all([
-      inspectCodex().catch(() => 'unknown'),
-      inspect('Claude Code').catch(() => 'unknown'),
-      inspect('WorkBuddy').catch(() => 'unknown')
-    ]);
-    return { Codex: codexStatus, 'Claude Code': claude, WorkBuddy: workBuddy };
+  const inspections = new Map<HomeAgent, Promise<AgentSetup>>();
+  async function inspectAgent(agent: HomeAgent): Promise<AgentSetup> {
+    if (agent !== 'Codex')
+      return await registeredAgent(agent, app.getPath('home'), configuration.connection) ? 'configured' : 'missing';
+    const cli = await desktop.cli();
+    if (!cli) return 'unavailable';
+    return await withCodexServer(cli, call => configuration.registered(call)) ? 'configured' : 'missing';
+  }
+  handle('home-agent-setup', (name: HomeAgent) => {
+    if (!homeAgents.includes(name)) throw new Error('Unknown agent');
+    const pending = inspections.get(name);
+    if (pending) return pending;
+    const check = inspectAgent(name).catch(() => 'unknown' as const).finally(() => {
+      if (inspections.get(name) === check) inspections.delete(name);
+    });
+    inspections.set(name, check);
+    return check;
   });
   async function openDesktopAgent(agent: unknown, entry?: unknown, workflowPrompt?: string | QuickStartDraft) {
     if (agent !== 'Claude Code' && agent !== 'WorkBuddy') throw new Error('Unknown desktop agent');
@@ -187,6 +197,7 @@ async function launch() {
       try {
         if (agent === 'WorkBuddy') await configureWorkBuddyMcp(configDir, configuration.connection);
         else await configureClaudeConnection(app.getPath('home'), configuration.connection);
+        inspections.delete(agent);
       } catch (error) {
         console.warn('[' + agent + '] Could not register PopAct MCP', (error as NodeJS.ErrnoException).code ?? 'invalid_settings');
         agents.failed(agent);
@@ -206,6 +217,7 @@ async function launch() {
   handle('open-workbuddy-authorization', async () => {
     try {
       await configureWorkBuddyMcp(desktopAgentConfigDir('WorkBuddy', app.getPath('home')), configuration.connection);
+      inspections.delete('WorkBuddy');
     } catch (error) {
       console.warn('[WorkBuddy] Could not register PopAct MCP', (error as NodeJS.ErrnoException).code ?? 'invalid_settings');
       return 'configFailed' as const;
@@ -233,9 +245,9 @@ async function launch() {
   handle('start-codex-chat', async (replace?: boolean, draft?: unknown, verifyOnly?: unknown) => {
     const workflow = quickStartDraftSchema.or(projectAgentPrompt).optional().parse(draft);
     agents.connecting('Codex');
-    const prompt = verifyOnly === true
-      ? 'Only report whether PopAct is connected. Do not create or modify a project. Reply in my language.' : workflow;
-    const launch = await codex.start(replace === true, prompt);
+    const launch = await codex.start(replace === true, verifyOnly === true
+      ? 'Only report whether PopAct is connected. Do not create or modify a project. Reply in my language.' : workflow);
+    inspections.delete('Codex');
     if (launch.phase === 'error' && launch.reason === 'notInstalled') agents.cancel('Codex');
     else if (launch.phase === 'error' || launch.phase === 'conflict' || launch.phase === 'expired') agents.failed('Codex');
     return launch;
@@ -391,20 +403,26 @@ async function launch() {
   let homeVisible = false;
   window.webContents.on('did-start-loading', () => { homeVisible = false; });
   handle('home-visible', (visible: boolean) => { homeVisible = visible === true; });
-  handle('list-local-projects', () => workspace.listSummaries());
-  handle('unavailable-project-files', () => workspace.listUnavailableProjectFiles());
+  function projectHandle<Args extends unknown[]>(channel: string, action: (...args: Args) => unknown) {
+    handle(channel, async (...args: Args) => {
+      await projectsReady();
+      return action(...args);
+    });
+  }
+  projectHandle('list-local-projects', () => workspace.listSummaries());
+  projectHandle('unavailable-project-files', () => workspace.listUnavailableProjectFiles());
   async function deleteProject(id: string, expectedRevision?: number) {
     await workspace.deleteProject(id, expectedRevision);
     await covers.remove(id).catch(error => console.warn('Could not remove project cover', error));
     if (!studioWindow.isDestroyed()) studioWindow.webContents.send('studio:project-deleted', id);
   }
-  handle('delete-project', (id: string) => deleteProject(id));
-  handle('create-project', async (name: string, template?: ProjectTemplate, draftTabKey?: string) => {
+  projectHandle('delete-project', (id: string) => deleteProject(id));
+  projectHandle('create-project', async (name: string, template?: ProjectTemplate, draftTabKey?: string) => {
     const project = await workspace.create(name, template, draftTabKey ?? true);
     return workspace.projectSummary(project.projectId);
   });
-  handle('duplicate-project', (id: string, suffix: string) => workspace.duplicateProject(id, suffix));
-  handle('rename-project', async (id: string, name: string) => {
+  projectHandle('duplicate-project', (id: string, suffix: string) => workspace.duplicateProject(id, suffix));
+  projectHandle('rename-project', async (id: string, name: string) => {
     const summary = await workspace.renameProject(id, name);
     if (!studioWindow.isDestroyed() && !studioWindow.webContents.isDestroyed())
       studioWindow.webContents.send('studio:project-summary-changed', summary);
@@ -430,6 +448,7 @@ async function launch() {
       x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve }));
   });
   handle('select-camera', (id: string, cameraId: string, timelineSelectionId?: string) => workspace.selectCamera(id, cameraId, timelineSelectionId));
+  handle('select-targets', (id: string, targets: unknown, mode: unknown) => workspace.selectTargets(id, targets, mode));
   handle('select-object', (id: string, objectId: string | null, toggle?: boolean, materialPart?: string, timelineSelectionId?: string) => workspace.select(id, objectId, true, toggle, materialPart, timelineSelectionId));
   handle('save-softboxes', (edit: unknown) => workspace.update(edit, true));
   handle('set-project-aspect', (edit: unknown) => workspace.update(edit, true));
@@ -443,14 +462,16 @@ async function launch() {
     if (draft.agent === 'WorkBuddy') return clipboard.writeText(draft.text);
     await desktop.open(await resolveCodexDraftUrl(draft.url, isArchived));
   }
+  handle('save-shot-notes', (id: string, revision: number, version: number, items: unknown, image?: NoteImage, replay?: boolean) =>
+    workspace.saveShotNotes(id, revision, version, items, image, replay === true));
   handle('prepare-agent-draft', sendAgentDraft);
   handle('fill-codex-draft', (id: string, text: string) => sendAgentDraft(id, 'Codex', text));
-  handle('open-project', async (id: string, completedTaskId?: string, tabKey?: string) => {
+  projectHandle('open-project', async (id: string, completedTaskId?: string, tabKey?: string) => {
     await workspace.open(id, completedTaskId, tabKey);
   });
-  handle('close-project', () => workspace.close(true));
+  projectHandle('close-project', () => workspace.close(true));
   handle('forget-project-tab', (id: string) => workspace.forgetProjectTab(id));
-  handle('active-scene', () => workspace.active(true));
+  projectHandle('active-scene', () => workspace.active(true));
   handle('restore-project', (id: string, revision: number, direction: 'undo' | 'redo') =>
     workspace.restore(id, revision, direction));
   const navigation = new PageNavigation(request => window!.webContents.send('studio:open-page', request));
@@ -468,7 +489,7 @@ async function launch() {
   function galleryProject(projectId: string) {
     return workspace.projectSummary(projectId).projectId;
   }
-  handle('list-gallery-videos', (projectId: string) => gallery.list(galleryProject(projectId)));
+  projectHandle('list-gallery-videos', (projectId: string) => gallery.list(galleryProject(projectId)));
   handle('delete-gallery-item', async (projectId: string, kind: string, id: string) => {
     galleryProject(projectId);
     if (kind === 'frame') return frames.remove(projectId, id);
@@ -528,7 +549,7 @@ async function launch() {
     if (!studioWindow.isDestroyed() && !studioWindow.webContents.isDestroyed())
       studioWindow.webContents.send('studio:blender-export-changed');
   });
-  handle('import-project-file', async (draftTabKey?: string) => {
+  projectHandle('import-project-file', async (draftTabKey?: string) => {
     const { canceled, filePaths } = await dialog.showOpenDialog(studioWindow, {
       properties: ['openFile'], filters: [{ name: 'PopAct / HTML', extensions: ['o3studio', 'html', 'htm'] }]
     });
@@ -553,6 +574,13 @@ async function launch() {
     if (!scene) throw new Error('Web project changed.');
     const path = await chooseProjectOutput(projectId, format);
     return path ? exportWebPlayer(scene, path, format) : null;
+  });
+  handle('capture-web-note', async (projectId: string, input: unknown) => {
+    const cover = webCoverFrame.parse(input);
+    const scene = workspace.snapshotForWebVideo(projectId, cover.frame.revision);
+    if (scene?.webScene?.mode !== 'seekable' || scene.webScene.sourceHash !== cover.sourceHash) return;
+    const pixels = await captureWebFramePixels(scene, cover, 1280);
+    return 'data:image/png;base64,' + pixels.toString('base64');
   });
   handle('capture-web-frame', async (input: unknown) => {
     const frame = frameInput.parse(input);
@@ -649,8 +677,12 @@ async function launch() {
   });
   handle('viewport-exported', (id: string, result?: ViewportCapture, failure?: string) => exporter.complete(id, result, failure));
   await Promise.all(adapters.map(adapter => adapter.service.start()));
-  if (devUrl) await window.loadURL(devUrl.href);
-  else await window.loadFile(html);
+  // Load the shell in parallel. Only explicit file launches need a scene before mounting.
+  const projects = projectsReady();
+  if (opensProject) await projects;
+  else void projects.catch(error => console.error('Project discovery failed', error));
+  const page = devUrl ? window.loadURL(devUrl.href) : window.loadFile(html);
+  await Promise.all([page, catalogReady]);
   const editor = new EditorInspector(id => studioWindow.webContents.send('studio:read-editor-state', id));
   handle('editor-state-result', editor.complete.bind(editor));
   const actions = desktopWorkbenchActions({

@@ -4,11 +4,13 @@ import {
 } from 'playcanvas';
 import type { ReferenceTarget } from '../agents/agent-references';
 import { isSpatialObject, sceneObjects, type CameraView, type DisplayedProject, type Vector3 } from '../../shared/project';
+import { sceneSelection } from '../../shared/object-selection';
 import { canScaleLight } from '../../shared/studio-light';
 import type { Softbox } from '../../shared/softbox-motion';
 import { configureScaleHandles, dragReadout, isolateDraggedHandle, transformDelta, transformGizmos, type TransformOperation } from './transform-gizmos';
+import { hoverRGB, selectedRGB } from './selection-colors';
 import { positionViewportToolbar } from './toolbar-position';
-import { bindModelClicks } from './model-clicks';
+import { bindModelClicks, bindPartModifier } from './model-clicks';
 import { cameraSurfacePicker } from '../camera/guides/camera-surface-pick';
 import { subjectBounds, contentCorners } from './subject-bounds';
 import { fitEditorSelection } from '../../shared/editor-framing';
@@ -18,9 +20,12 @@ interface Options {
   project(): DisplayedProject;
   entity(id: string): Entity | undefined;
   subjects(): Iterable<Entity>;
+  pickMesh?(x: number, y: number): MeshInstance | undefined;
   pick(x: number, y: number): string | undefined;
+  pickModelReference(x: number, y: number): ReferenceTarget | undefined;
   pickAsync?(x: number, y: number): Promise<string | undefined>;
   materialAt?(id: string, x: number, y: number): string | undefined;
+  retainOutlines?(targets: ReturnType<typeof sceneSelection>): void;
   materialSurface?(selection: DisplayedProject['selectedMaterial'], subtree?: boolean): Entity | MeshInstance | undefined;
   lights?: {
     previewMove(id: string, position: Vector3): void;
@@ -33,8 +38,8 @@ interface Options {
   error(): void;
 }
 const tuple = (v: Vec3): Vector3 => [v.x, v.y, v.z];
-const selectedColor = new Color(1, 0.67, 0.16);
-const hoverColor = new Color(0.34, 0.74, 1);
+const selectedColor = new Color(selectedRGB[0] / 255, selectedRGB[1] / 255, selectedRGB[2] / 255);
+const hoverColor = new Color(hoverRGB[0] / 255, hoverRGB[1] / 255, hoverRGB[2] / 255);
 function boundsOf(nodes: Entity[], visibleMeshesOnly = false) {
   let box: BoundingBox | undefined;
   for (const node of nodes) {
@@ -77,6 +82,8 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   let edit: { operation: TransformOperation; revision: number; ids: string[]; nodes: Pose[]; pivot: Pose } | undefined;
   let press: { id: number; x: number; y: number; objectId: string } | undefined;
   let clicks: ReturnType<typeof bindModelClicks> | undefined;
+  let hoverPart: string | undefined;
+  let partMode = false;
   let hoverFrame = 0;
   let hoverX = 0, hoverY = 0;
   const redraw = () => { options.invalidate(); app.renderNextFrame = true; };
@@ -84,29 +91,43 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   const supportPicker = cameraSurfacePicker(() => Array.from(options.subjects()).filter(entity => !nodes.includes(entity)));
 
   let inspectionId: string | undefined;
+  let previewHidden: readonly string[] = [];
   let reference: ReferenceTarget | undefined;
+  function outlineSurface(surface: Entity | MeshInstance, color: Color, recursive = true) {
+    if (surface instanceof MeshInstance) {
+      const entity = surface.node as Entity;
+      outline.addEntity(entity, color, false);
+      outline.removeMeshInstances(entity.render!.meshInstances.filter(mesh => mesh !== surface));
+    } else outline.addEntity(surface, color, recursive);
+  }
   function refreshOutline() {
     outline.removeAllEntities();
     if (options.project()?.generating) {
       const inspected = inspectionId && options.entity(inspectionId);
       if (inspected && inspected.enabled) outline.addEntity(inspected, selectedColor);
     } else if (!unavailable()) {
-      const hovered = hover && options.entity(hover);
-      const part = reference?.ownerId && (reference.kind === 'part' || reference.kind === 'node')
-        ? { objectId: reference.ownerId, part: reference.id } : undefined;
-      const material = options.materialSurface?.(reference ? part : options.project().selectedMaterial, !!reference);
-      const color = reference ? hoverColor : selectedColor;
-      if (material instanceof MeshInstance) {
-        const entity = material.node as Entity;
-        outline.addEntity(entity, color, false);
-        outline.removeMeshInstances(entity.render!.meshInstances.filter(mesh => mesh !== material));
-      } else if (material) outline.addEntity(material, color, !!reference);
       if (reference) {
-        const whole = reference.kind === 'object' && options.entity(reference.id);
-        if (whole) outline.addEntity(whole, hoverColor);
+        const part = reference.ownerId && (reference.kind === 'part' || reference.kind === 'node')
+          ? { objectId: reference.ownerId, part: reference.id } : undefined;
+        options.retainOutlines?.(part ? [part] : []);
+        const surface = reference.kind === 'object' ? options.entity(reference.id) : options.materialSurface?.(part, true);
+        if (surface) outlineSurface(surface, hoverColor);
       } else {
-        if (hovered && !visibleSelection.includes(hovered) && hover !== options.project().selectedMaterial?.objectId) outline.addEntity(hovered, hoverColor);
-        for (const entity of visibleSelection) outline.addEntity(entity, selectedColor);
+        const project = options.project();
+        const hovered = hover && options.entity(hover);
+        const targets = sceneSelection(project);
+        const part = hover && hoverPart ? { objectId: hover, part: hoverPart } : undefined;
+        options.retainOutlines?.(part ? [...targets, part] : targets);
+        const child = part && options.materialSurface?.(part, true);
+        if (child) outlineSurface(child, hoverColor);
+        else if (hovered && (!visibleSelection.includes(hovered) || project.selectedTargets?.some(t => t.objectId === hover && t.part)))
+          outlineSurface(hovered, hoverColor);
+        // A whole-object outline would cover the smaller hover target.
+        for (const target of targets) {
+          if (child && target.objectId === hover && !target.part) continue;
+          const surface = target.part ? options.materialSurface?.({ objectId: target.objectId, part: target.part }, !project.selectedMaterial) : options.entity(target.objectId);
+          if (surface) outlineSurface(surface, selectedColor, !project.selectedMaterial);
+        }
       }
     }
     outline.outlineCameraEntity.enabled = outline.outlinedMeshInstances.size > 0;
@@ -120,6 +141,7 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     pivot.setRotation(nodes.length === 1 ? first.getRotation() : Quat.IDENTITY);
     pivot.setLocalScale(1, 1, 1);
   }
+  let previewMode = false;
   function attach() {
     const combined = mode === 'combined' || mode === 'simple' || (mode === 'scale' && nodes.length > 1);
     const uniformScale = nodes.length === 1 && (mode === 'combined' || (mode === 'scale' && !!light));
@@ -127,14 +149,14 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     configureScaleHandles(gizmos.scale, uniformScale, mode === 'scale' && proportional);
     for (const [name, gizmo] of Object.entries(gizmos)) {
       const supported = light?.type !== 'mesh' && (name !== 'rotate' || !light?.lookAt) && (name !== 'scale' || canScale);
-      const enabled = supported && nodes.length > 0 && !unavailable() && !saving && (combined ? name !== 'scale' || uniformScale : name === mode);
+      const enabled = !previewMode && supported && nodes.length > 0 && !unavailable() && !saving && (combined ? name !== 'scale' || uniformScale : name === mode);
       if (enabled && !gizmo.nodes.length) gizmo.attach(pivot);
       if (!enabled && gizmo.nodes.length) gizmo.detach();
     }
   }
   function sync() {
     const project = options.project();
-    const selection = project?.selectedObjectIds ?? (project?.selectedObjectId ? [project.selectedObjectId] : []);
+    const selection = project?.selectedTargets?.some(target => target.part) ? [] : project?.selectedObjectIds ?? (project?.selectedObjectId ? [project.selectedObjectId] : []);
     if (press && (selection.length !== 1 || selection[0] !== press.objectId || !options.entity(press.objectId))) cancel();
     if (edit && (edit.revision !== project.revision || unavailable() || edit.ids.length !== selection.length ||
         edit.ids.some((id, i) => id !== selection[i] || !options.entity(id)))) cancel();
@@ -297,11 +319,59 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     cancelAnimationFrame(hoverFrame);
     hoverFrame = 0;
     if (hover !== undefined) {
-      hover = undefined;
+      hover = hoverPart = undefined;
       refreshOutline();
     }
   }
+  function orbitPivot(x: number, y: number, distance = options.view().distance, ignoreSelection = false): Vector3 {
+    const project = options.project();
+    let selection: BoundingBox | undefined;
+    for (const { objectId, part } of ignoreSelection ? [] : sceneSelection(project)) {
+      const surface = (part && options.materialSurface?.({ objectId, part }, true)) || options.entity(objectId);
+      if (!surface) continue;
+      const bounds = surface instanceof MeshInstance ? surface.aabb :
+        surface.enabled ? subjectBounds(surface, true) ?? new BoundingBox(surface.getPosition(), Vec3.ZERO) : undefined;
+      if (!bounds) continue;
+      if (selection) selection.add(bounds);
+      else selection = bounds.clone();
+    }
+    if (selection) return tuple(selection.center);
+
+    const origin = camera.getPosition();
+    const direction = camera.camera!.screenToWorld(x, y, 1).sub(origin).normalize();
+    const ray = new Ray(origin, direction);
+    const mesh = options.pickMesh?.(x, y);
+    if (mesh || !options.pickMesh) {
+      const roots = mesh?.node instanceof Entity && mesh.node.render ? [mesh.node] : options.subjects();
+      const hit = supportPicker(ray, roots, mesh);
+      if (hit) return tuple(hit.point);
+    }
+    // Empty space has no depth. Intersect the cursor ray with the plane
+    // through the current view target, parallel to the image.
+    const depth = distance / Math.max(1e-6, direction.dot(camera.forward));
+    return tuple(direction.mulScalar(depth).add(origin));
+  }
+  function scheduleHover() {
+    if (hoverFrame) return;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      if (unavailable() || press || edit) return;
+      const hit = partMode ? options.pickModelReference(hoverX, hoverY) : undefined;
+      const next = partMode ? hit?.ownerId ?? hit?.id : options.pick(hoverX, hoverY);
+      const part = hit?.ownerId ? hit.id : undefined;
+      if (hover === next && hoverPart === part) return;
+      hover = next;
+      hoverPart = part;
+      refreshOutline();
+    });
+  }
   function bindInput() {
+    bindPartModifier(active => {
+      if (partMode === active) return;
+      partMode = active;
+      if (hover) scheduleHover();
+    }, events.signal);
+    window.addEventListener('blur', clearHover, listen);
     canvas.addEventListener('pointerdown', e => {
       if (edit && e.defaultPrevented) { e.stopImmediatePropagation(); return; }
       if (unavailable() || saving || e.defaultPrevented || e.button !== 0 || !e.isPrimary || e.altKey || e.shiftKey || e.metaKey || e.ctrlKey) return;
@@ -328,12 +398,8 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
       } else if (!e.buttons && !unavailable()) {
         hoverX = e.offsetX;
         hoverY = e.offsetY;
-        if (hoverFrame) return;
-        hoverFrame = requestAnimationFrame(() => {
-          hoverFrame = 0;
-          const next = options.pick(hoverX, hoverY);
-          if (hover !== next) { hover = next; refreshOutline(); }
-        });
+        partMode = e.altKey;
+        scheduleHover();
       }
     }, listen);
     canvas.addEventListener('pointerup', e => {
@@ -352,9 +418,20 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
     canvas.addEventListener('lostpointercapture', () => { if (press || edit) cancel(); }, listen);
     clicks = bindModelClicks(canvas, {
       blocked: () => locked || saving || !!options.project()?.generating,
-      pick: options.pick, pickAsync: options.pickAsync, select,
+      pick: options.pick, pickAsync: options.pickAsync,
+      select(id, additive) {
+        const project = options.project();
+        if (!id) return select(null);
+        if (pathEditing && !additive && project.selectedObjectId === id) return select(id);
+        void window.studio.selectTargets(project.projectId, [{ objectId: id }], additive ? 'toggle' : 'pick').catch(options.error);
+      },
+      selectPart(id, additive, x, y) {
+        const part = options.materialAt?.(id, x, y);
+        const target = part ? { objectId: id, part } : { objectId: id };
+        void window.studio.selectTargets(options.project().projectId, [target], additive ? 'toggle' : 'pick').catch(options.error);
+      },
       clearModels() {
-        if (options.project().selectedObjectId || options.project().selectedMaterial) select(null);
+        if (options.project().selectedObjectId || options.project().selectedMaterial || options.project().selectedTargets?.length) select(null);
       },
       doubleClick(id, toggle, x, y) {
         const model = options.project().modeling?.objects.find(object => object.objectId === id);
@@ -367,7 +444,13 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
       }
     }, events.signal);
     window.addEventListener('blur', cancel, listen);
-    window.addEventListener('keydown', e => { if (e.key === 'Escape' && (edit || press)) { e.preventDefault(); cancel(); } }, listen);
+    window.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (edit || press) { e.preventDefault(); cancel(); return; }
+      if (e.target !== canvas && e.target !== canvas.ownerDocument?.body) return;
+      const project = options.project();
+      if (project.selectedObjectId || project.selectedTargets?.length || project.selectedMaterial) select(null);
+    }, listen);
   }
   function select(id: string | null, toggle = false) {
     clicks?.cancelPending();
@@ -406,12 +489,12 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
   }
   const frame = app.on('prerender', () => {
     if (cleaning) return;
-    if (toolbar) placeToolbar(boundsOf(nodes));
+    if (toolbar && !previewMode) placeToolbar(boundsOf(nodes));
     if (!outline.outlineCameraEntity.enabled) return;
     outline.frameUpdate(camera, overlay, true);
   });
   return {
-    sync, cancel, select, bindInput, clearHover,
+    sync, cancel, select, bindInput, clearHover, orbitPivot,
     setInspectionObject(id?: string) {
       if (disposed || inspectionId === id) return;
       inspectionId = id;
@@ -436,12 +519,19 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
           next.requestedCameraSelection?.sequence !== last.requestedCameraSelection?.sequence) clicks?.cancelPending();
     },
     setToolbar(element: HTMLDivElement | null) { toolbar = element; toolbarOffset.x = toolbarOffset.y = 0; app.renderNextFrame = true; },
-    moveToolbar(dx: number, dy: number) { toolbarOffset.x += dx; toolbarOffset.y += dy; app.renderNextFrame = true; },
+    moveToolbar(dx: number, dy: number) { toolbarOffset.x += dx; toolbarOffset.y += dy; redraw(); },
+    isHovered: (entity: Entity) => !!hover && options.entity(hover) === entity,
     isSelected: (entity: Entity) => visibleSelection.includes(entity),
-    configure(next: ObjectMode, disabled: boolean, equalRatio = false) {
-      if (next === mode && disabled === locked && proportional === equalRatio) return;
+    configure(next: ObjectMode, disabled: boolean, equalRatio = false, preview = false) {
+      if (next === mode && disabled === locked && proportional === equalRatio && previewMode === preview) return;
       if (disabled) clicks?.reset();
-      cancel(); mode = next; locked = disabled; proportional = equalRatio; sync();
+      cancel();
+      mode = next;
+      locked = disabled;
+      proportional = equalRatio;
+      previewMode = preview;
+      sync();
+      redraw();
     },
     pathEditing(value: boolean) {
       if (value !== pathEditing) { cancel(); pathEditing = value; sync(); }
@@ -462,15 +552,23 @@ export function objectControls(app: AppBase, camera: Entity, canvas: HTMLCanvasE
       applyPivot();
       void commit();
     },
-    clean<T>(render: () => T): T {
+    hideInPreview(ids: readonly string[]) {
+      previewHidden = ids;
+      options.invalidate();
+    },
+    clean<T>(render: () => T, preview = false): T {
+      const hidden = preview ? previewHidden.map(id => options.entity(id)).filter((node): node is Entity => !!node?.enabled) : [];
       const enabled = Object.values(gizmos).filter(gizmo => gizmo.root.enabled);
       const outlined = outline.outlineCameraEntity.enabled;
       const previous = cleaning;
       cleaning = true;
       for (const gizmo of enabled) gizmo.root.enabled = false;
       outline.outlineCameraEntity.enabled = false;
-      try { return render(); }
-      finally {
+      try {
+        for (const node of hidden) node.enabled = false;
+        return render();
+      } finally {
+        for (const node of hidden) node.enabled = true;
         cleaning = previous;
         outline.outlineCameraEntity.enabled = outlined;
         for (const gizmo of enabled) gizmo.root.enabled = true;

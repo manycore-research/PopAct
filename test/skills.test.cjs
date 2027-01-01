@@ -103,7 +103,7 @@ test('bundled skills are available offline on first use and honor overrides and 
   const builtin = await registry.read(name, true);
   const bundled = await registry.list();
   assert.deepEqual(bundled.map(item => item.name).sort(),
-    ['product-video-orchestration', name, productionRoutingSkillName, 'studio-scene-build', 'studio-web-scene']);
+    ['product-video-orchestration', 'studio-annotation-review', name, productionRoutingSkillName, 'studio-scene-build', 'studio-web-scene']);
   assert.ok(bundled.every(item => item.bundled && item.enabled && item.source === 'local'));
   for (const skill of ['studio-scene-build', 'studio-web-scene']) {
     const { instructions } = await registry.read(skill, true);
@@ -148,7 +148,7 @@ test('desktop lists and manages both copies of optional bundled skills', async t
   t.after(() => rm(root, { recursive: true, force: true }));
   const profile = join(root, 'profile');
   const registry = await SkillRegistry.open(profile);
-  const names = ['studio-scene-build', 'studio-camera-motion', 'product-video-orchestration', 'studio-web-scene'];
+  const names = ['studio-scene-build', 'studio-camera-motion', 'product-video-orchestration', 'studio-annotation-review', 'studio-web-scene'];
   for (const name of names) {
     const source = join(root, name);
     await mkdir(source);

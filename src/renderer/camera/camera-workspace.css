@@ -5,8 +5,8 @@
 .camera-timeline {
   --playhead-color: #20b49f;
   --key-selection-color: #507df2;
-  --track-label: min(50cqw, clamp(160px, 16.667cqw, 340px));
-  --axis-inset: 12px;
+  --track-label: min(50cqw, clamp(216px, 16.667cqw, 340px));
+  --axis-inset: 30px;
   --transport-height: 36px;
   display: flex; flex: none; flex-direction: column; position: relative; height: var(--timeline-height, 200px);
   color: var(--card-foreground); background: var(--card); font-size: 12px;
@@ -43,7 +43,7 @@
 .timeline-axis { grid-column: 2; grid-row: 1; position: relative; margin-left: var(--axis-inset); touch-action: none; cursor: ew-resize; user-select: none; }
 .timeline-axis::before { content: ""; position: absolute; inset: auto 0 6px; height: 4px; background: repeating-linear-gradient(90deg, var(--ring) 0 1px, transparent 1px var(--minor)); }
 .timeline-tick { position: absolute; bottom: 6px; border-left: 1px solid var(--ring); padding-left: 4px; font-size: 10px; line-height: 12px; }
-.timeline-time { position: absolute; z-index: 1; bottom: 2px; left: 0; translate: -50% 0; padding: 0 4px; border-radius: var(--radius-sm); background: var(--playhead-color); color: #082c27; font-size: 11px; }
+.timeline-time { position: absolute; z-index: 1; bottom: 2px; left: 0; translate: -50% 0; padding: 0 4px; border-radius: var(--radius-sm); background: var(--playhead-color); color: #fff; font-size: 11px; }
 .timeline-actions { grid-column: 2; grid-row: 1; position: sticky; right: 0; justify-self: end; align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 0 10px; z-index: 3; border-left: 1px solid var(--border); background: var(--card); }
 .timeline-actions input[type="range"] { width: clamp(45px, 8cqw, 112px); height: 4px; accent-color: var(--primary); cursor: pointer; }
 .timeline-row { min-height: 26px; position: relative; border-bottom: 1px solid var(--border); }
@@ -207,10 +207,9 @@
 .framing-preview canvas[data-editable]:active { cursor:grabbing; }
 .framing-preview .preview-no-frame { background:var(--muted); }
 .framing-preview-actions {
-  position:absolute; top:12px; inset-inline:12px; display:flex; align-items:center; justify-content:space-between;
-  gap:8px; pointer-events:none;
+  position:absolute; top:12px; inset-inline:12px; display:flex; align-items:center; justify-content:center;
+  pointer-events:none;
 }
-.framing-preview-help { position:absolute; top:48px; inset-inline:12px; display:flex; justify-content:center; pointer-events:none; }
 .shooting-panel .preview-resize { position:absolute; bottom:0; right:0; width:12px; height:12px; cursor:nwse-resize; touch-action:none; }
 .shooting-panel .preview-resize[data-edge="right"] { top:36px; bottom:12px; height:auto; width:5px; cursor:ew-resize; }
 .shooting-panel .preview-resize[data-edge="bottom"] { left:6px; right:12px; width:auto; height:5px; cursor:ns-resize; }
@@ -432,3 +431,14 @@
 .scene-object-row .scene-object-name { flex:1; min-width:0; justify-content:start; gap:6px; }
 .scene-object-name span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .scene-object-row svg { width:14px; height:14px; flex:none; }
+.camera-inspector .camera-value .axis-scrub {
+  display:flex;
+  align-items:center;
+  align-self:stretch;
+  padding-inline:6px 4px;
+  margin-inline:-6px -4px;
+  cursor:ew-resize;
+  touch-action:none;
+  user-select:none;
+}
+.camera-inspector .camera-value .axis-scrub:is(:hover,:active) { color:var(--key-selection-color); }

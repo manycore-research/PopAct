@@ -1,3 +1,4 @@
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { dragExportRange, type ExportRange, type RangeHandle } from '../../shared/video-export';
 import { useLanguage } from '../i18n/language';
@@ -31,7 +32,7 @@ export function TimelineExportRange({ range, bounds, scale, disabled, change }: 
     change(dragExportRange(range, bounds, handle, delta), handle);
   }
   const width = (range.endMs - range.startMs) * scale / 1000;
-  const length = ((range.endMs - range.startMs) / 1000).toFixed(3) + ' s';
+  const length = formatTimelineTime(range.endMs - range.startMs);
   return <div className="export-range-lane" ref={lane}>
     <div className="export-range" data-narrow={width < 24} aria-label={t('video.exportRange')} role="group"
       style={{ left: range.startMs * scale / 1000, width }} onPointerDown={begin} onPointerMove={update}
@@ -50,7 +51,7 @@ export function TimelineExportRange({ range, bounds, scale, disabled, change }: 
         const start = handle === 'start';
         const label = t(start ? 'video.startSeconds' : 'video.endSeconds');
         return <TimelineButton role="slider" key={handle} data-handle={handle} disabled={disabled}
-          tooltip={label} aria-valuemin={(start ? bounds.startMs : range.startMs + 500) / 1000}
+          tooltip={label} aria-valuetext={formatTimelineTime(start ? range.startMs : range.endMs)} aria-valuemin={(start ? bounds.startMs : range.startMs + 500) / 1000}
           aria-valuemax={(start ? range.endMs - 500 : bounds.endMs) / 1000}
           aria-valuenow={(start ? range.startMs : range.endMs) / 1000} onKeyDown={e => key(e, handle)} />;
       })}

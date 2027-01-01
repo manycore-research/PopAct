@@ -14,7 +14,7 @@ interface SelectProps<T extends string> {
   label: string;
   placeholder?: string;
   value: T | null;
-  items: readonly { label: string; value: T; description?: string; disabled?: boolean; separatorBefore?: boolean }[];
+  items: readonly { label: string; value: T; icon?: ReactNode; description?: string; disabled?: boolean; separatorBefore?: boolean }[];
   onChange: (value: T) => void;
   className?: string;
   disabled?: boolean;
@@ -23,6 +23,7 @@ interface SelectProps<T extends string> {
   showTooltip?: boolean;
   fitContent?: boolean;
   header?: string;
+  compactPopup?: boolean;
   side?: 'top' | 'bottom';
 }
 
@@ -34,9 +35,10 @@ function SelectItemLabel({ children, description }: { children: ReactNode; descr
 }
 
 export function Select<T extends string>({
-  id, label, placeholder, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, header, side = 'bottom'
+  id, label, placeholder, value, items, onChange, className, disabled, variant = 'outline', trigger, showTooltip, fitContent, header, compactPopup, side = 'bottom'
 }: SelectProps<T>) {
   const field = variant === 'field';
+  const iconMenu = items.some(item => item.icon);
   const triggerClassName = field
     ? cn(selectFieldClassName, 'relative flex h-8 items-center text-left disabled:opacity-50', className)
     : buttonVariants({ variant, className: cn(fitContent && 'w-full', className) });
@@ -70,17 +72,24 @@ export function Select<T extends string>({
       <div className="col-start-1 row-start-1 min-w-0">{triggerControl}</div>
     </div> : triggerControl}
     <Primitive.Portal>
-      <Primitive.Positioner side={side} sideOffset={4} alignItemWithTrigger={false} className="z-50">
+      <Primitive.Positioner align={compactPopup ? 'center' : 'start'} side={side} sideOffset={4} alignItemWithTrigger={false} className="z-50">
         <Primitive.Popup className={cn(popupSpacing, 'max-h-(--available-height) min-w-(--anchor-width) overflow-y-auto rounded-lg bg-popover shadow-md',
-          fitContent && 'w-(--anchor-width)')}>
+          iconMenu && 'min-w-48 rounded-xl p-1.5 text-xs font-normal w-(--anchor-width)',
+          compactPopup && 'min-w-32', fitContent && 'w-(--anchor-width)')}>
           {header && <div className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">{header}</div>}
           <Primitive.List>{items.map(item => <Fragment key={item.value}>
             {item.separatorBefore && <Primitive.Separator className="my-1 border-t border-border" />}
             <Primitive.Item value={item.value} disabled={item.disabled}
-              className={cn(itemLayout, 'cursor-pointer rounded-md outline-none data-highlighted:bg-muted data-disabled:cursor-default data-disabled:opacity-50')}>
-              <SelectItemLabel description={item.description}>
+              aria-description={iconMenu ? item.description : undefined}
+              className={cn(itemLayout, 'cursor-pointer rounded-md outline-none data-highlighted:bg-muted data-disabled:cursor-default data-disabled:opacity-50',
+                iconMenu && 'min-h-8 gap-2 rounded-lg py-0 pr-2 pl-0')}>
+              {iconMenu ? <ViewportTooltip label={item.description} disabled={!item.description}>
+                <span className="flex min-h-8 flex-1 items-center gap-2 pl-3">
+                  {item.icon}<Primitive.ItemText>{item.label}</Primitive.ItemText>
+                </span>
+              </ViewportTooltip> : <SelectItemLabel description={item.description}>
                 <Primitive.ItemText>{item.label}</Primitive.ItemText>
-              </SelectItemLabel>
+              </SelectItemLabel>}
               <Primitive.ItemIndicator><CheckIcon className="size-4" /></Primitive.ItemIndicator>
             </Primitive.Item>
           </Fragment>)}</Primitive.List>

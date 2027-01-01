@@ -45,6 +45,14 @@ export function webObjectFrame(project: StudioProject, timeMs: number,
     ...(scene.cameraSpace === '2d' && scene.camera !== 'page' && { canvasView: sampleCanvasView(scene, canvas?.camera, timeMs) }) };
 }
 
+export function panCanvasFrame(frame: WebFrame, size: { width: number; height: number }, pan?: { x: number; y: number }): WebFrame {
+  if (!pan || !frame.canvasView) return frame;
+  const { center, zoom } = frame.canvasView;
+  return { ...frame, canvasView: { zoom, center: [
+    center[0] - pan.x * size.width / zoom, center[1] - pan.y * size.height / zoom
+  ] } };
+}
+
 // The view and its bindings come from the same shot, including the selected side of a cut.
 export function withWebCamera(frame: WebFrame, view: CameraView, binding?: CameraBindings): WebFrame {
   if (frame.cameraSpace === '2d' || frame.camera === 'page') return frame;

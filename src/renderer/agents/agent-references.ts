@@ -58,9 +58,11 @@ export function sceneReferences(project: SceneObjectSource & Pick<StudioProject,
     }
     if (!group) continue;
     const segments = movementSegments(movementTrack(track, model));
-    for (const path of independentMovementSegments(segments, track.clips ?? [])) {
+    for (const [index, path] of independentMovementSegments(segments, track.clips ?? []).entries()) {
+      const title = group === 'props' ? t('timeline.animation') + ' ' + (index + 1)
+        : t(path.preset ? trajectoryPresets[path.preset] : 'timeline.freeEdit');
       references.push({ kind: 'segment', category, ownerId: track.id, id: path.id,
-        name: label(t(path.preset ? trajectoryPresets[path.preset] : 'timeline.freeEdit'), path.startMs, path.durationMs) });
+        name: label(title, path.startMs, path.durationMs) });
     }
   }
   return references;
@@ -129,7 +131,7 @@ export function referencePath(project: SceneObjectSource, assetParts: AssetPartN
   return path.reverse();
 }
 
-export function referenceKey(ref: SceneReference) {
+export function referenceKey(ref: ReferenceTarget) {
   return JSON.stringify([ref.kind, ref.ownerId, ref.id]);
 }
 

@@ -70,7 +70,12 @@ const studio: import('../shared/project').StudioBridge = {
     ipcRenderer.on('studio:model-library-request', listener);
     return () => { ipcRenderer.removeListener('studio:model-library-request', listener); };
   },
-  getHomeAgentSetup: () => ipcRenderer.invoke('studio:home-agent-setup'),
+  getHomeAgentSetup: agent => ipcRenderer.invoke('studio:home-agent-setup', agent),
+  onAgentConnectionsChanged: listener => {
+    const changed = (_event: Electron.IpcRendererEvent, items: import('../shared/project').AgentConnection[]) => listener(items);
+    ipcRenderer.on('studio:agent-connections-changed', changed);
+    return () => { ipcRenderer.removeListener('studio:agent-connections-changed', changed); };
+  },
   listAgentConnections: () => ipcRenderer.invoke('studio:agent-connections'),
   openWorkBuddyAuthorization: () => ipcRenderer.invoke('studio:open-workbuddy-authorization'),
   openDesktopAgent: (agent, entry, draft) => ipcRenderer.invoke('studio:open-desktop-agent', agent, entry, draft),
@@ -114,6 +119,7 @@ const studio: import('../shared/project').StudioBridge = {
     return () => { ipcRenderer.removeListener('studio:build-tasks', changed); };
   },
   openProject: (id, completedTaskId, tabKey) => ipcRenderer.invoke('studio:open-project', id, completedTaskId, tabKey),
+  saveShotNotes: (id, revision, version, items, image, replay) => ipcRenderer.invoke('studio:save-shot-notes', id, revision, version, items, image, replay),
   prepareAgentDraft: (id, agent, text) => ipcRenderer.invoke('studio:prepare-agent-draft', id, agent, text),
   fillCodexDraft: (id, text) => ipcRenderer.invoke('studio:fill-codex-draft', id, text),
   importIntoProject: request => ipcRenderer.invoke('studio:import-into-project', request),
@@ -139,6 +145,7 @@ const studio: import('../shared/project').StudioBridge = {
   listLocalProjects: () => ipcRenderer.invoke('studio:list-local-projects'),
   listUnavailableProjectFiles: () => ipcRenderer.invoke('studio:unavailable-project-files'),
   selectCamera: (id, cameraId, timelineSelectionId) => ipcRenderer.invoke('studio:select-camera', id, cameraId, timelineSelectionId),
+  selectTargets: (id, targets, mode) => ipcRenderer.invoke('studio:select-targets', id, targets, mode),
   selectObject: (id, objectId, toggle, materialPart, timelineSelectionId) => ipcRenderer.invoke('studio:select-object', id, objectId, toggle, materialPart, timelineSelectionId),
   restoreProject: (id, revision, direction) => ipcRenderer.invoke('studio:restore-project', id, revision, direction),
   saveSoftboxes: edit => ipcRenderer.invoke('studio:save-softboxes', edit),
@@ -158,6 +165,7 @@ const studio: import('../shared/project').StudioBridge = {
   dismissBlenderExportReceipt: (id, jobId) => ipcRenderer.invoke('studio:dismiss-blender-export', id, jobId),
   cancelBlenderExport: jobId => ipcRenderer.invoke('studio:cancel-blender-export', jobId),
   exportWebPlayer: input => ipcRenderer.invoke('studio:export-web-player', input),
+  captureWebNote: (projectId, frame) => ipcRenderer.invoke('studio:capture-web-note', projectId, frame),
   captureWebFrame: input => ipcRenderer.invoke('studio:capture-web-frame', input),
   exportWebStill: input => ipcRenderer.invoke('studio:export-web-still', input),
   exportProjectFile: request => ipcRenderer.invoke('studio:export-project-file', request),

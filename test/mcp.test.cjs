@@ -282,13 +282,19 @@ test('MCP and desktop share navigation, revision checks and durable atomic edits
   await assert.rejects(call('get_skill', { name: preview.doc.name }), /unknown_skill/);
   const routing = 'studio-production-routing';
   assert.deepEqual((await call('list_skills')).map(skill => skill.name).sort(),
-    ['product-video-orchestration', 'studio-camera-motion', routing, 'studio-scene-build', 'studio-web-scene']);
+    ['product-video-orchestration', 'studio-annotation-review', 'studio-camera-motion', routing, 'studio-scene-build', 'studio-web-scene']);
   assert.match(client.getInstructions(), /use get_skill to read studio-production-routing/);
   await assert.rejects(call('set_skill_enabled', { name: routing, source: 'local', enabled: false }), /required_skill/);
   assert.equal((await call('list_skills', { includeDisabled: true })).find(item => item.name === routing).alwaysEnabled, true);
   assert.equal((await call('get_skill', { name: routing })).name, routing);
-  for (const name of ['product-video-orchestration', 'studio-camera-motion', 'studio-scene-build', 'studio-web-scene']) {
-    assert.ok((await call('get_skill', { name })).instructions.includes('update_scene.cinematography'));
+  for (const name of ['product-video-orchestration', 'studio-annotation-review', 'studio-camera-motion', 'studio-scene-build', 'studio-web-scene']) {
+    const { instructions } = await call('get_skill', { name });
+    if (name === 'studio-annotation-review') {
+      for (const tool of ['list_shot_notes', 'get_shot_note_image', 'set_shot_note_status']) assert.ok(instructions.includes(tool));
+    } else {
+      assert.ok(instructions.includes('update_scene.cinematography'));
+      if (name !== 'studio-web-scene') assert.ok(instructions.includes('studio-annotation-review'));
+    }
     await call('set_skill_enabled', { name, source: 'local', enabled: false });
     await assert.rejects(call('get_skill', { name }), /unknown_skill/);
     await call('set_skill_enabled', { name, source: 'local', enabled: true });

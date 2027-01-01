@@ -1,16 +1,13 @@
+import { Copy, FilePlus2, FolderOpen, Library } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { ChevronDownIcon } from 'lucide-react';
 import { maxEditorCameras, type ShootingCamera } from '../../shared/cinematography';
 import { maxAssetMiB } from '../../shared/asset-limits';
 import type { Message } from '../i18n/locale';
 import { ProjectAssetPicker } from '../asset-library/project-asset-picker';
 import type { ProjectImportResult, ProjectImportSource, ProjectMenuAction, StudioProject } from '../../shared/project';
 import { Button } from '../components/ui/button';
-import { Spinner } from '../components/ui/spinner';
-import { Select } from '../components/ui/select';
 import { CreateProjectDialog } from './create-project-dialog';
 import { useLanguage } from '../i18n/language';
-import { InlineProjectName } from './inline-project-name';
 
 const importErrors = {
   changed: 'projects.importSceneChanged', fileTooLarge: 'assets.sizeLimit', cameraLimit: 'camera.limitReached',
@@ -64,7 +61,7 @@ export function useProjectMenuActions({ project, initialCamera, locked }: {
   }
 
   return {
-    busy, chooseAction, createOpen, setCreateOpen, libraryOpen,
+    busy, locked, chooseAction, createOpen, setCreateOpen, libraryOpen,
     importLibraryAsset(asset: { id: string; name: string }) {
       if (libraryImport) importSource({ kind: 'libraryModel', localAssetId: asset.id, name: asset.name }, libraryImport.selectImportedModel);
     },
@@ -73,33 +70,41 @@ export function useProjectMenuActions({ project, initialCamera, locked }: {
   };
 }
 
-export function ProjectMenu({ project, locked, actions }: {
-  project: Pick<StudioProject, 'projectId' | 'name'>; locked: boolean; actions: ReturnType<typeof useProjectMenuActions>;
+export function ProjectMenu({ actions }: {
+  actions: ReturnType<typeof useProjectMenuActions>;
 }) {
   const { t } = useLanguage();
-  const { busy, chooseAction, createOpen, setCreateOpen, libraryOpen, closeLibrary, importLibraryAsset, errorText } = actions;
+  const { busy, chooseAction, createOpen, setCreateOpen, libraryOpen, errorText } = actions;
   return <>
-    <div className="flex min-w-0 items-center">
-      <h1 className="min-w-0">
-        <InlineProjectName project={project} disabled={locked || busy} placement="header" />
-      </h1>
-      <Select<ProjectMenuAction> label={t('assets.moreActions')} value={null} disabled={busy} onChange={chooseAction} showTooltip
-        items={[
-          { value: 'create', label: t('projects.createNew') },
-          { value: 'duplicate', label: t('projects.duplicate') },
-          { value: 'localModel', label: t('projects.localModel'), disabled: locked, separatorBefore: true },
-          { value: 'libraryModel', label: t('projects.libraryModel'), disabled: locked }
-        ]}
-        trigger={
-          <Button size="icon-xs" variant="ghost" className="size-5 rounded-md aria-expanded:bg-transparent aria-expanded:hover:bg-muted">
-            {busy ? <Spinner /> : <ChevronDownIcon aria-hidden="true" className="size-3.5" />}
-          </Button>
-        } />
+    <div className="grid">
+      {([
+        ['create', 'projects.createNew', FilePlus2],
+        ['duplicate', 'projects.duplicate', Copy]
+      ] as const).map(([action, label, Icon]) => <Button key={action} variant="ghost" size="sm"
+        className="w-full justify-start gap-2.5 rounded-lg" disabled={busy} onClick={() => chooseAction(action)}>
+        <Icon aria-hidden="true"/>{t(label)}
+      </Button>)}
     </div>
-    {errorText && !libraryOpen && <span className="text-xs text-destructive" role="alert">
+    <div className="grid border-t pt-1">
+      {([
+        ['localModel', 'projects.localModel', FolderOpen],
+        ['libraryModel', 'projects.libraryModel', Library]
+      ] as const).map(([action, label, Icon]) => <Button key={action} variant="ghost" size="sm"
+        className="w-full justify-start gap-2.5 rounded-lg" disabled={busy || actions.locked} onClick={() => chooseAction(action)}>
+        <Icon aria-hidden="true"/>{t(label)}
+      </Button>)}
+    </div>
+    {errorText && !libraryOpen && <span className="max-w-60 px-3 text-xs text-destructive" role="alert">
       {errorText}
     </span>}
-    {libraryOpen && <ProjectAssetPicker busy={busy} locked={locked} error={errorText} close={closeLibrary} select={importLibraryAsset} />}
     <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} />
   </>;
+}
+
+export function ModelImportDialog({ locked, actions }: {
+  locked: boolean; actions: ReturnType<typeof useProjectMenuActions>;
+}) {
+  const { busy, libraryOpen, closeLibrary, importLibraryAsset, errorText } = actions;
+  return libraryOpen ? <ProjectAssetPicker busy={busy} locked={locked} error={errorText}
+    close={closeLibrary} select={importLibraryAsset} /> : null;
 }

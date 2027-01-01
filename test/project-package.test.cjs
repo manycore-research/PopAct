@@ -8,8 +8,9 @@ const { buffer } = require('node:stream/consumers');
 const { test } = require('node:test');
 const { openPromise } = require('yauzl');
 const { ZipFile } = require('yazl');
-const { decodeScene } = require('../dist/node/runtime/scene-file');
+const { decodeScene, encodeScene } = require('../dist/node/runtime/scene-file');
 const { Workspace } = require('../dist/node/runtime/workspace');
+const { desktopWorkbenchActions } = require('../dist/node/desktop/workbench-actions');
 
 test('project package preserves the editable sequence and bundles each placed model once', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'studio-package-'));
@@ -131,4 +132,75 @@ test('a native part decal stays editable after packaging and importing into anot
   assert.equal((await readPart()).decal, undefined);
   await other.restore(imported.projectId, removed.revision, 'undo');
   assert.equal((await readPart()).decal.png, png);
+});
+
+for (const route of ['duplicate', 'package']) {
+  test(route + ' preserves review numbers, screenshot ownership and stale status', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'studio-review-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const file = join(directory, 'source.json');
+    const scene = { ...characterAnimation(), revision: 3 };
+    await writeFile(file, JSON.stringify(scene));
+    const workspace = new Workspace(directory, file, () => {});
+    await workspace.init(true);
+    const { projectId } = await workspace.active();
+    const note = { id: 'a', revision: 3, cameraId: 'c', cameraName: 'Front', timeMs: 0, aspect: 1, comment: 'move' };
+    const data = Buffer.from([255, 216, 255, 1, 255, 217]).toString('base64');
+    const saved = await workspace.saveShotNotes(projectId, 3, 0,
+      [note, { ...note, id: 'b', revision: 0, completed: true }], { noteId: 'a', data });
+    let target = workspace;
+    if (route === 'duplicate') {
+      await workspace.duplicateProject(projectId, 'copy');
+    } else {
+      const pack = join(directory, 'review.o3studio');
+      await workspace.exportProjectFile(projectId, 3, pack);
+      target = new Workspace(join(directory, 'other'), undefined, () => {});
+      await target.init();
+      await target.importProjectFile(pack);
+    }
+    const { projectId: copyId } = await target.active();
+    target = new Workspace(route === 'duplicate' ? directory : join(directory, 'other'), undefined, () => {});
+    await target.init();
+    await target.open(copyId);
+    const copy = await target.active();
+    assert.notEqual(copy.projectId, projectId);
+    assert.ok(copy.shotNotes);
+    assert.deepEqual(copy.shotNotes.items.map(n => n.number), saved.items.map(n => n.number));
+    assert.equal(copy.shotNotes.lastNumber, saved.lastNumber);
+    assert.equal(copy.shotNotes.items[1].completed, true);
+    const actions = desktopWorkbenchActions({ workspace: target });
+    const summary = await actions.list_shot_notes({ format: 'summary' });
+    assert.deepEqual(summary.notes.map(n => !!n.stale), [false, true]);
+    const params = { projectId: copy.projectId, version: saved.version };
+    assert.equal((await actions.get_shot_note_image({ ...params, noteId: 'a' })).data, data);
+    await assert.rejects(actions.get_shot_note_image({ ...params, noteId: 'b' }), /Image unavailable/);
+    await target.noteImages(copy.projectId).clear();
+    assert.equal(await workspace.noteImages(projectId).read(saved.items[0]), data);
+  });
+}
+
+test('legacy packages without images keep current notes at revision zero and reject unrelated images', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'studio-legacy-review-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const workspace = new Workspace(directory, undefined, () => {});
+  await workspace.init();
+  const note = { id: 'n', revision: 3, timeMs: 0, cameraId: 'c', cameraName: 'Front', aspect: 1, comment: 'move' };
+  const scene = { ...characterAnimation(), revision: 3, shotNotes: { version: 2, items: [note] } };
+  const path = join(directory, 'legacy.o3studio');
+  async function writePackage(extra) {
+    const archive = new ZipFile();
+    const bytes = buffer(archive.outputStream);
+    archive.addBuffer(Buffer.from(JSON.stringify(encodeScene(scene))), 'project.json');
+    if (extra) archive.addBuffer(Buffer.from('invalid'), 'project.json.notes/' + 'a'.repeat(64) + '.jpg');
+    archive.end();
+    await writeFile(path, await bytes);
+  }
+  await writePackage(false);
+  await workspace.importProjectFile(path);
+  const copy = await workspace.active();
+  assert.equal(copy.revision, 0);
+  assert.deepEqual(copy.shotNotes.items, [{ ...note, revision: 0 }]);
+  await writePackage(true);
+  await assert.rejects(workspace.importProjectFile(path), /resource list/);
+  assert.equal((await workspace.active()).projectId, copy.projectId);
 });

@@ -137,3 +137,15 @@ test('declared canvas objects without custom picking use rotated bounds and fron
     'the built-in Three.js picker still selects a visible canvas overlay');
   assert.equal((await send('scene.pick', { x: 185/320, y: 90/180 })).objectId, null);
 });
+
+test('review pan shifts a planar frame at its sampled zoom without editing the film', () => {
+  const { panCanvasFrame } = require('../dist/node/shared/web-frame');
+  const frame = { canvasView: { center: [540, 960], zoom: 2 } };
+  const size = { width: 1080, height: 1920 };
+  const pan = { x: .25, y: -.125 };
+  assert.deepEqual(panCanvasFrame(frame, size, pan).canvasView, { center: [405, 1080], zoom: 2 });
+  assert.deepEqual(frame.canvasView.center, [540, 960]);
+  assert.equal(panCanvasFrame(frame, size), frame);
+  const page = { camera: 'page' };
+  assert.equal(panCanvasFrame(page, size, pan), page);
+});

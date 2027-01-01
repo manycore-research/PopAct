@@ -22,6 +22,9 @@ Give each independently selectable, movable or hideable instance its own stable 
 Prefer one or two levels, with a maximum of three for newly authored objects (roots count as level one). Eliminate classification-only containers and merge fixed detail before adding a level. Preserve distinct instances. Store frontDirection as a nonzero local Y-up vector pointing out of the main entrance, face or display surface, calibrated against the actual geometry. Omit it for a subject without a meaningful front.
 
 For native update_scene additions, assign explicit objectId values to reference a parent in the same batch, or use the ID returned by an earlier addition. Parent links organize the list and viewing subtree; author transforms in world space. Use changes[].parentId or changes[].frontDirection to update metadata and null to clear it. Reuse the model ID when appending parts. Read back the scene and check IDs, ownership, depth, and front orientation after edits.
+## Saved annotations
+
+For saved PopAct annotations, follow `studio-annotation-review` via `get_skill` unless already following it. If unavailable, stop before editing and ask the user to enable it.
 
 ## Deliver an editable PopAct product project
 
@@ -50,6 +53,8 @@ Estimate vanishing points, horizon, and camera pose from visible parallel lines.
 ### Score and route candidates during the first reference pass
 
 Use the user's specified division of work and reuse suitable existing prototypes. Model continuous terrain, water, sky, fog, and the structural framework directly in Blender. Use local primitives or arrays for distant scenery that reads only as mass and distribution.
+
+For new PopAct sequences, place shots from all cameras on one non-overlapping timeline. Preserve existing layered shots when editing older projects.
 
 **Determine what belongs together.** Score each complete subject the viewer must recognize or the project must animate or reuse. Group fixed parts that jointly determine silhouette, proportions, or significant gaps. Score adjacent or overlapping objects separately when each has an independent placement. Partial occlusion, cropping difficulty, part names, materials, colors, and estimated scores do not justify splitting on their own.
 

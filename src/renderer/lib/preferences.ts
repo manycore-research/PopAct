@@ -1,3 +1,5 @@
+export const agentSetupKey = 'studio.home.agentsReviewed';
+
 export function readPreference(key: string) {
   try { return localStorage.getItem(key); } catch { return null; }
 }

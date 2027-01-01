@@ -2,6 +2,7 @@ import { TimelineClipGroup, useClipGroup, type TimelineBatch, type ClipGesture }
 import { shotKey } from '../../shared/timeline-clips';
 import { ContextMenu } from '@base-ui/react/context-menu';
 import { KeyNavigation } from '../inspector/key-navigation';
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { TimelineSnapHint, TimelineScroll, TimelineTime, timelinePlayheadWindow, useTimelineEdit, useTimelineActions, type TimelinePlayback } from './timeline-position';
 import { cameraPalette } from '../../shared/camera-palette';
 import { Fragment, memo, useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type RefObject, type ReactNode } from 'react';
@@ -208,18 +209,20 @@ export function CameraTimeline(props: TimelineProps) {
     if(!duration){fitted.current=false;return;}
     if(!fitted.current && viewport.current!.clientWidth>0){fitted.current=true;fit();}
   },[duration,width,fit]);
-  const elapsed = (time / 1000).toFixed(2);
-  const length = (duration / 1000).toFixed(1) + ' s';
+  const elapsed = formatTimelineTime(time);
+  const length = formatTimelineTime(duration);
   const trackEnd = useMemo(() => timelineDuration(ranges), [ranges]);
   const axisWidth = Math.max(width, (Math.max(60000, (props.modelTrackEnd ?? 0) + 5000, duration + 5000, trackEnd + 5000, time + 5000)) * scale / 1000);
   const tick = [.05,.1,.2,.3,.5,1,2,3,5,10,20,50,100].reduce((best,s)=>
     Math.abs(Math.log(s*scale/96))<Math.abs(Math.log(best*scale/96))?s:best,5);
   const ticks = useMemo(() => {
     const labels = [];
-    for (let sec = Math.floor(offset / (scale * tick)) * tick; sec * scale < Math.min(axisWidth, offset + width + tick * scale); sec += tick)
-      labels.push(<span className="timeline-tick" key={sec} style={{ left: sec * scale }}>{Number(sec.toFixed(2))}</span>);
+    const labelStep = Math.max(1, tick);
+    const start = Math.floor(offset / (scale * labelStep)) * labelStep;
+    for (let sec = start; sec * scale < Math.min(axisWidth, offset + width + labelStep * scale); sec += labelStep)
+      labels.push(<span className="timeline-tick" key={sec} style={{ left: sec * scale }}>{t('timeline.seconds', { seconds: sec })}</span>);
     return labels;
-  }, [axisWidth, offset, scale, tick, width]);
+  }, [axisWidth, offset, scale, t, tick, width]);
   const marker = time * scale / 1000;
   const markerStyle = { transform: `translateX(${marker}px)` };
   const { animationLimitPx } = timelinePlayheadWindow(marker, offset, visibleAxisWidth);
@@ -529,7 +532,8 @@ const CameraTrackRows = memo(function CameraTrackRows({ cameras, ranges, targets
           onClick={() => interactions.current.props.deleteCamera(camera.id)} />
       </>, <TimelineGapLane track={track} scale={scale} locked={locked || ranges.length >= 256}
         fill={(left, right) => interactions.current.props.fillGap(left, right)}>
-        {track.map(range => clipNameInput(range) ?? <Clip key={range.shot.id} ranges={ranges} pending={camera.pending} snapTime={(ms, ignore) => interactions.current.snapTime(ms, ignore)} range={range}
+        {track.map(range => clipNameInput(range) ?? <Clip key={range.shot.id} locate={() => interactions.current.props.focusCamera(camera.id)}
+          ranges={ranges} pending={camera.pending} snapTime={(ms, ignore) => interactions.current.snapTime(ms, ignore)} range={range}
           scale={scale} selected={selection.has(range.shot.id) && selectedKey?.shotId !== range.shot.id} locked={locked}
           remove={() => {
             const group = interactions.current.group;

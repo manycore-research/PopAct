@@ -118,6 +118,7 @@ test('Web projects drive the original editor controls, inspector, camera, timeli
     return null;
   }
   await act(() => root.render(createElement(Harness)));
+  await act(() => control(tree, 'WorkspaceModeButton').change('edit'));
   const get = name => {
     const result = control(tree, name);
     assert.ok(result, name);
@@ -437,6 +438,34 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   assert.equal(await viewport.pick(200, 200), 'lamp');
   const picks = requests.filter(r => r.type === 'scene.pick');
   assert.deepEqual(picks.map(r => [r.x, r.y]), [[0.25, 0.5], [0.25, 0.5], [0.125, 1 / 3]]);
+  const note = { projectId: scene.projectId, revision: scene.revision, cameraId: 'wide', timeMs: 1750,
+    aspect: 16 / 9, view: { ...view, yaw: 20 } };
+  let captureFrame;
+  window.studio = { captureWebNote: async (id, cover) => {
+    assert.equal(id, scene.projectId);
+    captureFrame = cover;
+    return 'data:image/png;base64,fixture';
+  } };
+  const originalImage = global.Image;
+  global.Image = class { async decode() {} };
+  t.after(() => { if (originalImage) global.Image = originalImage; else delete global.Image; });
+  for (const mismatch of [{ projectId: 'other' }, { revision: 0 }, { timeMs: 0 }, { cameraId: 'other' }, { view }])
+    assert.equal(await viewport.noteSurface.capture({ ...note, ...mismatch }), undefined);
+  assert.equal(captureFrame, undefined);
+  assert.equal((await viewport.noteSurface.capture(note)).source.src, 'data:image/png;base64,fixture');
+  assert.deepEqual(captureFrame, viewport.coverFrame());
+  assert.deepEqual(await viewport.noteSurface.pick(note, { x: .25, y: .5 }), { kind: 'object', id: 'lamp' });
+  assert.deepEqual([requests.at(-1).x, requests.at(-1).y], [.25, .5]);
+  viewport.noteSurface.highlight('wide', 'chair');
+  await wait();
+  assert.equal(preview.layer.children[1].style.display, 'block');
+  assert.equal(preview.layer.children[1].style.height, '50%');
+  assert.equal(viewport.coverFrame().frame.selectedId, undefined);
+  await viewport.noteSurface.capture(note);
+  assert.equal(captureFrame.frame.selectedId, undefined);
+  viewport.noteSurface.highlight('wide', undefined);
+  await wait();
+  assert.equal(preview.layer.children[1].style.display, 'none');
   const pending = viewport.pick(200, 300);
   scene.revision++;
   assert.equal(await pending, undefined);
@@ -688,6 +717,16 @@ test('the Web editor fills both viewport shapes and maps picks through the crop 
   await wait();
   assert.equal(requests.at(-1).frame.showObjectNames, undefined);
   assert.deepEqual(planar.labels(new Set()), []);
+  scene.webScene.camera = 'studio';
+  const filmCanvas = canvas(800, 600);
+  planar.preview([{ canvas: filmCanvas, cameraId: 'web', cover: true, view, aspect: 16 / 9, canvasPan: { x: .25, y: 0 } }]);
+  await wait();
+  filmCanvas.layer.children[0].getBoundingClientRect = () => ({ left: 0, top: 75, right: 800, bottom: 525 });
+  await filmCanvas.layer.children[0].onload();
+  await wait();
+  await planar.noteSurface.capture({ ...note, cameraId: 'web', revision: scene.revision, timeMs: 1054 });
+  assert.deepEqual(captureFrame.frame.canvasView.center, [320, 360]);
+  assert.deepEqual(planar.coverFrame().frame.canvasView.center, [640, 360]);
   planar.destroy();
   assert.equal(wheel(-100), false, 'closing the editor releases its wheel handler');
   assert.deepEqual(errors, []);
@@ -794,7 +833,7 @@ test('a selected object has a preview between the inspector title and visibility
     createElement(ObjectTransformInspector, { object, web: object },
       createElement(WebProperties, { object, locked: false }))));
   const html = render(() => {});
-  assert.match(html, /<header>Desk lamp<\/header>.*<canvas[^>]+aria-label="Desk lamp".*web.visible/);
+  assert.match(html, /<header[^>]*>.*Desk lamp.*<\/header>.*<canvas[^>]+aria-label="Desk lamp".*web.visible/);
   assert.match(html, /<span[^>]*left-2 top-2[^>]*>object<\/span>/);
   assert.doesNotMatch(render(undefined), /<canvas/);
 });
@@ -1347,6 +1386,7 @@ test('an explicitly selected outgoing shot keeps its own target at a cut while p
     return null;
   }
   await act(() => root.render(createElement(Harness)));
+  await act(() => control(tree, 'WorkspaceModeButton').change('edit'));
   await act(() => control(tree, 'CameraTimeline').seekPlayhead(3000, false));
   const preview = () => control(tree, 'ShootingPreview').current;
   assert.equal(preview().binding.id, 'second');
@@ -1833,4 +1873,46 @@ test('the parameter panel reopens after a selection change and keeps a manual co
   selectionKey = 'lamp';
   await renderPanel();
   assert.equal(chrome().open, false, 'Remounting the panel keeps the manual collapse');
+});
+
+test('a Web canvas opens in review and returns from editing without creating a shooting camera', async t => {
+  const scene = project();
+  const view = scene.cinematography.cameras[0].view;
+  scene.webScene.cameraSpace = '2d';
+  scene.cinematography = { cameras: [], shots: [], canvas: { camera: [
+    { timeMs: 0, center: [640, 360], zoom: 1 }, { timeMs: 6000, center: [500, 250], zoom: 2 }
+  ] } };
+  const document = Object.assign(new EventTarget(), { nodeType: 9 });
+  const root = createRoot(Object.assign(new EventTarget(), { nodeType: 1, tagName: 'DIV', ownerDocument: document }));
+  const subscribe = () => () => {};
+  global.window = Object.assign(new EventTarget(), { document, HTMLIFrameElement: class {}, clearTimeout, studio: {
+    onVideoExport: subscribe, onViewportExport: subscribe, onEditorStateRequest: subscribe
+  } });
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(async () => {
+    await act(() => root.unmount());
+    delete global.window;
+    delete global.IS_REACT_ACT_ENVIRONMENT;
+  });
+  const port = { read: () => view, noteSurface: { freeView: false }, animate() {}, guides() {}, showNames() {} };
+  let tree;
+  function Harness() {
+    tree = CameraWorkspace({ project: scene, port, children: null });
+    return null;
+  }
+  await act(() => root.render(createElement(Harness)));
+  assert.equal(control(tree, 'ReviewPreview').reviewing, true);
+  assert.equal(control(tree, 'ReviewPreview').framing, undefined);
+  assert.equal(control(tree, 'ReviewScrubber').duration, 6000);
+  assert.deepEqual(control(tree, 'ReviewScrubber').shots, [
+    { start: 0, end: 6000, name: scene.name, transition: false }
+  ]);
+  await act(() => control(tree, 'ReviewScrubber').seek(3000));
+  assert.equal(control(tree, 'ReviewPreview').sampleTime, 3000);
+  await act(() => control(tree, 'WorkspaceModeButton').change('edit'));
+  assert.ok(control(tree, 'CameraTimeline'));
+  assert.equal(control(tree, 'ReviewPreview'), undefined);
+  await act(() => control(tree, 'WorkspaceModeButton').change('film'));
+  assert.equal(control(tree, 'ReviewPreview').sampleTime, 3000);
+  assert.deepEqual(scene.cinematography.cameras, []);
 });

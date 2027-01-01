@@ -15,24 +15,38 @@ export function editorObjects(app: AppBase, currentTime: () => number, decalLoad
   const geometry = new Map<string, { signature: string; articulated: boolean; model: ReturnType<typeof buildParts> }>();
   const emitters = new Map<string, { signature: string; setTime(time: number): void; destroy(): void }>();
 
-  let outlined: { model: ReturnType<typeof buildParts>; key: string; entity: Entity; release?: () => void } | undefined;
+  // Batched parts need separate outline meshes. Keep every visible selection
+  // alive until the outline pass drops it, including during temporary hover.
+  const outlined = new Map<string, { model: ReturnType<typeof buildParts>; entity: Entity; release?: () => void }>();
+  const outlineKey = (id: string, part: string) => JSON.stringify([id, part]);
+  function retainOutlines(targets: { objectId: string; part?: string }[]) {
+    const keep = new Set(targets.flatMap(t => t.part ? [outlineKey(t.objectId, t.part)] : []));
+    for (const [key, surface] of outlined) {
+      if (keep.has(key)) continue;
+      surface.release?.();
+      outlined.delete(key);
+    }
+  }
   function materialSurface(selection: DisplayedProject['selectedMaterial']) {
-    const model = selection && geometry.get(selection.objectId)?.model;
-    if (outlined && outlined.model === model && outlined.key === selection?.part) return outlined.entity;
-    outlined?.release?.();
-    outlined = undefined;
-    if (!model || !selection) return;
+    if (!selection) return;
+    const model = geometry.get(selection.objectId)?.model;
+    if (!model) return;
+    const key = outlineKey(selection.objectId, selection.part);
+    const cached = outlined.get(key);
+    if (cached?.model === model) return cached.entity;
+    cached?.release?.();
     const surface = model.outlinePart(selection.part);
-    if (surface) outlined = { model, key: selection.part, ...surface };
+    if (surface) outlined.set(key, { model, ...surface });
+    else outlined.delete(key);
     return surface?.entity;
   }
 
   function framingEntities(project: DisplayedProject) {
-    if (!project.modeling) return entities.values();
+    if (!project.modeling) return [...entities.values()].filter(entity => entity.enabled);
     const models = project.modeling.objects;
     const assets = project.assetInstances ?? [];
     const subjects = assets.length ? models.filter(model => model.role !== 'surroundings') : framingModels(models);
-    return [...subjects, ...assets].map(object => entities.get(object.objectId)!);
+    return [...subjects, ...assets].map(object => entities.get(object.objectId)!).filter(entity => entity?.enabled);
   }
 
   function syncObject(object: IslandObject | ModelObject, trackedParts: Set<string>, attenuationDistance?: number) {
@@ -92,7 +106,8 @@ export function editorObjects(app: AppBase, currentTime: () => number, decalLoad
 
   return {
     get decalsReady() { return [...geometry.values()].every(entry => entry.model.decalsReady); },
-    materialSurface,
+    materialSurface, retainOutlines,
+    batchRanges: (id: string, instance: MeshInstance) => geometry.get(id)?.model.batchRanges(instance),
     hasParts: (id: string) => geometry.has(id),
     partAt: (id: string, instance: MeshInstance, index?: number) => geometry.get(id)?.model.partAt(instance, index),
     entities, objectIds, syncObject, syncTransform, remove, framingEntities,
@@ -101,6 +116,7 @@ export function editorObjects(app: AppBase, currentTime: () => number, decalLoad
       for (const emitter of emitters.values()) emitter.setTime(timeMs);
     },
     destroy() {
+      retainOutlines([]);
       for (const {model} of geometry.values()) model.destroy();
       for (const emitter of emitters.values()) emitter.destroy();
       for (const entity of entities.values()) entity.destroy();

@@ -1,3 +1,4 @@
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { TimelineTrackMenu } from './timeline-track-menu';
 import { TimelineGap } from './timeline-gap-lane';
 import { editLightMotion, lightMotionMarkers, intervalMotion, sampleLightMotion } from '../../shared/light-motion-keys';
@@ -97,8 +98,8 @@ export function SoftboxTimelineRows({ boxes, targets, row, scale, endMs, snapTim
         const start = span.startMs;
         const index = keyIndices.get(start)!;
         const label = t('timeline.lightStationLabel', { number: `${index + 1}-${index + 2}` });
-        const startLabel = t('timeline.seconds', { seconds: start / 1000 });
-        const endLabel = t('timeline.seconds', { seconds: span.last.time / 1000 });
+        const startLabel = formatTimelineTime(start);
+        const endLabel = formatTimelineTime(span.last.time);
         const ref = { id, startMs: start };
         const matches = (item: LightClipRef) => item.id === id && item.startMs === start;
         const pressed = showSelection && (selectedClips.some(matches) || selectedStart === start);

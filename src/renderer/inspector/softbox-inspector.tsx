@@ -72,7 +72,7 @@ export function SoftboxInspector({ box, time, targets, objects, lights, locked, 
     return <div className="camera-vector">
       {axes.map((axis, i) => {
         const sign = !localAxes && i === 1 ? -1 : 1;
-        return <NumberField key={axis} label={label + ' ' + 'XYZ'[i]} axis={'XYZ'[i]} precision={3}
+        return <NumberField key={axis} label={label + ' ' + 'XYZ'[i]} axis={'XYZ'[i]} prefix={'XYZ'[i]} precision={3}
           disabled={locked} value={value[axis] * sign} change={n => {
             const next: Vector3 = [...value];
             next[axis] = n * sign;

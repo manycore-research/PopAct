@@ -17,10 +17,11 @@ const failures = { html: 'export.projectFailed', zip: 'export.projectFailed', pn
   blender: 'export.blenderFailed', version: 'export.blenderVersion',
   proDownload: 'export.proDownloadFailed' } as const;
 
-export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisabled, beginVideo }: {
+export function ProjectExportMenu({ capture, trigger, project, selectedModelId, videoDisabled, beginVideo, cancelVideo }: {
   trigger: RefObject<HTMLButtonElement | null>; project: Pick<StudioProject, 'projectId' | 'revision'>;
+  capture: ReturnType<typeof import('../preview/frame-capture').useFrameCapture>;
   selectedModelId?: string;
-  videoDisabled: boolean; beginVideo(): void;
+  videoDisabled: boolean; beginVideo(): void; cancelVideo?(): void;
 }) {
   const { t } = useLanguage();
   const web = useWebDelivery();
@@ -117,16 +118,17 @@ export function ProjectExportMenu({ trigger, project, selectedModelId, videoDisa
   return <>
     <Menu.Root onOpenChange={open => { if (open) openingVideo.current = false; }}>
       <ViewportTooltip label={t('export.menu')} delayMs={0}>
-        <Menu.Trigger ref={trigger} render={<Button size="icon-sm" variant="ghost" />}
-          aria-label={t('export.menu')}>{ownedJob ? <LoaderCircle className="animate-spin" /> : <FileOutput />}</Menu.Trigger>
+        <Menu.Trigger ref={trigger} render={<Button size="sm" variant="brand" />}
+          aria-label={t('export.menu')}>{ownedJob || cancelVideo ? <LoaderCircle className="animate-spin" /> : <FileOutput />}{t('export.menu')}</Menu.Trigger>
       </ViewportTooltip>
       <Menu.Portal>
         <Menu.Positioner align="end" sideOffset={6} className="z-50">
           <Menu.Popup aria-label={t('export.menu')} finalFocus={() => !openingVideo.current}
             className={cn('min-w-40 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none',
               promoVisible && 'min-w-[19.5rem]')}>
-            <Menu.Item className={itemClass} disabled={videoDisabled} onClick={openVideoSettings}>
-              {t('video.export')}
+            <Menu.Item className={itemClass} {...capture}>{t('preview.captureFrame')}</Menu.Item>
+            <Menu.Item className={itemClass} disabled={!cancelVideo && videoDisabled} onClick={cancelVideo ?? openVideoSettings}>
+              {t(cancelVideo ? 'video.cancel' : 'video.export')}
             </Menu.Item>
             {promoVisible && <ProRenderPromoCard onClose={closePromo} onDownload={() => { void downloadPro(); }} />}
             {web && (['html', 'zip', 'png'] as const).map(format =>

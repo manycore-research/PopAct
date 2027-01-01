@@ -1,7 +1,51 @@
-import { useState } from 'react';
+import { startAxisScrub } from '../camera/axis-scrub';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { Message } from '../i18n/locale';
 import { InspectorDisabledHint } from './inspector-disabled-hint';
 import { cn } from '../lib/utils';
+
+// Reuse the field's blur commit so one continuous wheel gesture makes one edit.
+export function bindNumberWheel(input: HTMLInputElement, step: number, precision: number, attempted?: (value?: number) => void) {
+  const field = input.parentElement!;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let remainder = 0;
+  function reset() {
+    clearTimeout(idle);
+    idle = undefined;
+    remainder = 0;
+  }
+  function wheel(event: WheelEvent) {
+    if (input.disabled || event.ctrlKey || event.metaKey || !event.deltaY ||
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const direction = -Math.sign(event.deltaY);
+    // A trackpad sends many small deltas for a single scroll.
+    if (idle === undefined || Math.sign(remainder) !== direction) remainder = 0;
+    remainder += event.deltaMode === 0 ? -event.deltaY : direction * 40;
+    const ticks = idle === undefined || Math.abs(remainder) >= 40 ? direction : 0;
+    if (ticks) {
+      remainder = 0;
+      const current = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : Number(input.defaultValue);
+      const next = Number((current + ticks * step * (event.shiftKey ? 0.1 : 1)).toFixed(precision));
+      const bounded = Math.max(input.min ? Number(input.min) : -Infinity, Math.min(input.max ? Number(input.max) : Infinity, next));
+      input.focus({ preventScroll: true });
+      input.value = String(Number(bounded.toFixed(precision)));
+      attempted?.(bounded === next ? undefined : next);
+    }
+    clearTimeout(idle);
+    idle = setTimeout(() => { reset(); input.blur(); }, 180);
+  }
+  field.addEventListener('wheel', wheel, { passive: false });
+  input.addEventListener('input', reset);
+  input.addEventListener('blur', reset);
+  return () => {
+    reset();
+    field.removeEventListener('wheel', wheel);
+    input.removeEventListener('input', reset);
+    input.removeEventListener('blur', reset);
+  };
+}
 
 export function NumberField({
   label,
@@ -13,6 +57,9 @@ export function NumberField({
   mixed = false,
   axis,
   prefix,
+  scrub,
+  wheelStep,
+  onLimit,
   unit,
   className,
   disabled,
@@ -29,6 +76,9 @@ export function NumberField({
   mixed?: boolean;
   axis?: string;
   prefix?: string;
+  scrub?(value?: number): void;
+  wheelStep?: number;
+  onLimit?(bound: 'min' | 'max', value: number): void;
   unit?: string;
   className?: string;
   disabled: boolean;
@@ -36,13 +86,29 @@ export function NumberField({
   preview?(value?: number): void;
   change(value: number): void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  const attempted = useRef<number | undefined>(undefined);
+  const cancel = useRef<(() => void) | undefined>(undefined);
+  useLayoutEffect(() => () => cancel.current?.(), [value, disabled, label]);
   const rounded = value.toFixed(precision);
   const formatted = mixed ? '' : compact ? String(Number(rounded)) : rounded;
+  useLayoutEffect(() => {
+    attempted.current = undefined;
+    if (wheelStep && !disabled && input.current)
+      return bindNumberWheel(input.current, wheelStep, precision, n => { attempted.current = n; });
+  }, [wheelStep, precision, formatted, disabled]);
   return (
-    <InspectorDisabledHint disabled={disabled} reason={disabledReason} hint={axis}><label
+    <InspectorDisabledHint disabled={disabled} reason={disabledReason} hint={prefix === axis ? undefined : axis}><label
       className={cn('camera-value', className)} data-axis={axis}>
-      {prefix && <span>{prefix}</span>}
+      {prefix && (axis && !disabled && !mixed
+        ? <span className="axis-scrub" onClick={e => e.preventDefault()} onPointerDown={e => {
+          cancel.current?.();
+          cancel.current = startAxisScrub(e, { value, min, max, precision, step: unit === '°' ? 1 : 0.01,
+            preview: scrub ?? preview, change });
+        }}>{prefix}</span>
+        : <span>{prefix}</span>)}
       <input
+        ref={input}
         type="number"
         key={formatted}
         aria-label={label}
@@ -53,6 +119,7 @@ export function NumberField({
         min={min}
         max={max}
         onChange={e => {
+          attempted.current = undefined;
           const next = e.currentTarget.valueAsNumber;
           if (Number.isFinite(next) && !e.currentTarget.validity.rangeOverflow && !e.currentTarget.validity.rangeUnderflow) preview?.(next);
           else preview?.();
@@ -60,16 +127,24 @@ export function NumberField({
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             e.stopPropagation();
+            attempted.current = undefined;
             e.currentTarget.value = formatted;
             e.currentTarget.blur();
           }
           if (e.key === 'Enter') e.currentTarget.blur();
         }}
         onBlur={(e) => {
-          const n = e.currentTarget.valueAsNumber;
+          const n = (onLimit && attempted.current) ?? e.currentTarget.valueAsNumber;
+          attempted.current = undefined;
           e.currentTarget.value = formatted;
           preview?.();
-          if (!disabled && Number.isFinite(n) && (min === undefined || n >= min) && (max === undefined || n <= max) && (mixed || n !== Number(formatted))) change(n);
+          if (disabled || !Number.isFinite(n)) return;
+          const bounded = Math.max(min ?? -Infinity, Math.min(max ?? Infinity, n));
+          if (bounded !== n) {
+            if (!onLimit) return;
+            onLimit(n < bounded ? 'min' : 'max', bounded);
+          }
+          if (mixed || bounded !== Number(formatted)) change(bounded);
         }}
       />
       {unit && <span>{unit}</span>}
@@ -84,6 +159,7 @@ export function Slider({
   max,
   unit,
   marks,
+  timing,
   disabled,
   disabledReason,
   change,
@@ -94,16 +170,17 @@ export function Slider({
   min: number;
   max: number;
   unit: string;
+  timing?: { precision: number; limit: number; step: number };
   marks?: Record<number, string>;
   disabled: boolean;
   disabledReason?: Message;
   change(n: number): void;
-  preview(n?: number): void;
+  preview?(n?: number): void;
 }) {
   const [draft, setDraft] = useState<number>();
   function commit() {
     if (draft === undefined) return;
-    preview();
+    preview?.();
     if (!disabled && draft !== value) change(draft);
     setDraft(undefined);
   }
@@ -114,14 +191,14 @@ export function Slider({
           type="range"
           aria-label={label}
           value={draft ?? value}
-          min={min}
-          max={max}
-          step=".1"
+          min={timing ? 0 : min}
+          max={timing ? Math.min(max, Math.max(timing.limit, Math.ceil(value / timing.limit) * timing.limit)) : max}
+          step={timing?.step ?? .1}
           disabled={disabled}
           onChange={(e) => {
-            const n = e.target.valueAsNumber;
+            const n = Math.max(min, Math.min(max, e.target.valueAsNumber));
             setDraft(n);
-            preview(n);
+            preview?.(n);
           }}
           onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerUp={commit}
@@ -129,14 +206,14 @@ export function Slider({
             if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
-              preview();
+              preview?.();
               setDraft(undefined);
             }
           }}
           onKeyUp={e => { if (e.key !== 'Escape') commit(); }}
           onBlur={commit}
           onPointerCancel={() => {
-            preview();
+            preview?.();
             setDraft(undefined);
           }}
         />
@@ -153,7 +230,9 @@ export function Slider({
         value={draft ?? value}
         min={min}
         max={max}
-        precision={1}
+        precision={timing?.precision ?? 1}
+        compact={!!timing}
+        wheelStep={timing ? .1 : undefined}
         unit={unit}
         disabled={disabled}
         disabledReason={disabledReason}
@@ -195,7 +274,7 @@ export function ClipTimingField({ label, unit, value, presets, min, max, precisi
         </InspectorDisabledHint>;
       })}
       <NumberField label={label} unit={unit} value={value} min={min} max={max}
-        precision={precision} mixed={mixed} preview={preview} compact disabled={disabled} disabledReason={disabledReason} change={change} />
+        precision={precision} mixed={mixed} preview={preview} compact wheelStep={0.1} disabled={disabled} disabledReason={disabledReason} change={change} />
     </div>
   </div>;
 }

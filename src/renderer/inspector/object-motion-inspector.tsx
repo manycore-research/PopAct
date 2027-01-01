@@ -1,3 +1,4 @@
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { useEffect, useState } from 'react';
 import { newClipSpan } from '../../shared/timeline-span';
 import { movementTrack } from '../../shared/skeletal-trajectory';
@@ -112,7 +113,7 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
         }} />}>
       <div className="camera-vector">
         {viewportAxes.map(({ label: axisName, axis, sign }) =>
-          <NumberField key={axis} label={label + ' ' + axisName} axis={axisName} unit={rotation ? '°' : 'm'}
+          <NumberField key={axis} label={label + ' ' + axisName} axis={axisName} prefix={axisName} unit={rotation ? '°' : 'm'}
             value={pose[field][axis] * sign} min={-10000} max={10000} precision={4} compact disabled={disabled}
             disabledReason={disabledReason} change={value => updateAxis(field, axis, value * sign)} />)}
       </div>
@@ -153,7 +154,7 @@ export function PropInspector({ object, tracks, target, time, locked, save, sele
           value={joint.keys.some(key => key.time === at) ? String(at) : ''}
           options={[
             { value: '', label: t('timeline.goToKeyframe'), disabled: true },
-            ...joint.keys.map(key => ({ value: String(key.time), label: t('timeline.seconds', { seconds: key.time / 1000 }) }))
+            ...joint.keys.map(key => ({ value: String(key.time), label: formatTimelineTime(key.time) }))
           ]}
           onChange={value => { if (value !== '') seek(Number(value)); }} />
       </>}

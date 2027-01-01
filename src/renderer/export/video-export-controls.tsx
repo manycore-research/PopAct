@@ -1,7 +1,9 @@
+import { formatTimelineTime, parseTimelineTimeMs } from '../../shared/timeline-time';
 import './video-export-controls.css';
 import { useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { StudioProject } from '../../shared/project';
+import { useFrameCapture } from '../preview/frame-capture';
 import { useWebDelivery } from '../web-scene/web-delivery';
 import { ProjectExportMenu } from './project-export-menu';
 import { minSelectionMs, studioVideoFps, videoFormats, videoResolutions, type VideoFormat, type ExportRange, type VideoResolution, type VideoExportStatus } from '../../shared/video-export';
@@ -11,8 +13,9 @@ import { Input } from '../components/ui/input';
 import { Popover, PopoverContent, PopoverTitle } from '../components/ui/popover';
 import { useLanguage } from '../i18n/language';
 
-export function VideoExportControls({ project, format, selectedModelId, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
-  project: Pick<StudioProject, 'projectId' | 'revision'>; format: VideoFormat;
+export function VideoExportControls({ capture: captureProps, format, project, selectedModelId, selecting, submitting, disabled, job, begin, confirm, cancel, children }: {
+  format: VideoFormat; project: Pick<StudioProject, 'projectId' | 'revision'>;
+  capture: Parameters<typeof useFrameCapture>[0];
   selectedModelId?: string;
   selecting: boolean; submitting: boolean; disabled: boolean; job: VideoExportStatus | null; begin(): void; confirm(): void;
   cancel(): void; children: ReactNode;
@@ -20,6 +23,7 @@ export function VideoExportControls({ project, format, selectedModelId, selectin
   const { t } = useLanguage();
   const [error, setError] = useState('');
   const web = useWebDelivery();
+  const capture = useFrameCapture(captureProps);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rendering = job?.state === 'rendering';
   const blocksSettings = rendering;
@@ -33,16 +37,12 @@ export function VideoExportControls({ project, format, selectedModelId, selectin
   }
 
   return <>
-    {!selecting && job?.renderId && failure}
-    {rendering && <div className="flex items-center gap-2">
-      <Button size="xs" variant="outline" onClick={() => {
+    {rendering && error && <span role="alert">{error}</span>}
+    <ProjectExportMenu capture={capture} trigger={menuTrigger} project={project} selectedModelId={selectedModelId}
+      videoDisabled={disabled} beginVideo={openSettings} cancelVideo={rendering ? () => {
         setError('');
         void window.studio.cancelVideoExport(job.id).catch(err => setError(String(err)));
-      }}>{t('video.cancel')}</Button>
-      {error && <span role="alert">{error}</span>}
-    </div>}
-    <ProjectExportMenu trigger={menuTrigger} project={project} selectedModelId={selectedModelId}
-      videoDisabled={disabled || rendering} beginVideo={openSettings} />
+      } : undefined} />
     <Popover open={selecting && !blocksSettings} onOpenChange={(open, details) => {
       if (open) return;
       // The timeline is part of the range picker even though it lives outside the popover.
@@ -79,16 +79,27 @@ export function VideoExportControls({ project, format, selectedModelId, selectin
 function TimeField({ label, ms, min, max, change }: {
   label: string; ms: number; min: number; max: number; change(ms: number): void;
 }) {
-  const secondsUnit = 's';
   const [draft, setDraft] = useState<string>();
-  return <label className="relative min-w-0 flex-1"><Input className="video-export-time h-10 bg-secondary pl-2.5 pr-6 text-sm tabular-nums" aria-label={label} type="number" step=".001" min={min / 1000} max={max / 1000}
-    value={draft ?? (ms / 1000).toFixed(2)} onChange={e => setDraft(e.target.value)}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+  const formatted = formatTimelineTime(ms);
+  return <Input className="video-export-time h-10 min-w-0 flex-1 bg-secondary px-2.5 text-sm tabular-nums"
+    aria-label={label} value={draft ?? formatted} onChange={e => setDraft(e.target.value)}
+    onKeyDown={e => {
+      if (e.key === 'Escape') {
+        e.currentTarget.value = formatted;
+        e.currentTarget.blur();
+      } else if (e.key === 'Enter') e.currentTarget.blur();
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const value = draft === undefined ? ms : parseTimelineTimeMs(draft) ?? ms;
+        setDraft(String(Math.max(min, Math.min(max, value + (e.key === 'ArrowUp' ? 1 : -1))) / 1000));
+      }
+    }}
     onBlur={e => {
-      const next = Math.round(e.currentTarget.valueAsNumber * 1000);
       setDraft(undefined);
-      if (draft !== undefined && Number.isFinite(next) && next >= min && next <= max && next !== ms) change(next);
-    }} /><span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground" aria-hidden="true">{secondsUnit}</span></label>;
+      if (draft === undefined || e.currentTarget.value === formatted) return;
+      const next = parseTimelineTimeMs(e.currentTarget.value);
+      if (next !== undefined && next >= min && next <= max && next !== ms) change(next);
+    }}/>;
 }
 
 function FixedOptionRow({ label, value }: { label: string; value: string }) {

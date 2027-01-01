@@ -21,7 +21,8 @@ export function trimTiming(range: ShotRange, ranges: ShotRange[], edge: Edge, ra
 }
 
 export function Clip({ range, ranges, pending, scale, selected, locked, label, shown, preview, select, remove, move, change, cancel,
-  snapTime, editName }: {
+  snapTime, locate, editName }: {
+  locate(): void;
   range: ShotRange; ranges: ShotRange[]; pending?: PendingKey[]; scale: number; selected: boolean; locked: boolean; label: string; shown: Timing; preview(timing?: Timing, shifted?: Set<string>, delta?: number): void;
   select(additive?: boolean): void; remove(): void; change(timing: Timing): void;
   snapTime(ms: number, ignore?: string): number; move(delta: number, commit: boolean, snap: boolean): void; cancel(): void;
@@ -39,7 +40,7 @@ export function Clip({ range, ranges, pending, scale, selected, locked, label, s
     snapHint?.();
     setHint(undefined);
   }
-  return <><TimelineItemButton locked={locked} selectForMenu={() => { if (!selected) select(); }} remove={remove} deleteLabel={t('timeline.deleteShot')}
+  return <><TimelineItemButton locate={locate} locked={locked} selectForMenu={() => { if (!selected) select(); }} remove={remove} deleteLabel={t('timeline.deleteShot')}
     type="button" className="timeline-clip" data-shot={range.shot.id} data-ref-kind="shot" data-ref-id={range.shot.id}
     data-ref-owner={range.shot.cameraId} data-transition={!!range.shot.transition} tooltip={label} aria-label={label} aria-pressed={selected}
     disabled={locked} style={{ left: start * scale / 1000, width: (end - start) * scale / 1000 }}

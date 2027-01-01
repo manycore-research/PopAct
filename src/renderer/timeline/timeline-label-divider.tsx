@@ -8,7 +8,7 @@ export function TimelineLabelDivider({ value, change }: { value?: number; change
   const ref = useRef<HTMLDivElement>(null);
   const [available, setAvailable] = useState(0);
   const drag = useRef<{ id: number; original?: number; start: number; x: number; last: number } | null>(null);
-  const clamp = (n: number) => Math.min(Math.max(160, Math.round(n)), 560, ref.current!.parentElement!.clientWidth / 2);
+  const clamp = (n: number) => Math.min(Math.max(216, Math.round(n)), 560, ref.current!.parentElement!.clientWidth / 2);
   useLayoutEffect(() => {
     const container = ref.current!.parentElement!;
     const measure = () => setAvailable(container.clientWidth);
@@ -16,7 +16,7 @@ export function TimelineLabelDivider({ value, change }: { value?: number; change
     observer.observe(container);
     measure();
     const saved = Number(readPreference(key));
-    if (saved > 0) change(saved);
+    if (saved > 0) change(Math.max(216, saved));
     const cancel = () => {
       if (drag.current) {
         change(drag.current.original);
@@ -35,10 +35,10 @@ export function TimelineLabelDivider({ value, change }: { value?: number; change
     };
   }, [change]);
   const maximum = Math.min(560, Math.floor(available / 2));
-  const measured = Math.min(maximum, value ?? Math.min(340, Math.max(160, Math.round(available / 6))));
+  const measured = Math.min(maximum, value ?? Math.min(340, Math.max(216, Math.round(available / 6))));
   return (
     <div
-      aria-valuemin={Math.min(160, maximum)}
+      aria-valuemin={Math.min(216, maximum)}
       aria-valuemax={maximum}
       aria-valuenow={measured}
       ref={ref}

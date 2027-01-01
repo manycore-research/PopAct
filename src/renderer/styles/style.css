@@ -5,6 +5,7 @@ body {
   grid-template: var(--window-titlebar-height) minmax(0, 1fr) / minmax(0, 1fr);
   overflow: clip;
 }
+body:has(.workspace-header:not([hidden])) #window-toasts { top: calc(var(--window-titlebar-height) + 4px); }
 #window-toasts {
   position: fixed;
   top: calc(var(--window-titlebar-height) + 16px);
@@ -17,6 +18,14 @@ body {
   pointer-events: none;
 }
 #root { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); }
+.setup-page {
+  --setup-gap: clamp(8px, 5dvh - 14px, 20px);
+  scrollbar-gutter: stable both-edges;
+  padding: max(12px, 50dvh - 272px) clamp(12px, 3vw, 24px) var(--setup-gap);
+}
+@media (max-height: 560px) {
+  .setup-page .setup-agents > * { padding-block: 6px; }
+}
 #window-titlebar { display: flex; align-items: stretch; background: var(--input); user-select: none; app-region: drag; }
 /* The gallery preview covers the title bar with interactive media and its close button. */
 body:has([data-gallery-preview]) #window-titlebar { app-region: no-drag; }

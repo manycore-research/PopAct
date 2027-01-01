@@ -1,24 +1,40 @@
 import { SceneObjectList, useSceneObjectList } from '../inspector/scene-object-list';
+import { sampleToolHint, selectionHintMs } from '../preview/film-adjustment';
+import { useFilmAdjustments } from '../preview/film-adjustments';
+import type { ShotNote } from '../../shared/shot-notes';
+import { useShotNote } from '../preview/shot-note-editor';
+import { ProjectAspectControl } from '../preview/review-preview';
+import { filmCuts } from '../preview/film-cuts';
+import { WorkspaceModeButton, type WorkspaceMode } from './workspace-modes';
+import type { useFrameCapture } from '../preview/frame-capture';
+import { ShortcutPanel } from '../components/shortcut-panel';
+import { shotTitleFor } from './shot-title';
+import { ReviewScrubber } from '../preview/review-scrubber';
+import { defaultWebView } from '../../shared/web-camera';
+import { ReviewPreview, type PreviewCamera } from '../preview/review-preview';
+import { WindowToast } from '../components/ui/toast';
 import { lightKey, mappedClipTime, timelineClipEdit, timelineClips } from '../../shared/timeline-clips';
 import { selectedClipKeys, type TimelineBatch } from '../timeline/timeline-clip-group';
-import { AgentDraftPanel } from '../agents/agent-draft-panel';
+
 import { shootingView, type ShootingView } from '../../shared/camera-focus';
 import { SoftboxInspector } from '../inspector/softbox-inspector';
 import { SoftboxTimelineRows } from '../timeline/softbox-timeline-rows';
 import { softboxPosition } from '../../shared/softbox-motion';
 import { movementTrack } from '../../shared/skeletal-trajectory';
 import './camera-workspace.css';
+import '../preview/review.css';
 import { SceneGenerationGuard } from '../viewport/scene-generation-overlay';
 import { WebDelivery } from '../web-scene/web-delivery';
 import { WebCanvasInspector } from '../web-scene/web-canvas-inspector';
 import { WebProperties } from '../web-scene/web-inspector';
 import { ProjectHeader } from '../projects/project-header';
-import { ProjectMenu, useProjectMenuActions } from '../projects/project-menu';
+import { ModelImportDialog, ProjectMenu, useProjectMenuActions } from '../projects/project-menu';
 import { ProjectGallery } from '../gallery/project-gallery';
 import { cameraBodyPoints } from '../../shared/editor-framing';
 import { useViewportEditCommands } from '../viewport-controls/edit-commands';
 import { saveSelectionAsset } from '../asset-library/save-selection-asset';
 import { DurationControl, StationTools } from '../viewport-controls/station-tools';
+import { beginFraming } from '../preview/framing-session';
 import { FramingPreview } from '../preview/framing-preview';
 import { ViewportPanelGrip } from '../viewport-controls/viewport-panel-grip';
 import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
@@ -34,6 +50,7 @@ import type { Message } from '../i18n/locale';
 import { CameraInspector } from '../inspector/camera-inspector';
 import { inspectorLane } from '../../shared/inspector-keys';
 import { objectFrames } from '../../shared/object-animation';
+import { formatTimelineTime } from '../../shared/timeline-time';
 import { playbackPosition, startPlayback, TimelineEditActivity, usePlaybackShortcut, useTimelineActions } from '../timeline/timeline-position';
 import type { CharacterPreview } from '../preview/character-preview';
 import { CharacterInspector } from '../inspector/character-inspector';
@@ -74,7 +91,8 @@ import { useCameraWorkspaceGuides } from './camera-workspace-guides';
 export function CameraWorkspace({ project, port, children }: {
   project: DisplayedProject; port: CameraPort | null; children: ReactNode;
 }) {
-  const state = useCameraWorkspaceState(project, port);
+  const [detailed, setDetailed] = useState(false);
+  const state = useCameraWorkspaceState(project, port, detailed);
   const [panelPinned, setPanelPinned] = useState(!!project.generating);
   const [panelManualOpen, setPanelManualOpen] = useState<boolean | null>(null);
   useLayoutEffect(() => {
@@ -96,13 +114,13 @@ export function CameraWorkspace({ project, port, children }: {
     t, generating, editor, guideDraft, setGuideDraft, sequence, shots, cameras, ranges, softboxes,
     duration, bounds, exportRange, setExportRange, previewRange, outputAspect, format, setFormat,
     resolution, setResolution, exportError, captureFromShot, setPreview, setLayout, setShowNames,
-    showNames, showGuides, setShowGuides, selection, setSelection, revealTrack,
+    showNames, display, setDisplay, selection, setSelection, revealTrack,
     trajectoryTarget, selected, setCursor, buildPreview, time, setFocusShot, selectedCameraBody,
     setSelectedCameraBody, setPreviewSelection, sampleTime, sampledRange, range, shot, fraction, maxLength,
     shooting, targets, selectedLight, previewLight, inspectorObjects, pose, tracks,
     setInspectorPreview, liveCameras, previewCameras, playback, setPlayback, playing, saving,
     failed, setFailed, videoJob, exporting, busy, locked, playbackEnd,
-    visibleLayout, selectLightKey, selectTrajectory, seek, togglePlayback, beginExport,
+    visibleLayout, previewing, selectLightKey, selectTrajectory, seek, togglePlayback, beginExport,
     changeExportRange, cancelSelection, confirmExport, positioned, selectCamera,
     framingCamera, framingRanges, framingDuration, setFramingCameraId,
   } = state;
@@ -114,6 +132,43 @@ export function CameraWorkspace({ project, port, children }: {
   } = edits;
 
   const objectList = useSceneObjectList(project, port);
+  // Review navigation must not select timeline keys or open the camera inspector.
+  function seekReview(ms: number, note?: { cameraId: string; shot?: { id: string } }) {
+    setPlayback(null);
+    setCursor(ms);
+    setFocusShot(note?.shot?.id);
+    setPreviewSelection(note ? { id: note.cameraId } : undefined);
+  }
+  function seekReviewTimeline(ms: number) {
+    if (Math.round(ms) !== Math.round(sampleTime) && !note.prepareTimeChange()) return;
+    seekReview(ms);
+  }
+  const [reviewRate, setReviewRate] = useState(1);
+  function changeReviewRate(rate: number) {
+    setReviewRate(rate);
+    if (!playback) return;
+    const now = performance.now();
+    setPlayback({ from: playbackPosition(playback, now, playbackEnd), startedAt: now, rate });
+  }
+  function toggleReviewPlayback() {
+    if (playback) seekReview(playbackPosition(playback, performance.now(), playbackEnd));
+    else {
+      if (!note.prepareTimeChange()) return;
+      const from = time >= playbackEnd ? 0 : time;
+      seekReview(from);
+      setPlayback(startPlayback(from, reviewRate));
+    }
+  }
+
+  const [noteJump, setNoteJump] = useState<{ projectId: string; id: string }>();
+  function jumpToNote(item: ShotNote) {
+    if (busy || generating || saving || exportRange) return;
+    if (Math.round(item.timeMs) !== Math.round(sampleTime) && !note.prepareTimeChange(true)) return;
+    adjustments.reset();
+    seekReview(item.timeMs, item);
+    setNoteJump({ projectId: project.projectId, id: item.id });
+  }
+
   const [clearTarget, setClearTarget] = useState<{ kind: 'camera' | 'object' | 'light'; id: string }>();
   const [nameConflict, setNameConflict] = useState(false);
   useLayoutEffect(() => setNameConflict(false), [project.projectId]);
@@ -131,16 +186,57 @@ export function CameraWorkspace({ project, port, children }: {
       cameraId: selected?.id, selectedCameraBodyId: selectedCameraBody, shootingCameraId: shooting?.id,
       activeShotId: shot?.id, selectedShotIds: shots.filter(s => selection.has(s.id)).map(s => s.id),
       selectedObjectIds: project.selectedObjectIds ?? (project.selectedObjectId ? [project.selectedObjectId] : []),
-      selectedMaterial: project.selectedMaterial,
-      cameras: previewCameras.map(({ id, name, view, aspect }) => ({
-        id, name, aspect, view
-      }))
+      selectedMaterial: project.selectedMaterial, selectedTargets: project.selectedTargets,
+      cameras: previewCameras.map(({ id, name, view, aspect }) => ({ id, name, view, aspect }))
     });
   });
   useLayoutEffect(() => window.studio.onEditorStateRequest(() => readEditor.current()), []);
 
   const displayedCameras = previewView && placing ? previewCameras.map(camera => camera.id === placing.cameraId
     ? { ...camera, noFrame: false, view: shootingView(previewView, camera.depthOfField, range, sampleTime) } : camera) : previewCameras;
+  const currentCamera = displayedCameras.find(camera => camera.id === (placing?.cameraId ?? shooting?.id));
+  // This identifies the rendered surface for notes only. It never enters the
+  // camera list, export settings, or the project's editable timeline.
+  const pagePreview = useMemo<PreviewCamera | undefined>(() => state.pageFilm ? {
+    id: 'web', name: t(project.webScene?.cameraSpace === '2d' ? 'web.canvasCamera' : 'note.film'),
+    view: defaultWebView,
+    activeShot: duration > 0 ? { id: 'web', name: project.name, start: 0, end: duration } : undefined
+  } : undefined, [state.pageFilm, project.webScene?.cameraSpace, project.name, duration, t]);
+  const reviewTarget = currentCamera ?? pagePreview;
+  const paused = !!(saving || editingClips || placing || guideDraft || state.inspectorPreview || draft || previewLight ||
+    framingCamera || previewRange || generating);
+  const interactive = !!port && !!reviewTarget && !generating && !exportRange && !exporting;
+  const loadingFilm = previewing && !port;
+  const quick = interactive && previewing && !framingCamera;
+  const annotating = quick;
+  const visibleSpan = useRef(0);
+  const adjustments = useFilmAdjustments(project.projectId, project.revision, quick, playing,
+    currentCamera?.id, currentCamera?.view, sampleTime);
+  const note = useShotNote({
+    editableProject: !annotating || paused || locked || currentCamera?.noFrame ? undefined : project,
+    sourceProject: project,
+    camera: reviewTarget,
+    timeMs: sampleTime,
+    aspect: outputAspect,
+    port,
+    jumpRequest: annotating ? noteJump : undefined,
+    previewCameras: annotating ? displayedCameras : undefined,
+    jumpToNote: busy || saving || generating || exportRange ? undefined : jumpToNote,
+    film: annotating ? adjustments : undefined,
+    visibleSpan: annotating ? visibleSpan : undefined,
+    clock: { duration, seek: seekReview, playing }
+  });
+  const mode: WorkspaceMode = previewing ? 'film' : 'edit';
+  const canSwitch = interactive && !busy && !paused && !note.savingNote;
+  function switchMode(next: WorkspaceMode) {
+    if (!canSwitch || next === mode) return;
+    void note.flush();
+    note.resetTool();
+    note.resetView();
+    setLayout(next === 'film' ? 'shooting' : 'dual');
+    setDetailed(next === 'edit');
+  }
+  const previewFrames = useRef<ReturnType<typeof objectFrames>>([]);
   const [restPreviewId, setRestPreviewId] = useState<string>();
   useLayoutEffect(() => {
     const at = draft?.time ?? sampleTime;
@@ -159,9 +255,38 @@ export function CameraWorkspace({ project, port, children }: {
       }
     }
     const previewStaticPose = restPreviewId === state.inspectedObjectId && !playing && !generating && !previewRange && visibleLayout !== 'shooting';
-    const visibleFrames = previewStaticPose ? frames.filter(frame => frame.id !== restPreviewId || !frame.part) : frames;
-    port?.animate(visibleFrames, at, visibleLayout !== 'shooting' && !framingCamera, draft?.tracks);
+    previewFrames.current = previewStaticPose ? frames.filter(frame => frame.id !== restPreviewId || !frame.part) : frames;
+    port?.animate(previewFrames.current, at, visibleLayout !== 'shooting' && !framingCamera, draft?.tracks);
   }, [port, displayedTracks, displayedModels, draft, project.revision, sampleTime, trajectoryTarget, playing, previewRange, generating, restPreviewId, state.inspectedObjectId, visibleLayout, framingCamera]);
+
+  // Rebuilding the preview frames after a pick must not cancel the pulse.
+  const pulseId = quick && !playing && !paused && !note.activeTool ? note.selectionPulseId : undefined;
+  useLayoutEffect(() => {
+    const selected = pulseId;
+    if (!selected || !port || !currentCamera || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const object = inspectorObjects.find(item => item.objectId === selected);
+    const center = port.objectPoints?.(selected)?.at(-1);
+    if (!object || !isSpatialObject(object) || !center) return;
+    const rest = { position: object.position, rotation: object.rotation ?? [0, 0, 0] as [number, number, number],
+      scale: 'scale' in object ? object.scale : undefined };
+    note.setPulsingId(selected);
+    let start: number | undefined;
+    let request: number | undefined;
+    const tick = (now: number) => {
+      start ??= now;
+      const progress = Math.min(1, (now - start) / selectionHintMs);
+      port.animate(sampleToolHint(previewFrames.current, selected, rest, currentCamera.view, 'selection', progress, center), sampleTime);
+      if (progress === 1) note.setPulsingId(undefined);
+      request = progress < 1 ? requestAnimationFrame(tick) : undefined;
+    };
+    request = requestAnimationFrame(tick);
+    return () => {
+      if (request === undefined) return;
+      cancelAnimationFrame(request);
+      port.animate(previewFrames.current, sampleTime);
+      note.setPulsingId(undefined);
+    };
+  }, [pulseId, port, sampleTime]);
   useLayoutEffect(() => {
     const id = previewLight?.objectId;
     if (!port?.previewSoftbox || !previewLight || !id) return;
@@ -169,14 +294,14 @@ export function CameraWorkspace({ project, port, children }: {
     return () => port.previewSoftbox?.(id);
   }, [port, previewLight, sampleTime, targets]);
   const exportPose = useRef<ShootingView>(undefined);
-  const captureShot = generating ? buildPreview?.layout === 'shooting' : captureFromShot;
+  const captureShot = generating ? buildPreview?.layout === 'shooting' : previewing || captureFromShot;
   useLayoutEffect(() => {
     exportPose.current = captureShot && pose ? shootingView(pose, shooting?.depthOfField, sampledRange, sampleTime) : undefined;
   }, [captureShot, pose, shooting, sampledRange, sampleTime]);
   useLayoutEffect(() => window.studio.onViewportExport((id, revision, frame) =>
     port?.exportPng(id, revision, exportPose.current, frame)), [port]);
 
-  const finishPlayback = useEffectEvent((timeMs: number) => state.seekPlayhead(timeMs));
+  const finishPlayback = useEffectEvent((timeMs: number) => quick ? seekReview(timeMs) : state.seekPlayhead(timeMs));
   useEffect(() => {
     if (!playback) return;
     const clock = playback;
@@ -213,11 +338,18 @@ export function CameraWorkspace({ project, port, children }: {
     }
   }, [viewRequestSequence, setPlayback, setPreview]);
 
+  const initialPreview = useRef(project.requestedTimeline?.sequence);
   const handledPreview = useRef<number>(undefined);
   useLayoutEffect(() => {
     const request = project.requestedTimeline;
     if (!port || generating || !request || request.sequence === handledPreview.current) return;
     handledPreview.current = request.sequence;
+    // Opening a project always starts on the cut. Subsequent explicit MCP
+    // requests can still reveal the scene editor or return to the film.
+    if (request.sequence !== initialPreview.current) {
+      setDetailed(request.layout !== 'shooting');
+      if (request.layout === 'shooting') note.resetView();
+    }
     setExportRange(null);
     setCursor(request.timeMs);
     setFocusShot(undefined);
@@ -225,25 +357,48 @@ export function CameraWorkspace({ project, port, children }: {
     setPreviewSelection(undefined);
     setPreview(current => previewPresentation(request.layout, current.layout === 'shooting'));
     setPlayback(request.playing ? startPlayback(request.timeMs) : null);
-  }, [port, project.requestedTimeline, generating, setExportRange, setCursor, setFocusShot, setSelectedCameraBody, setPreviewSelection, setPreview, setPlayback]);
+  }, [port, project.requestedTimeline, generating, setDetailed, setExportRange, setCursor, setFocusShot, setSelectedCameraBody, setPreviewSelection, setPreview, setPlayback]);
 
   const canPlay = !!port && project.webScene?.mode !== 'preview' && playbackEnd > 0 && !state.blockingSave && !busy && !generating;
-  usePlaybackShortcut(canPlay, togglePlayback);
+  usePlaybackShortcut(canPlay, quick ? toggleReviewPlayback : togglePlayback);
+  const [framingSession, setFramingSession] = useState<ReturnType<typeof beginFraming>>();
   const framingView = liveCameras.find(camera => camera.id === framingCamera?.id);
   const framingShot = range?.shot.cameraId === framingCamera?.id ? range?.shot : undefined;
   const framingEditable = !!framingView && !locked && !saving && !framingView.noFrame &&
     !framingShot?.sourceLocked && !framingShot?.transition && !framingShot?.gapFill;
+  const framingPoint = framingCamera && framingSession?.cameraId === framingCamera.id
+    ? framingSession.point(framingShot?.id, sampleTime) : undefined;
+  function resetFraming() {
+    if (!framingCamera || !framingEditable || !framingPoint) return;
+    const reset = framingPoint.reset(sequence, project.revision);
+    if (!reset) return;
+    const done = () => {
+      framingPoint.committed(project.revision, true);
+      state.clearKeySelection();
+      // Keep the explicitly selected side of a cut when both shots share this time.
+      if (framingShot && (!reset.sequence || reset.sequence.shots.some(item => item.id === framingShot.id))) {
+        setFocusShot(framingShot.id);
+      }
+    };
+    if (reset.view) return edits.saveFraming(framingCamera.id, reset.view, done);
+    void edits.saveInspector(reset.sequence, done);
+  }
   function enterFraming(id: string) {
     if (locked || saving || editingClips || placing || guideDraft) return;
     if (sampledRange?.shot.cameraId !== id) setFocusShot(undefined);
     setInspectorPreview(undefined);
+    setFramingSession(beginFraming(sequence, id, targets, project.revision));
     setFramingCameraId(id);
   }
   function exitFraming() {
     setPlayback(null);
     setFramingCameraId(undefined);
+    setFramingSession(undefined);
   }
-  useLayoutEffect(() => setFramingCameraId(undefined), [project.projectId, generating, setFramingCameraId]);
+  useLayoutEffect(() => {
+    setFramingCameraId(undefined);
+    setFramingSession(undefined);
+  }, [project.projectId, generating, setFramingCameraId]);
   function seekFraming(ms: number, shotId?: string, lane?: KeyLane) {
     const time = Math.max(0, Math.min(framingDuration, ms));
     if (shotId) seek(time, shotId, false, lane);
@@ -402,14 +557,44 @@ export function CameraWorkspace({ project, port, children }: {
   const projectActions = useProjectMenuActions({
     project, locked: projectMenuLocked, initialCamera: project.cinematography ? undefined : state.committed.cameras[0]
   });
+  const cuts = useMemo(() => filmCuts(ranges, cameras), [ranges, cameras]);
+  const reviewShots = useMemo(() => {
+    if (pagePreview?.activeShot) return [{ start: 0, end: pagePreview.activeShot.end, name: project.name, transition: false }];
+    const names = new Map(ranges.map(range => [range.shot.id, shotTitleFor(range, ranges, t)]));
+    return cuts.map(({ shot, start, end }) => ({ start, end, name: names.get(shot.id)!, transition: !!shot.transition }));
+  }, [cuts, ranges, t, pagePreview, project.name]);
+  const cutTimes = useMemo(() => [...new Set(cuts.flatMap(cut => [cut.start, cut.end]))], [cuts]);
+  const capture: Parameters<typeof useFrameCapture>[0] = {
+    projectId: project.projectId, revision: project.revision, sampleTime, camera: currentCamera,
+    port, aspect: outputAspect, disabled: !currentCamera || !interactive || saving,
+    sampleObjects: () => objectFrames(displayedTracks, draft?.time ?? sampleTime, displayedModels),
+    onScreenshotFinished: saved => announce(t(saved ? 'render.screenshotSaved' : 'render.captureFailed'))
+  };
+  const headerInert = generating || state.savingInspector || !!framingCamera;
+  const localHistory = adjustments.history;
+  const historyLocked = !annotating || locked || paused || busy || note.historyBusy;
   const header = <ProjectHeader project={project} hidden={!!framingCamera}
-      projectMenu={<ProjectMenu key={project.projectId} project={project} locked={projectMenuLocked} actions={projectActions} />}
-      locked={projectMenuLocked || !!framingCamera} inert={generating || state.savingInspector || !!framingCamera} restore={restore} agentControl={
-        <AgentDraftPanel key={project.projectId} project={project} pickScene={port?.pickReference} referenceParts={port?.referenceParts}
-          pickingPaused={saving || locked || !!framingCamera || editingClips > 0 || !!guideDraft || !!state.inspectorPreview || !!draft || !!previewLight} />
-      }>
+      localHistory={previewing ? {
+        canUndo: !historyLocked && localHistory.canUndo,
+        canRedo: !historyLocked && localHistory.canRedo,
+        undo: localHistory.undoLabel, redo: localHistory.redoLabel,
+        async restore(action) {
+          if (historyLocked) return;
+          await localHistory.restore(action, (at, location) => {
+            const target = location && displayedCameras.some(c => c.id === location.cameraId) ? location : undefined;
+            if (at !== Math.round(sampleTime) || target && (target.cameraId !== currentCamera?.id || target.shot?.id !== currentCamera.activeShot?.id)) {
+              seekReview(Math.min(at, duration), target);
+            }
+          });
+        }
+      } : undefined}
+      aspect={<ProjectAspectControl projectAspect={state.projectAspect} changeAspect={edits.changeAspect}
+        locked={!currentCamera || !canSwitch || headerInert}/>}
+      projectMenu={<ProjectMenu key={project.projectId} actions={projectActions} />}
+      locked={projectMenuLocked || !!framingCamera} inert={headerInert} restore={restore} shortcutsControl={<ShortcutPanel reviewing={annotating}/>}>
+      {interactive && <WorkspaceModeButton value={mode} disabled={!canSwitch} change={switchMode}/>}
       <ProjectGallery projectId={project.projectId} exportingVideo={videoJob?.state === 'rendering'} />
-      <VideoExportControls project={project} format={format} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
+      <VideoExportControls capture={capture} format={format} project={project} selectedModelId={selectedLight ? undefined : selectedItem?.objectId}
         selecting={!!exportRange} submitting={state.startingExport}
         disabled={!port || generating || !!guideDraft || bounds.endMs - bounds.startMs < minSelectionMs || saving || state.startingExport || (!exportRange && playing)}
         job={videoJob} begin={beginExport} confirm={confirmExport} cancel={cancelSelection}>
@@ -419,7 +604,9 @@ export function CameraWorkspace({ project, port, children }: {
       </VideoExportControls>
     </ProjectHeader>;
   const workspace = <SceneGenerationGuard active={generating} savingInspector={state.savingInspector} editor={editor} port={port}>
-    <div className="camera-stage" onKeyDownCapture={deleteSelectedTimelineKey}>
+    <div className="camera-work-area relative flex min-h-0 min-w-0 flex-1">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="camera-stage" data-reviewing={quick || undefined} onKeyDownCapture={quick ? undefined : deleteSelectedTimelineKey}>
     <div className="camera-views" inert={generating} data-layout={visibleLayout} data-framing={!!framingCamera || undefined}>
       <div ref={editor} className="camera-editor"
         onKeyDown={viewportCommands.keyDown}
@@ -457,7 +644,7 @@ export function CameraWorkspace({ project, port, children }: {
           onPointerDown={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
           <DurationControl min={1} max={segment.maxMs} value={segment.range.shot.durationMs} disabled={segment.disabled}
             title={t('camera.motionDuration')}
-            label={t('camera.motionSeconds', { seconds: segment.range.shot.durationMs / 1000 })}
+            label={t('camera.motionSeconds', { seconds: formatTimelineTime(segment.range.shot.durationMs) })}
             commit={segment.resize}/>
         </div>}
         {port && gazeSelected && <div ref={gazeMenu} className="gaze-toolbar rounded-full border border-border bg-card p-0.5 text-card-foreground shadow-sm" onPointerDown={e => e.stopPropagation()}>
@@ -490,9 +677,9 @@ export function CameraWorkspace({ project, port, children }: {
           addLight={edits.supportsLights ? edits.addLight : undefined} lightLimitReached={edits.lightLimitReached}
           importModel={action => projectActions.chooseAction(action, true)} importBusy={projectActions.busy}
           names={showNames} toggleNames={() => setShowNames(!showNames)}
-          guides={showGuides} toggleGuides={() => setShowGuides(!showGuides)}
+          display={display} toggleDisplay={key => setDisplay(previous => ({ ...previous, [key]: !previous[key] }))}
           points={() => [
-            ...port.contentPoints(), ...liveCameras.flatMap(camera => cameraBodyPoints(camera.view)),
+            ...port.contentPoints('objects'), ...liveCameras.flatMap(camera => cameraBodyPoints(camera.view)),
             ...tracks.flatMap(track => track.paths.flat()),
             ...(sequence.objects ?? []).filter(track => !track.part).flatMap(track => {
               const movement = movementTrack(track,project.modeling?.objects.find(o => o.objectId === track.id));
@@ -500,7 +687,19 @@ export function CameraWorkspace({ project, port, children }: {
             })
           ]} />}
       </div>
-      {port && shooting && pose && <div className="shooting-preview-space" hidden={!!framingCamera}>
+      {previewing && port && reviewTarget && (pagePreview || pose) && <div className="shooting-preview-space">
+        <ReviewPreview key={project.projectId} revision={project.revision} sampleTime={sampleTime} current={reviewTarget}
+          port={port} note={note} reviewing={quick}
+          framing={quick && shooting && currentCamera && !currentCamera.noFrame ?
+            <FramingPreview camera={shooting} title={currentCamera.name} range={range} view={currentCamera.view}
+              timeMs={sampleTime} revision={project.revision} aspect={outputAspect} targets={targets} port={port}
+              staged inline selection={note.filmSelection} stagedView={adjustments.view} reference={adjustments.stageView}
+              onExploringChange={note.setExploring} explore={note.open ? note.explore : undefined} drawing={!!note.activeTool || note.viewLocked}
+              editable={!paused && !busy && (!locked || playing)} playing={playing} busy={saving || busy}
+              pause={() => seekReview(sampleTime)} apply={() => undefined} exit={() => adjustments.stageView()}/> : undefined}
+          projectAspect={state.projectAspect}/>
+      </div>}
+      {!previewing && port && shooting && pose && <div className="shooting-preview-space" hidden={!!framingCamera}>
         <ShootingPreview key={project.projectId} sampleObjects={() => objectFrames(displayedTracks, draft?.time ?? sampleTime, displayedModels)}
           revision={project.revision} sampleTime={sampleTime} projectId={project.projectId} cameras={displayedCameras} current={displayedCameras.find(c => c.id === (placing?.cameraId ?? shooting.id))!} port={port}
           activeCameraId={state.previewSelection?.id}
@@ -514,7 +713,8 @@ export function CameraWorkspace({ project, port, children }: {
         camera={framingCamera} range={framingShot ? range : undefined} view={framingView.view} noFrame={framingView.noFrame}
         timeMs={sampleTime} revision={project.revision} aspect={outputAspect} targets={targets} port={port}
         editable={framingEditable} playing={playing} busy={saving || busy}
-        apply={view => edits.saveFraming(framingCamera.id, view)} exit={exitFraming}/>}
+        apply={view => edits.saveFraming(framingCamera.id, view, () => framingPoint?.committed(project.revision))}
+        resetFraming={framingPoint?.changed ? resetFraming : undefined} exit={exitFraming}/>}
     </div>
     {visibleLayout !== 'shooting' && !framingCamera && <ParameterPanel pinned={panelPinned} setPinned={setPanelPinned} generating={generating}
       manualOpen={panelManualOpen} setManualOpen={setPanelManualOpen}
@@ -592,8 +792,22 @@ export function CameraWorkspace({ project, port, children }: {
           </InspectorLockReason.Provider>
         </aside> : null}
     </ParameterPanel>}
+      {annotating && note.lockToast}
+      {annotating && note.alert && <WindowToast role={note.saved ? 'status' : 'alert'} onClose={note.dismissAlert}>{note.alert}</WindowToast>}
+    </div>
+    {annotating && note.composer}
+    </div>
+    {annotating && note.panel && <div ref={note.drawerRef} className="note-drawer" data-open={note.panelOpen}>
+      {note.noteList}
+      {note.panel}
+    </div>}
     </div>
     <div className="contents" inert={generating}>
+    {quick ? <section className="camera-timeline"><div className="timeline-compact">
+      <ReviewScrubber shots={reviewShots} visibleSpan={visibleSpan} interval={note.interval} cuts={cutTimes} time={time} duration={duration} playing={playing} canPlay={canPlay}
+        rate={playback?.rate ?? reviewRate} changeRate={changeReviewRate} activeId={note.activeNote} toggle={toggleReviewPlayback}
+        seek={seekReviewTimeline} notes={note.items} jump={jumpToNote}/>
+    </div></section> : !loadingFilm && (
     <CameraTimeline captureShotId={range?.shot.id} playheadCameraId={framingCamera?.id ?? shooting?.id}
       selectedKey={state.selectedTimelineKey} key={project.projectId + (generating ? ':view' : ':edit')} targets={targets}
       previewOnly={!!framingCamera} previewKeysLocked={locked || saving}
@@ -656,6 +870,7 @@ export function CameraWorkspace({ project, port, children }: {
       togglePlayback={togglePlayback}>
       {failed && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{t('scene.editNotSaved')}</p>}
     </CameraTimeline>
+    )}
     {clearTarget && trackToClear && <Dialog open onOpenChange={open => { if (!open) setClearTarget(undefined); }}>
       <DialogContent initialFocus={cancelClearTrack} showCloseButton={false}>
         <DialogTitle className="flex items-center gap-2">
@@ -705,6 +920,8 @@ export function CameraWorkspace({ project, port, children }: {
   </SceneGenerationGuard>;
   const content = <TimelineEditActivity.Provider value={reportClipEdit}>
     {header}
+    <ModelImportDialog locked={projectMenuLocked} actions={projectActions}/>
+    {annotating && note.dialog}
     {workspace}
   </TimelineEditActivity.Provider>;
   return project.webScene ? <WebDelivery project={project} time={sampleTime}>{content}</WebDelivery> : content;

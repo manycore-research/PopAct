@@ -36,7 +36,7 @@ import { useLanguage } from '../i18n/language';
 const keyLanes = ['motion', 'framing'] as const;
 const keyTimeTolerance = 1e-6; // Milliseconds. Account for normalized shot fractions.
 
-export function useCameraWorkspaceState(project: DisplayedProject, port: CameraPort | null) {
+export function useCameraWorkspaceState(project: DisplayedProject, port: CameraPort | null, detailed = true) {
   const { t } = useLanguage();
   const generating = !!project.generating;
   const editor = useRef<HTMLDivElement>(null);
@@ -84,8 +84,9 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   const outdoorSet = project.modeling?.lighting === 'sky' && (!!project.modeling.ground || project.modeling.waterLevel != null);
   const showNames = nameVisibility ?? !outdoorSet;
   useLayoutEffect(() => { port?.showNames(showNames && !generating); }, [port, showNames, generating]);
-  const [showGuides, setShowGuides] = useState(true);
-  useLayoutEffect(() => { port?.showLightModels?.(showGuides && !generating); }, [port, showGuides, generating]);
+  const [display, setDisplay] = useState({ cameras: true, lights: true, paths: true });
+  const showGuides = display.cameras;
+  useLayoutEffect(() => { port?.showLightModels?.(display.lights && !generating); }, [port, display.lights, generating]);
   const [selection, setSelection] = useState<Set<string>>(new Set());
 
   const [autoDetached, setAutoDetached] = useState<{ id: string }>();
@@ -157,6 +158,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     const tileView = draft ?? (pending || !current ? constrainCamera(pendingView(camera,pending),camera,sampleTime,targets) : view);
     return { ...camera, binding: current?.shot ?? camera, view: tileView, renderView: shootingView(tileView, camera.depthOfField, current, sampleTime), aspect: outputAspect,
       clipRange: track.length ? { start: track[0].start, end: track[track.length - 1].end } : undefined,
+      activeShot: active ? { id: active.shot.id, name: active.shot.name, start: active.start, end: active.end } : undefined,
       noFrame:!previewRange && !!track.length && !active, hasClip:!!active, hasTrack:!!track.length };
   }), [tracks, sampleTime, shooting, pose, previewRange, outputAspect, inspectorPreview, project.revision, targets, sampledRange, explicit]);
   const previewCameras = useMemo(() => liveCameras.map(camera => ({ ...camera, view: camera.renderView })), [liveCameras]);
@@ -185,7 +187,10 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   useLayoutEffect(() => setInspectorPreview(undefined),
     [time, selection, locked, layout, project.revision, project.selectedObjectId]);
   const playbackEnd = framingCamera ? framingDuration : exportRange?.endMs ?? duration;
-  const visibleLayout = !generating && port && cameras.length ? layout : 'editor';
+  // A Web page renders its own frame even without a spatial camera or shot.
+  const pageFilm = !!project.webScene && cameras.length === 0;
+  const previewing = !detailed && !generating && (pageFilm || cameras.length > 0);
+  const visibleLayout = previewing ? 'shooting' : !generating && port && cameras.length ? layout : 'editor';
   useLayoutEffect(() => {
     const canvas = editor.current?.querySelector('canvas');
     if (!canvas || !port || framingCameraId || generating || exporting || visibleLayout === 'shooting') return;
@@ -472,7 +477,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     t, generating, editor, committed, guideDraft, setGuideDraft, sequence, shots, cameras, ranges,
     softboxes, duration, bounds, exportRange, setExportRange, exportRangeBusy, previewRange, projectAspect, outputAspect, startingExport, format, setFormat,
     resolution, setResolution, fps, setFps, exportError, layout, captureFromShot, setPreview, setLayout,
-    setShowNames, showNames, showGuides, setShowGuides, selection, setSelection, revealTrack,
+    setShowNames, showNames, showGuides, display, setDisplay, selection, setSelection, revealTrack,
     setRevealTrack, cameraId, trajectoryTarget, inspectedObjectId, selected,
     setCursor, buildPreview, time, setFocusShot, selectedCameraBody, setSelectedCameraBody, sampleTime,
     sampledRange, range, shot, fraction, currentKey, maxLength, shooting, targets,
@@ -482,7 +487,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     selectedLight, setLightDraft, previewLight, displayedLight, inspectorObjects,
     pose, tracks, inspectorPreview, setInspectorPreview, liveCameras, previewCameras, playback, setPlayback, playing,
     saving, savingInspector, blockingSave, setPendingInspectorEdit, setSaving, savingRef, failed, setFailed, videoJob, exporting, busy,
-    locked, inspectionLocked, playbackEnd, visibleLayout, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
+    locked, inspectionLocked, playbackEnd, visibleLayout, pageFilm, previewing, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
     framingCamera, framingRanges, framingDuration, setFramingCameraId,
     seek, seekPlayhead, seekObjectTime, selectCameraShots, previewSelection, setPreviewSelection, togglePlayback, beginExport, changeExportRange, cancelSelection,
     confirmExport, positioned, selectCamera, project, port,

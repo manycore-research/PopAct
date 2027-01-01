@@ -184,7 +184,7 @@ export function CameraInspector(props: Props) {
             <NumberField
               key={index}
               label={label + ' ' + axisNames[i]}
-              axis={axisNames[i]}
+              axis={axisNames[i]} prefix={axisNames[i]}
               value={(pos[index] - reference[index]) * direction}
               precision={2}
               disabled={disabled}
@@ -216,7 +216,7 @@ export function CameraInspector(props: Props) {
       <div className="camera-vector">
         {axes.map((axis, i) => {
           const sign = axis === 2 ? -1 : 1;
-          return <NumberField key={axis} label={t('camera.lookAtTarget') + ' ' + axisNames[i]} axis={axisNames[i]}
+          return <NumberField key={axis} label={t('camera.lookAtTarget') + ' ' + axisNames[i]} axis={axisNames[i]} prefix={axisNames[i]}
             unit="m" value={gazePoint.point[axis] * sign} precision={3} disabled={locked}
             change={n => {
               const point: Vector3 = [...gazePoint.point];
@@ -259,7 +259,7 @@ export function CameraInspector(props: Props) {
             <NumberField
               key={i}
               label={t('camera.axisRotation', { axis: axisNames[i] })}
-              axis={axisNames[i]}
+              axis={axisNames[i]} prefix={axisNames[i]}
               unit="°"
               value={v}
               precision={1}

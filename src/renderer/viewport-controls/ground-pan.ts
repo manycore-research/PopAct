@@ -1,6 +1,23 @@
 import type { CameraView } from '../../shared/project';
 import type { CameraPort } from '../preview/shot-preview';
 
+export function groundPanView(view: CameraView, dx: number, dy: number, viewportHeight: number, vertical: boolean): CameraView {
+  if (vertical) {
+    // Scale right-drag height by the distance to the camera target.
+    const height = dy * view.distance * 0.001;
+    const [x, y, z] = view.target;
+    return { ...view, target: [x, y + height, z] };
+  }
+  const scale = 2 * view.distance * Math.tan((view.fov ?? 45) * Math.PI / 360) / Math.max(1, viewportHeight);
+  const yaw = view.yaw * Math.PI / 180;
+  const right = -dx * scale, forward = dy * scale;
+  return { ...view, target: [
+    view.target[0] + right * Math.cos(yaw) - forward * Math.sin(yaw),
+    view.target[1],
+    view.target[2] - right * Math.sin(yaw) - forward * Math.cos(yaw)
+  ] };
+}
+
 export function bindGroundPan(canvas: HTMLCanvasElement, port: Pick<CameraPort, 'read' | 'apply'>, onPanEnd?: () => void) {
   const events = new AbortController();
   const listen = { signal: events.signal };
@@ -19,21 +36,7 @@ export function bindGroundPan(canvas: HTMLCanvasElement, port: Pick<CameraPort, 
     if (!drag.moved && (drag.vertical ? Math.abs(dy) : Math.hypot(dx, dy)) < 4) return;
     drag.moved = true;
     const { view } = drag;
-    if (drag.vertical) {
-      // LuxReal scales right-drag height by the distance to the camera target.
-      const height = dy * view.distance * 0.001;
-      const [x, y, z] = view.target;
-      port.apply({ ...view, target: [x, y + height, z] });
-      return;
-    }
-    const scale = 2 * view.distance * Math.tan((view.fov ?? 45) * Math.PI / 360) / Math.max(1, canvas.clientHeight);
-    const yaw = view.yaw * Math.PI / 180;
-    const right = -dx * scale, forward = dy * scale;
-    port.apply({ ...view, target: [
-      view.target[0] + right * Math.cos(yaw) - forward * Math.sin(yaw),
-      view.target[1],
-      view.target[2] - right * Math.sin(yaw) - forward * Math.cos(yaw)
-    ] });
+    port.apply(groundPanView(view, dx, dy, canvas.clientHeight, drag.vertical));
   }, listen);
   function finish(event: PointerEvent) {
     if (event.pointerId !== drag?.id) return;

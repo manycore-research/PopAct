@@ -20,7 +20,7 @@ const { DesktopModelLibrary } = require('../dist/node/desktop/model-library');
 const workspaceRoot = resolve(__dirname, '..');
 const defaultView = { target: [0, 1, 0], distance: 5, yaw: 10, pitch: 10 };
 
-async function fixture(t, library = {}, exportStill) {
+async function fixture(t, library = {}, exportStill, clientName = 'workbench-test') {
   const profile = await mkdtemp(join(tmpdir(), 'studio-workbench-'));
   const workspace = new Workspace(join(profile, 'projects'), undefined, () => {});
   await workspace.init();
@@ -39,7 +39,7 @@ async function fixture(t, library = {}, exportStill) {
     undefined, undefined, exportStill);
   const descriptor = join(profile, 'runtime-session.json');
   await writeFile(descriptor, JSON.stringify({ port: runtime.port, token: runtime.token, workspaceRoot }));
-  const client = new Client({ name: 'workbench-test', version: '1' });
+  const client = new Client({ name: clientName, version: '1' });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath,
       args: [join(workspaceRoot, 'dist/node/mcp/main.js')], env: { STUDIO_USER_DATA: profile } }));
@@ -51,7 +51,7 @@ async function fixture(t, library = {}, exportStill) {
     if (result.isError) throw Error(result.content[0].text);
     return JSON.parse(result.content[0].text);
   }
-  return { call, workspace, services, descriptor };
+  return { call, workspace, services, descriptor, client };
 }
 
 test('MCP plans a still from the saved camera and scale animation in a background project', async t => {
@@ -318,6 +318,285 @@ test('MCP packages an authorized background build without changing the displayed
   await assert.rejects(call('export_project_file', request), /revision_conflict/);
   const imported = await call('import_project_file', { path: receipt.path });
   assert.equal(imported.name, 'Background package');
+});
+
+test('Codex and WorkBuddy read the same project notes and observe clearing via MCP', async t => {
+  const { call, workspace, descriptor } = await fixture(t, {}, undefined, 'codex-mcp-client');
+  const { projectId } = await call('create_project', { name: 'Shared review', generating: false });
+  await call('open_project', { projectId });
+  await workspace.saveShotNotes(projectId, 0, 0, [{
+    id: 'note', revision: 0, cameraId: 'camera-1', cameraName: 'Main', timeMs: 563, aspect: 2, comment: 'Shared review',
+    shot: { id: 'shot', start: 0, end: 1000 },
+    annotations: ['box', 'arrow'].map(kind => ({ mark: { kind, from: { x: .1, y: .2 }, to: { x: .5, y: .7 } } })),
+    content: [{ drawing: 0 }, 'Shared review', { drawing: 1 }]
+  }]);
+  const other = new Client({ name: 'WorkBuddy', version: '1' });
+  await other.connect(new StdioClientTransport({ command: process.execPath,
+    args: [join(workspaceRoot, 'dist/node/mcp/main.js')], env: { STUDIO_USER_DATA: dirname(descriptor) } }));
+  try {
+    const readOther = async () => {
+      const result = await other.callTool({ name: 'list_shot_notes', arguments: { projectId } });
+      assert.ok(!result.isError);
+      return JSON.parse(result.content[0].text);
+    };
+    const batch = await call('list_shot_notes', { projectId });
+    assert.equal(batch.notes[0].comment, 'Shared review');
+    assert.deepEqual(await readOther(), batch);
+    const response = await other.callTool({ name: 'get_active_scene', arguments: {} });
+    const snapshot = JSON.parse(response.content[0].text).scene.shotNotes;
+    assert.deepEqual(snapshot.items[0].content, [{ drawing: 0 }, 'Shared review', { drawing: 1 }]);
+    assert.equal(snapshot.items[0].timeMs, 563);
+    assert.equal(snapshot.items[0].startMs, undefined);
+    await assert.rejects(workspace.saveShotNotes(projectId, 0, batch.version, [{
+      ...snapshot.items[0], content: [{ drawing: 0 }, 'Shared review', { drawing: 2 }]
+    }]));
+    await workspace.saveShotNotes(projectId, 0, batch.version, []);
+    assert.equal((await readOther()).count, 0);
+    assert.equal((await call('list_shot_notes')).count, 0);
+  } finally {
+    await other.close();
+  }
+});
+
+test('MCP reads the saved review batch after scene undo and project reload, with ordered path coordinates', async t => {
+  const { call, workspace, descriptor } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Review', generating: false });
+  await call('open_project', { projectId });
+  assert.equal((await call('list_shot_notes')).count, 0);
+  const frame = { revision: 0, cameraId: 'camera-1', cameraName: 'Main', timeMs: 500, aspect: 2,
+    shot: { id: 's1', name: 'Reveal', start: 0, end: 2100 }, startMs: 200, endMs: 1750 };
+  const from = { x: .2, y: .6 }, to = { x: .9, y: .4 };
+  const box = { ...frame, id: 'a', comment: '压暗反光', mark: { kind: 'box', from: { x: .1, y: .2 }, to } };
+  const path = { ...frame, id: 'b', comment: '沿弧线移动', reference: { kind: 'part', id: 'stick', name: 'Stick', ownerId: 'pad' },
+    mark: { kind: 'path', from, to, points: [from, { x: .4, y: .2 }, to] } };
+  await workspace.saveShotNotes(projectId, 0, 0, [box]);
+  await workspace.saveShotNotes(projectId, 0, 1, [box, path]);
+  const batch = await call('list_shot_notes', { projectId, version: 2 });
+  assert.equal(batch.count, 2);
+  assert.equal(batch.revision, 0);
+  const numbered = [{ ...box, number: 1 }, { ...path, number: 2 }];
+  assert.deepEqual(batch.notes, numbered);
+  await assert.rejects(call('list_shot_notes', { projectId: 'other' }), /project_conflict|requested project/);
+  await assert.rejects(call('list_shot_notes', { version: 1 }), /revision_conflict|changed/);
+  await assert.rejects(workspace.saveShotNotes(projectId, 0, 1, []));
+  await assert.rejects(workspace.saveShotNotes(projectId, 0, 2, [path, path]));
+  await assert.rejects(workspace.saveShotNotes(projectId, 0, 2, [{ ...path, endMs: 9999 }]));
+  const reloaded = new Workspace(join(dirname(descriptor), 'projects'), undefined, () => {});
+  await reloaded.init();
+  assert.deepEqual((await reloaded.open(projectId)).shotNotes, { version: 2, items: numbered, lastNumber: 2 });
+  const trajectory = join(dirname(descriptor), 'review-camera-path.json');
+  await writeFile(trajectory, JSON.stringify(cameraPath()));
+  const edit = await call('import_camera_path', { projectId, expectedRevision: 0, requestId: randomUUID(), path: trajectory });
+  assert.deepEqual((await call('list_shot_notes')).notes, numbered);
+  await workspace.saveShotNotes(projectId, edit.revision, 2, [path]);
+  await call('restore_project', { projectId, expectedRevision: edit.revision, direction: 'undo' });
+  const restored = await call('list_shot_notes', { projectId, version: 3 });
+  assert.deepEqual(restored.notes, [numbered[1]]);
+  const guided = { ...path, guide: { kind: 'top', center: [5, 2, 1], height: 10 } };
+  await workspace.saveShotNotes(projectId, restored.revision, 3, [guided]);
+  const result = await call('list_shot_notes', { projectId, version: 4 });
+  assert.deepEqual(result.notes[0].guide, guided.guide);
+  assert.deepEqual(result.notes[0].worldOffsetsXYZ, [[0, 0, 0], [4, 0, -4], [14, 0, -2]]);
+});
+
+test('scene and review use one selection, including groups, parts, deselection and persisted note targets', async t => {
+  const { workspace, call } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Shared picks', generating: false });
+  await call('open_project', { projectId });
+  const edit = await call('update_scene', {
+    projectId, expectedRevision: 0, requestId: randomUUID(),
+    addModels: ['Body', 'Wheel'].map(name => ({
+      name, position: [0, 0, 0], rotation: [0, 0, 0],
+      parts: [{ key: 'panel', color: '#ffffff', geometry: { kind: 'primitive', form: 'box', size: [1, 1, 1] } }]
+    }))
+  });
+  const objects = (await workspace.active()).modeling.objects.slice(-2);
+  const [a, b] = objects.map(item => ({ objectId: item.objectId }));
+  await workspace.select(projectId, a.objectId, true);
+  await workspace.selectTargets(projectId, [b], 'toggle');
+  assert.deepEqual((await call('get_active_scene')).scene.selectedObjectIds, [a.objectId, b.objectId]);
+  await workspace.selectTargets(projectId, [a], 'pick');
+  assert.equal((await workspace.active()).selectedObjectId, b.objectId);
+  await workspace.selectTargets(projectId, [b], 'pick');
+  assert.equal((await workspace.active()).selectedObjectId, undefined);
+  const part = { ...b, part: 'panel' };
+  await workspace.selectTargets(projectId, [a, part], 'replace');
+  const mixed = (await call('get_active_scene')).scene;
+  assert.deepEqual(mixed.selectedTargets, [a, part]);
+  assert.equal(mixed.selectedObjectIds, undefined, 'a mixed selection must not transform entire owners');
+  const references = [{ kind: 'object', id: a.objectId, name: 'Body' },
+    { kind: 'part', id: 'panel', ownerId: b.objectId, name: 'Wheel panel' }];
+  const note = { id: 'together', cameraId: 'c1', cameraName: 'Main', timeMs: 100, aspect: 2, revision: edit.revision,
+    reference: references[1], references, comment: 'Move together' };
+  await workspace.saveShotNotes(projectId, edit.revision, 0, [note]);
+  await workspace.select(projectId, null, true);
+  assert.equal((await workspace.active()).selectedTargets, undefined);
+  assert.deepEqual((await call('list_shot_notes')).notes[0].references, references);
+  const a1 = { x: .1, y: .2 }, a2 = { x: .4, y: .6 };
+  const guide = { kind: 'scene', aspect: 2.25, view: { target: [1, 2, 3], distance: 7, yaw: -12, pitch: 30, fov: 55, near: .01, far: 100 } };
+  const mark = { kind: 'brush', from: a1, strokes: [[a1, a2], [a2, a1]] };
+  const drawing = { ...note, mark, guide, comment: 'Fill this gap' };
+  const inkOnly = { ...drawing, id: 'sketch', comment: '' };
+  delete inkOnly.reference;
+  delete inkOnly.references;
+  await workspace.saveShotNotes(projectId, edit.revision, 1, [drawing, inkOnly]);
+  const batch = await call('list_shot_notes', { version: 2 });
+  assert.equal(batch.count, 2);
+  assert.deepEqual(batch.notes[0].references, references);
+  assert.deepEqual(batch.notes[0].guide, guide);
+  assert.deepEqual(batch.notes[0].mark, mark);
+  assert.equal(batch.notes[0].comment, drawing.comment);
+  assert.equal(batch.notes[0].worldOffsetsXYZ, undefined);
+  assert.equal(batch.notes[1].comment, '');
+  assert.equal(batch.notes[1].reference, undefined);
+  assert.match(batch.coordinates, /no implied movement/);
+  await assert.rejects(workspace.saveShotNotes(projectId, edit.revision, 2, [{ ...note, comment: '  ' }]));
+  await assert.rejects(workspace.saveShotNotes(projectId, edit.revision, 2, [{ ...drawing, mark: { ...mark, strokes: [[]] } }]));
+  const annotations = [{ mark: { kind: 'box', from: a1, to: a2 } },
+    { mark: { kind: 'box', from: a1, to: a2 }, guide },
+    { mark, guide }, { mark: { kind: 'arrow', from: a2, to: a1 } }, { mark }];
+  const multi = { ...note, annotations };
+  await workspace.saveShotNotes(projectId, edit.revision, 2, [multi]);
+  const multiple = await call('list_shot_notes', { version: 3 });
+  assert.equal(multiple.count, 1);
+  assert.deepEqual(multiple.notes, [{ ...multi, number: 1 }]);
+  assert.match(multiple.coordinates, /annotations in drawing order/);
+  await assert.rejects(workspace.saveShotNotes(projectId, edit.revision, 3, [{ ...multi, mark }]));
+  await workspace.saveShotNotes(projectId, edit.revision, 3, []);
+  assert.equal((await call('list_shot_notes')).count, 0);
+  assert.equal((await workspace.active()).revision, edit.revision);
+});
+
+test('annotation completion waits for generation end and uses the refreshed notes version', async t => {
+  const { call, workspace } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Review', generating: false });
+  await call('open_project', { projectId });
+  const note = { id: 'one', comment: 'Review', revision: 0, cameraId: 'cam', cameraName: 'Main', timeMs: 0, aspect: 2 };
+  await workspace.saveShotNotes(projectId, 0, 0, [note, { ...note, id: 'two' }]);
+  const list = () => call('list_shot_notes', { projectId, format: 'summary' });
+  const complete = (noteId, version) => call('set_shot_note_status', { projectId, expectedRevision: 0, noteId, version, completed: true });
+  const { taskId } = await call('set_scene_generation', { projectId, active: true });
+  await assert.rejects(complete('one', 1), /generation_conflict|生成中/);
+  await call('set_scene_generation', { projectId, active: false, taskId, outcome: 'completed' });
+  const pending = await list();
+  assert.deepEqual(pending.notes.map(n => n.completed), [false, false]);
+  const first = await complete('one', pending.version);
+  await assert.rejects(complete('two', pending.version), /revision_conflict|changed/);
+  const second = await complete('two', first.version);
+  const saved = await list();
+  assert.equal(saved.version, second.version);
+  assert.equal(saved.revision, pending.revision);
+  assert.deepEqual(saved.notes.map(n => n.completed), [true, true]);
+});
+
+test('MCP writes only verified note IDs atomically and skips unchanged batches', async t => {
+  const { call, workspace } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Batch review', generating: false });
+  await call('open_project', { projectId });
+  const note = { comment: 'Review', revision: 0, cameraId: 'cam', cameraName: 'Main', timeMs: 0, aspect: 2 };
+  await workspace.saveShotNotes(projectId, 0, 0, ['a', 'b', 'c'].map(id => ({ ...note, id, completed: id === 'a' })));
+  const set = args => call('set_shot_note_status', { projectId, expectedRevision: 0, version: 1, completed: true, ...args });
+  const list = () => call('list_shot_notes', { projectId, format: 'summary' });
+  const before = await list();
+  for (const args of [{}, { noteIds: [] }, { noteId: 'a', noteIds: ['b'] }, { noteIds: ['b', 'b'] },
+    { noteIds: ['b', 'unknown'] }, { noteIds: ['b', 'c'], version: 0 }]) {
+    await assert.rejects(set(args));
+  }
+  assert.deepEqual(await list(), before);
+  const noteIds = ['c', 'a'];
+  assert.deepEqual(await set({ noteIds }), { projectId, version: 2, noteIds, completed: true });
+  assert.equal((await set({ noteIds, version: 2 })).version, 2);
+  const saved = await list();
+  assert.equal(saved.revision, before.revision);
+  assert.deepEqual(saved.notes.map(n => n.completed), [true, false, true]);
+  assert.equal((await set({ noteIds, version: 2, completed: false })).version, 3);
+  assert.deepEqual((await list()).notes.map(n => n.completed), [false, false, false]);
+});
+
+test('MCP retrieves only the requested saved annotation image and protects note identity', async t => {
+  const { call, workspace, client, descriptor } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Note images', generating: false });
+  await call('open_project', { projectId });
+  const a = { id: 'a', comment: 'Move here', revision: 0, cameraId: 'c', cameraName: 'Main', timeMs: 100, aspect: 2 };
+  const b = { ...a, id: 'b' };
+  const data = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAIBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAABf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8ADf/Z';
+  await workspace.saveShotNotes(projectId, 0, 0, [a, b], { noteId: 'b', data });
+  const args = { projectId, version: 1, noteId: 'b' };
+  for (const format of ['summary', 'raw', 'context', 'inline']) {
+    const list = await call('list_shot_notes', { projectId, format });
+    assert.deepEqual(list.notes.map(n => !!n.hasImage), [false, true]);
+    assert.ok(!JSON.stringify(list).includes(data));
+  }
+  const name = 'get_shot_note_image';
+  const read = values => call(name, { ...args, ...values });
+  await assert.rejects(read({ noteId: 'a' }), /unavailable/);
+  await assert.rejects(read({ noteId: '../b' }), /Unknown noteId/);
+  await assert.rejects(read({ projectId: 'other' }), /project_conflict/);
+  const image = await client.callTool({ name, arguments: args });
+  assert.deepEqual(image.content[1], { type: 'image', mimeType: 'image/jpeg', data });
+  assert.equal(JSON.parse(image.content[0].text).stale, false);
+  const restored = new Workspace(join(dirname(descriptor), 'projects'), undefined, () => {});
+  await restored.init();
+  const project = await restored.open(projectId);
+  assert.ok(!JSON.stringify(project).includes(data));
+  assert.equal(await restored.noteImages(projectId).read(project.shotNotes.items[1]), data);
+  await call('set_shot_note_status', { ...args, expectedRevision: 0, completed: true });
+  await assert.rejects(read({}), /revision_conflict/);
+  assert.equal((await read({ version: 2 })).number, 2);
+  const path = join(dirname(descriptor), 'camera.json');
+  await writeFile(path, JSON.stringify(cameraPath()));
+  const edit = await call('import_camera_path', { projectId, expectedRevision: 0, requestId: randomUUID(), path });
+  assert.equal((await read({ version: 2 })).stale, true);
+  await assert.rejects(call('set_shot_note_status', { ...args, version: 2, expectedRevision: 0, completed: false }), /revision/);
+  await workspace.saveShotNotes(projectId, edit.revision, 2, [a, { ...b, timeMs: 200 }], { noteId: 'b', data: 'invalid' });
+  await assert.rejects(read({ version: 3 }), /unavailable/);
+  assert.equal(await restored.noteImages(projectId).read(project.shotNotes.items[1]), undefined);
+});
+
+test('range-only edits keep the original annotation image available through MCP', async t => {
+  const { call, workspace, client } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Range edits', generating: false });
+  await call('open_project', { projectId });
+  const note = { id: 'box', comment: '', revision: 0, cameraId: 'c', cameraName: 'Main', timeMs: 100, aspect: 2,
+    shot: { id: 's', start: 0, end: 1000 }, startMs: 100, endMs: 600,
+    mark: { kind: 'box', from: { x: .1, y: .2 }, to: { x: .4, y: .6 } } };
+  const data = (await require('sharp')({ create: { width: 4, height: 2, channels: 3, background: 'white' } })
+    .jpeg().toBuffer()).toString('base64');
+  let saved = await workspace.saveShotNotes(projectId, 0, 0, [note], { noteId: note.id, data });
+  for (const range of [{ endMs: 590 }, { startMs: 50 }, { startMs: undefined, endMs: undefined },
+    { startMs: 50, endMs: 590 }]) {
+    const previous = saved.items[0];
+    saved = await workspace.saveShotNotes(projectId, 0, saved.version, [{ ...previous, ...range }]);
+    const list = await call('list_shot_notes', { projectId, format: 'summary' });
+    assert.equal(list.notes[0].hasImage, true);
+    const result = await client.callTool({ name: 'get_shot_note_image',
+      arguments: { projectId, version: saved.version, noteId: note.id } });
+    assert.equal(result.content[1].data, data);
+    assert.equal(await workspace.noteImages(projectId).read(previous), undefined);
+  }
+  const changed = await workspace.saveShotNotes(projectId, 0, saved.version, [{ ...note, comment: 'New request' }]);
+  assert.equal(await workspace.noteImages(projectId).read(changed.items[0]), undefined);
+});
+
+test('annotation replay restores only verified numbers and matching images outside scene history', async t => {
+  const { call, workspace } = await fixture(t);
+  const { projectId } = await call('create_project', { name: 'Annotation history', generating: false });
+  await call('open_project', { projectId });
+  const note = { id: 'a', comment: 'Move here', revision: 0, cameraId: 'c', cameraName: 'Main', timeMs: 100, aspect: 2 };
+  const data = Buffer.from([255, 216, 255, 0, 255, 217]).toString('base64');
+  const start = workspace.historyState;
+  const initial = await workspace.saveShotNotes(projectId, 0, 0, [note, { ...note, id: 'b' }], { noteId: 'a', data });
+  await workspace.saveShotNotes(projectId, 0, 1, []);
+  assert.equal(await workspace.noteImages(projectId).read(initial.items[0]), undefined);
+  const restored = await workspace.saveShotNotes(projectId, 0, 2, initial.items, undefined, true);
+  assert.deepEqual(restored.items, initial.items);
+  assert.equal(await workspace.noteImages(projectId).read(restored.items[0]), data);
+  await workspace.saveShotNotes(projectId, 0, 3, []);
+  const other = await workspace.saveShotNotes(projectId, 0, 4, [{ ...initial.items[0], comment: 'Other' }], undefined, true);
+  assert.equal(other.items[0].number, 3);
+  assert.equal(await workspace.noteImages(projectId).read(other.items[0]), undefined);
+  assert.deepEqual(workspace.historyState, start);
+  assert.equal((await workspace.active()).revision, 0);
 });
 
 test('Web MCP binds a blank project, preserves stable IDs and checks losses before writing a GLB', async t => {

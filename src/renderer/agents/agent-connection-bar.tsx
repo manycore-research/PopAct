@@ -25,9 +25,9 @@ export function AgentConnectionBar({ projectId, connections, draftAgent, draftId
   projectId: string;
   connections: AgentConnection[] | null;
   draftAgent?: AgentConnection;
-  draftId: string;
-  draft: ReactNode;
-  selectDraft(name?: string): void;
+  draftId?: string;
+  draft?: ReactNode;
+  selectDraft?(name?: string): void;
 }) {
   const { t } = useLanguage();
   const [confirmWorkBuddy, setConfirmWorkBuddy] = useState(false);
@@ -80,25 +80,27 @@ export function AgentConnectionBar({ projectId, connections, draftAgent, draftId
     } catch { setCopy('failed'); }
   }
   function agentBadge(agent: AgentConnection) {
-    const opensDraft = agent.state === 'connected';
+    const opensDraft = !!selectDraft && agent.state === 'connected';
     const status = statusLabel(agent);
     const label = opensDraft ? t('agent.composeConnected', { status }) : status;
     function select() {
-      if (opensDraft) {
+      if (opensDraft && selectDraft) {
         setDetails(null);
         setOverflow(false);
         selectDraft(agent.name);
         return;
       }
-      selectDraft();
-      show(agent.name);
+      selectDraft?.();
+      if (!selectDraft && agent.state === 'disconnected' && agent.name !== 'WorkBuddy') void reconnect(agent.name);
+      else show(agent.name);
     }
+    const Icon = selectDraft ? MessagesSquare : Plug;
     return <ViewportTooltip key={agent.name} side="bottom" delayMs={0} label={label}>
-      <Button size="sm" variant="outline" className={badgeClass}
+      <Button size="sm" variant={selectDraft ? 'outline' : 'ghost'} className={badgeClass}
         aria-label={label}
         aria-controls={opensDraft ? draftId : undefined}
-        aria-expanded={opensDraft ? false : undefined} onClick={select}>
-        <span aria-hidden="true" className={iconClass}><MessagesSquare className="size-3.5" /></span>
+        aria-expanded={opensDraft ? false : details === agent.name} onClick={select}>
+        <span aria-hidden="true" className={iconClass}><Icon className="size-3.5" /></span>
         <span className="max-w-16 truncate">{agent.name}</span>
         <span aria-hidden="true" className={'absolute right-0 bottom-0 size-2 rounded-full ring-1 ring-card ' + indicatorClass[agent.state]} />
       </Button>
@@ -108,8 +110,9 @@ export function AgentConnectionBar({ projectId, connections, draftAgent, draftId
   const showInstructions = visibleDetails.some(agent => agent.state === 'disconnected');
   const canOpenAgent = details === 'Codex' || details === 'Claude Code' || details === 'WorkBuddy';
   const emptyLabel = t(connections === null ? 'agent.statusUnavailable' : 'agent.noneConnected');
-  const emptyBadge = <Button size="sm" variant="outline" className={badgeClass}
-    aria-label={emptyLabel + ' · ' + t('home.connectAgent')}>
+  const emptyBadge = <Button size="sm" variant={selectDraft ? 'outline' : 'ghost'} className={badgeClass}
+    aria-label={connections === null ? emptyLabel : emptyLabel + ' · ' + t('home.connectAgent')}
+    onClick={connections === null ? () => show('') : undefined}>
     <span aria-hidden="true" className={iconClass}><Plug className="size-3.5" /></span>
     <span className="max-w-32 truncate text-muted-foreground">{emptyLabel}</span>
   </Button>;
@@ -135,9 +138,11 @@ export function AgentConnectionBar({ projectId, connections, draftAgent, draftId
     <Popover open={details !== null} onOpenChange={open => { if (!open) setDetails(null); }}>
       <PopoverContent anchor={bar} align="start" className="w-auto max-w-[min(24rem,90vw)] gap-2 rounded-xl p-3 text-sm">
         {connections === null && <p role="status">{t('agent.statusUnavailable')}</p>}
-        {visibleDetails.map(agent => <p key={agent.name} role="status">
+        {visibleDetails.map(agent => <p key={agent.name} role="status" className="wrap-anywhere">
           {statusLabel(agent)}
         </p>)}
+        {!selectDraft && visibleDetails.some(agent => agent.state === 'connected') &&
+          <AgentConnectionDialog trigger={<Button size="sm" variant="outline"><Plug/>{t('home.connectAgent')}</Button>} />}
         {failed && <p role="alert" className="whitespace-pre-line wrap-anywhere">
           {typeof failed === 'string' ? t(failed, { agent: details ?? '', file: details === 'WorkBuddy' ? 'mcp.json' : '.claude.json' }) : codexLaunchMessage(failed, t)}
         </p>}

@@ -1,28 +1,27 @@
+import { Button } from '../components/ui/button';
+import { PreviewCaptureIcon } from './preview-toolbar-icons';
+import { useLanguage } from '../i18n/language';
+import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
 import { useEffect, useRef, useState } from 'react';
 import { useWebDelivery } from '../web-scene/web-delivery';
 import type { FrameInput } from '../../shared/frame-render';
 import { videoFrameSize } from '../../shared/video-export';
 import type { PreviewCamera } from './shooting-preview';
 import type { CameraPort } from './shot-preview';
-import { Button } from '../components/ui/button';
-import { PreviewCaptureIcon } from './preview-toolbar-icons';
-import { useLanguage } from '../i18n/language';
-import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
 
-export function FrameCapture({ projectId, revision, sampleTime, sampleObjects, camera, aspect, port, disabled, onScreenshotFinished }: {
-  disabled?: boolean; projectId: string; revision: number; sampleTime: number; camera: PreviewCamera; aspect: number; port: CameraPort;
+export function useFrameCapture({ projectId, revision, sampleTime, sampleObjects, camera, aspect, port, disabled, onScreenshotFinished }: {
+  disabled?: boolean; projectId: string; revision: number; sampleTime: number; camera?: PreviewCamera; aspect: number; port: CameraPort | null;
   sampleObjects(): NonNullable<FrameInput['objects']>;
   onScreenshotFinished(saved: boolean): void;
 }) {
-  const { t } = useLanguage();
   const current = useRef<symbol | null>(null);
   const [busy, setBusy] = useState(false);
   const web = useWebDelivery();
-  const unavailable = disabled || camera.noFrame;
+  const unavailable = !!disabled || !camera || !port || !!camera.noFrame;
   useEffect(() => () => { current.current = null; }, []);
 
   async function save() {
-    if (unavailable || current.current) return;
+    if (!camera || !port || unavailable || current.current) return;
     const request = Symbol();
     current.current = request;
     setBusy(true);
@@ -61,9 +60,15 @@ export function FrameCapture({ projectId, revision, sampleTime, sampleObjects, c
     }
   }
 
+  return { disabled: unavailable || busy, onClick: () => web ? web.review('png', save) : save() };
+}
+
+export function FrameCapture(props: Parameters<typeof useFrameCapture>[0]) {
+  const { t } = useLanguage();
+  const capture = useFrameCapture(props);
   return <ViewportTooltip label={t('preview.captureFrame')}>
     <Button type="button" variant="ghost" size="icon-xs" className="size-7 disabled:pointer-events-auto"
-      disabled={unavailable || busy} aria-busy={busy} aria-label={t('preview.captureFrame')} onClick={() => web ? web.review('png', save) : void save()}>
+      {...capture} aria-label={t('preview.captureFrame')}>
       <PreviewCaptureIcon />
     </Button>
   </ViewportTooltip>;
