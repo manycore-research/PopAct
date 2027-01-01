@@ -5,7 +5,7 @@ import type { BrowserWindow } from 'electron';
 import { z } from 'zod';
 import { maxAssetBytes } from '../shared/asset-limits';
 import { ModelGenerationError, type ModelAsset } from '../shared/model-generation';
-import { meshIdPattern, type ModelLibraryRequest, type ModelLibraryResult } from '../shared/model-library';
+import { meshIdPattern, type ModelLibraryImportResult, type ModelLibraryRequest, type ModelLibraryResult } from '../shared/model-library';
 import { validateGlb } from './model-download';
 import { inspectProjectGlb } from '../runtime/project-resources';
 
@@ -63,6 +63,22 @@ export class DesktopModelLibrary {
   }
 
   async exists(localAssetId: string) { return (await this.request({ kind: 'exists', id: id.parse(localAssetId) })) === true; }
+
+  async importFromPicker(pick: () => Promise<string | undefined>): Promise<ModelLibraryImportResult> {
+    const path = await pick();
+    if (!path) return 'cancelled';
+    try {
+      await this.importFile(path);
+      return 'imported';
+    } catch (error) {
+      if (error instanceof ModelGenerationError) {
+        if (error.code === 'FILE_TOO_LARGE') return 'fileTooLarge';
+        if (error.code !== 'INVALID_GLB') return 'failed';
+      }
+      return 'invalidFile';
+    }
+  }
+
   async importFile(path: string) {
     const extension = extname(path);
     if (!isAbsolute(path) || extension.toLowerCase() !== '.glb' || !(await stat(path)).isFile())

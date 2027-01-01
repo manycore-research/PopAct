@@ -32,8 +32,36 @@ async function setup(t) {
     return importIntoProject(workspace, library, pick, { projectId: project.projectId,
       expectedRevision: scene.revision, requestId: randomUUID(), source, selectImportedModel });
   };
-  return { dir, workspace, run, projectId: project.projectId };
+  return { dir, workspace, library, files, run, projectId: project.projectId };
 }
+
+test('importing a GLB from the asset library saves it without placing it in the active project', async t => {
+  const { dir, workspace, library, files } = await setup(t);
+  const path = join(dir, 'triangle.glb');
+  const bytes = await createTriangleGlb();
+  await writeFile(path, bytes);
+  const before = await workspace.active();
+
+  assert.equal(await library.importFromPicker(async () => path), 'imported');
+  assert.deepEqual([...files.values()].map(file => Buffer.from(file)), [bytes]);
+  assert.deepEqual(await workspace.active(), before);
+});
+
+test('asset library import leaves the library empty on cancellation, invalid files and oversized files', async t => {
+  const { dir, library, files } = await setup(t);
+  assert.equal(await library.importFromPicker(async () => undefined), 'cancelled');
+
+  const unsupported = join(dir, 'triangle.obj');
+  await writeFile(unsupported, await createTriangleGlb());
+  assert.equal(await library.importFromPicker(async () => unsupported), 'invalidFile');
+
+  const invalid = join(dir, 'invalid.glb');
+  await writeFile(invalid, 'invalid');
+  assert.equal(await library.importFromPicker(async () => invalid), 'invalidFile');
+  await truncate(invalid, maxAssetBytes + 1);
+  assert.equal(await library.importFromPicker(async () => invalid), 'fileTooLarge');
+  assert.equal(files.size, 0);
+});
 
 test('file and library imports share GLB bytes, keep original dimensions and survive duplication', async t => {
   const { dir, workspace, run, projectId } = await setup(t);

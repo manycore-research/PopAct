@@ -9,6 +9,7 @@ export type ModelLibraryRequest =
   | { kind: 'read'; id: string } | { kind: 'exists'; id: string }
   | { kind: 'import'; id: string; name: string; bytes: Uint8Array };
 export type ModelLibraryResult = string | boolean | ModelAsset[] | Uint8Array;
+export type ModelLibraryImportResult = 'imported' | 'cancelled' | 'fileTooLarge' | 'invalidFile' | 'failed';
 
 export interface AssetGeneration { id: string; startedAt?: number; provider?: string; busId?: string }
 
@@ -23,6 +24,7 @@ export interface GeneratingAsset extends AssetGeneration {
 }
 
 export interface ModelLibraryBridge {
+  importModelToLibrary(): Promise<ModelLibraryImportResult>;
   listGeneratingAssets(): Promise<GeneratingAsset[]>;
   onGeneratingAssetsChanged(listener: () => void): () => void;
   retryAssetDownload(taskId: string): Promise<void>;
