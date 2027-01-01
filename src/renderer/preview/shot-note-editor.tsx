@@ -52,7 +52,7 @@ function savedRange(item?: ShotNote) {
   if (item?.startMs !== undefined && item.endMs !== undefined) return { start: String(item.startMs / 1000), end: String(item.endMs / 1000) };
 }
 
-type Draft = { removedLastMark?: boolean; range?: ReturnType<typeof savedRange>; adjustments?: ShotNote['adjustments']; id: string; baseline?: string; parts: Part[]; drawings: ShotDrawing[]; targets: SceneReference[] };
+type Draft = { canvasPan?: ShotNote['canvasPan']; removedLastMark?: boolean; range?: ReturnType<typeof savedRange>; adjustments?: ShotNote['adjustments']; id: string; baseline?: string; parts: Part[]; drawings: ShotDrawing[]; targets: SceneReference[] };
 
 function blankDraft(): Draft {
   return { id: crypto.randomUUID(), parts: [], drawings: [], targets: [] };
@@ -86,6 +86,17 @@ export function useShotNote({
   const [standalone, setStandalone] = useState(false);
   const surface = port?.noteSurface;
   const freeView = !surface || !!surface.freeView;
+  const planar = source?.webScene?.cameraSpace === '2d' && source.webScene.camera !== 'page';
+  const [exploring, setExploring] = useState(false);
+  const [canvasPan, setCanvasPan] = useState<ShotNote['canvasPan']>();
+  function panBy(dx: number, dy: number) {
+    setPickAnchor(undefined);
+    setCanvasPan(p => ({ x: (p?.x ?? 0) + dx, y: (p?.y ?? 0) + dy }));
+  }
+  function openPlane(pan?: ShotNote['canvasPan']) {
+    setCanvasPan(pan);
+    setExploring(!!pan);
+  }
   const pickVersion = useRef(0);
   const [pickAnchor, setPickAnchor] = useState<{ frame: string; key: string; point: Point }>();
   const preview = !!previewCameras;
@@ -233,6 +244,7 @@ export function useShotNote({
     if (replay && frame && preview) {
       if (frame.timeMs !== Math.min(replay.time, clock?.duration ?? Infinity)) return;
       const next = replay.draft;
+      if (planar && next.drawings.length) openPlane(next.canvasPan);
       loaded.current = activeKey;
       for (const [key, local] of drafts) if (local.id === next.id) drafts.delete(key);
       if (next.parts.length || next.range || next.adjustments?.length || replay.savedId) drafts.set(draftKey(replay.savedId), next);
@@ -322,6 +334,7 @@ export function useShotNote({
     }
     const parts = loadContent(item, list, refs);
     const local = preview ? drafts.get(draftKey(item?.id)) : undefined;
+    if (planar && (jump || local?.drawings.length)) openPlane(local ? local.canvasPan : item?.canvasPan);
     if (local && local.drawings.length && film && freeView) {
       const savedView = local.drawings[0].guide;
       film.review(savedView && guideView(savedView));
@@ -332,7 +345,7 @@ export function useShotNote({
     }
     caret.current = 0;
     setPicked(undefined);
-    setDraft(local || { range: savedRange(item), adjustments: item?.adjustments, id: item?.id ?? crypto.randomUUID(), parts, baseline: JSON.stringify(parts), drawings: list, targets: refs });
+    setDraft(local || { canvasPan: item?.canvasPan, range: savedRange(item), adjustments: item?.adjustments, id: item?.id ?? crypto.randomUUID(), parts, baseline: JSON.stringify(parts), drawings: list, targets: refs });
     setStatus(undefined);
     setMention(false);
     setTool(undefined);
@@ -342,7 +355,7 @@ export function useShotNote({
 
   function change(patch: Partial<Draft>, typing = false, clear?: (undo: boolean) => void, timingSaved = false) {
     if (!frame || !draft || closing || savingNote || loaded.current !== activeKey) return;
-    const next = { ...draft, ...patch };
+    const next = { ...draft, ...patch, canvasPan };
     if (typing) film?.history?.discardRedo();
     const refsChanged = patch.targets && JSON.stringify(patch.targets) !== JSON.stringify(draft.targets);
     const kind = clear ? 'clear' : refsChanged ? 'reference' : patch.drawings && patch.drawings !== draft.drawings
@@ -359,7 +372,7 @@ export function useShotNote({
         const body = current.parts.filter(part => typeof part === 'string' || !('mark' in part));
         let restored = snapshot;
         if (kind === 'drawing') {
-          restored = { ...current, drawings: snapshot.drawings, removedLastMark: snapshot.removedLastMark,
+          restored = { ...current, canvasPan: snapshot.canvasPan, drawings: snapshot.drawings, removedLastMark: snapshot.removedLastMark,
             parts: [...snapshot.drawings, ...body] };
         } else if (kind === 'range') {
           restored = { ...current, range: snapshot.range };
@@ -395,7 +408,7 @@ export function useShotNote({
       return existing ? current.filter(item => item.id !== next.id) : current;
     }
     const { projectId, ...details } = frame;
-    const item: ShotNote = { ...details, number: existing?.number, completed: false, ...(next.range && noteInterval(frame, next.range.start, next.range.end)), ...(next.adjustments?.length && { adjustments: next.adjustments }), id: next.id, comment,
+    const item: ShotNote = { ...details, ...(planar && canvasPan && { canvasPan }), number: existing?.number, completed: false, ...(next.range && noteInterval(frame, next.range.start, next.range.end)), ...(next.adjustments?.length && { adjustments: next.adjustments }), id: next.id, comment,
       content: saveContent(next.parts, next.drawings, next.targets), ...drawingFields(next.drawings, capture),
       reference: next.targets.at(-1), references: next.targets.length > 1 ? next.targets : undefined };
     return existing ? current.map(old => old.id === item.id ? item : old) : [...current, item];
@@ -537,7 +550,7 @@ export function useShotNote({
     void select(ref ? [ref] : [], additive ? 'toggle' : keepSelected || repeat ? 'replace' : 'pick');
   }
 
-  const pickFrame = surface && JSON.stringify([activeKey, viewportAspect, film?.view ?? view, editing]);
+  const pickFrame = surface && JSON.stringify([activeKey, canvasPan, viewportAspect, film?.view ?? view, editing]);
   const pickContext = surface && JSON.stringify([pickFrame, open, tool, savingNote, closing, selected.map(referenceKey)]);
   useLayoutEffect(() => () => { pickVersion.current++; }, [surface, pickContext]);
   function mask(cameraView: CameraView, aspect: number, parts?: string[], maxEdge?: number) {
@@ -659,6 +672,7 @@ export function useShotNote({
   const [pulsingId, setPulsingId] = useState<string>();
   function renderLayer(cameraView = view, navigate?: (next: CameraView) => void, dragMode?: 'orbit' | 'pan' | 'locked', locateView = navigate, stopObservation?: () => void) {
     if (!open || !port || !cameraView) return;
+    const panning = planar && exploring;
     if (!freeView) {
       navigate = locateView = undefined;
       dragMode = 'locked';
@@ -674,8 +688,14 @@ export function useShotNote({
       const points = port?.objectPoints?.(ref.ownerId ?? ref.id);
       return cameraView && points && fitEditorSelection(cameraView, points, { width, height });
     }
-    return <Annotation noteId={draft.id} blocked={navigate && viewLocked ? () => setLockHint('view') : undefined}
-      inkLock={freeView && viewLocked ? {
+    const { highlight, pick } = surface ?? {};
+    return <Annotation noteId={draft.id}
+      hoverPick={frame && highlight && pick ? point =>
+        pick({ ...frame, view: cameraView, aspect: viewportAspect }, point, true) : undefined}
+      highlightObject={frame && highlight ? id => highlight(frame.cameraId, id) : undefined}
+      panOnly={panning} panCanvas={panning ? panBy : undefined}
+      blocked={(navigate || panning) && viewLocked ? () => setLockHint('view') : undefined}
+      inkLock={(freeView || planar) && viewLocked ? {
         hint: t('preview.inkLockHint'), entry: t('preview.enterFreeView'), clearLabel: t('preview.clearInk'),
         clear: busy ? undefined : clearInk
       } : undefined}
@@ -707,10 +727,10 @@ export function useShotNote({
           void select(selected.filter(ref => referenceKey(ref) !== key));
         }
       } : undefined}
-      resizing={resizing} pulsingId={pulsingId} dragMode={dragMode} key={activeKey + ':' + frame?.revision + (activeTool ?? '') + (navigate ? 'free' : guide?.kind === 'scene' ? 'scene' : JSON.stringify(guide))}
+      resizing={resizing} pulsingId={pulsingId} dragMode={panning ? 'pan' : dragMode} key={activeKey + ':' + frame?.revision + (activeTool ?? '') + (navigate ? 'free' : guide?.kind === 'scene' ? 'scene' : JSON.stringify(guide))}
       aspect={viewportAspect} tool={activeTool} textLabel={t('note.typeHint')} exitKey={t('shortcuts.keyEsc')} exitLabel={showLockHint ? '' : t('note.exitTool')}
       exitTool={() => setTool(undefined)} zoomBounds={port.zoomBounds}
-      scene={navigate ? cameraView : guide?.kind === 'scene' ? guide.view : undefined}
+      scene={panning || navigate ? cameraView : guide?.kind === 'scene' ? guide.view : undefined}
       pivot={navigate ? point => {
         if (surface) return cameraView.target;
         const ref = hit(point, false, cameraView);
@@ -746,6 +766,10 @@ export function useShotNote({
       marks={visibleMarks(drawings, aspect, origin)} commit={mark => draw(mark, origin)}/>;
   }
   const layer = renderLayer();
+  const plane = planar && preview ? {
+    canvasPan, exploring, showControls: open && !busy && !clock?.playing && !activeTool && !viewLocked,
+    enter: () => setExploring(true), reset: () => setCanvasPan(undefined), leave: () => openPlane()
+  } : undefined;
   function explore(cameraView: CameraView, navigate: (next: CameraView) => void, dragMode: 'orbit' | 'pan' | 'locked' = 'orbit', locateView = navigate, stopObservation?: () => void) {
     return renderLayer(cameraView, navigate, dragMode, locateView, stopObservation);
   }
@@ -847,7 +871,7 @@ export function useShotNote({
           const parts = loadContent(item, drawings, targets);
           const timingOnly = label === 'history.timing' && active?.id === id;
           const restored = timingOnly ? { ...active, range: savedRange(item) }
-            : { id, drawings, targets, parts, baseline: JSON.stringify(parts), range: savedRange(item), adjustments: item.adjustments };
+            : { id, canvasPan: item.canvasPan, drawings, targets, parts, baseline: JSON.stringify(parts), range: savedRange(item), adjustments: item.adjustments };
           restoreDraft(restored, time(item), id);
         } else if (!item && active && !rows.some(row => row.id === active.id) &&
             (active.id === id || before.some(row => row.id === active.id))) {
@@ -1014,6 +1038,7 @@ export function useShotNote({
     const next = drafts.get(draftKey()) ?? blankDraft();
     setTool(undefined);
     setMention(false);
+    if (planar && next.drawings.length) openPlane(next.canvasPan);
     if (next.drawings.length && film && freeView) {
       const savedView = next.drawings[0].guide;
       film.review(savedView && guideView(savedView));
@@ -1098,7 +1123,6 @@ export function useShotNote({
     const end = Math.min(Math.floor(shot.end), start + Math.max(1, Math.min(5000, Math.round((visibleSpan?.current || shot.end - shot.start) / 3))));
     change({ range: { start: String(start / 1000), end: String(end / 1000) } });
   }
-  const [exploring, setExploring] = useState(false);
   const [lastHint, setLastHint] = useState<'object' | 'draw' | 'range' | 'view'>();
   const selectedKey = selected.map(referenceKey).join(',');
   useLayoutEffect(() => {
@@ -1218,7 +1242,7 @@ export function useShotNote({
   </Dialog>;
   return { open, reviewing, historyBusy: busy || prompt || !!replay, savingNote, entry, header, composer, panel, drawerRef, panelOpen: preview && listOpen, noteList, interval, layer, alternate, dialog, items, viewSwitch, switchView,
     viewLocked, lockToast, prepareTimeChange, setPulsingId, selectionPulseId,
-    filmSelection, explore, setExploring,
+    filmSelection, explore, setExploring, plane,
     resetTool: () => setTool(undefined),
     syncScene: () => { if (port) showView({ kind: 'scene', view: port.read() }); },
     viewportAspect, setSceneAspect, activeTool, flush: buffer.flush,
@@ -1229,6 +1253,6 @@ export function useShotNote({
     },
     alert: failed && !failureDismissed ? t('note.saveFailed') : status ? t(status) : undefined,
     feedback: failed ? t('note.saveFailed') : status ? t(status) : t('note.agentHint'),
-    resetView: () => showView(undefined),
+    resetView: () => { if (planar) openPlane(); showView(undefined); },
     activeNote: preview ? (open ? stored?.id : undefined) : editing };
 }

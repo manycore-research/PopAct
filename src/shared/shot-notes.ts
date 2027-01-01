@@ -60,6 +60,8 @@ const adjustment = z.discriminatedUnion('kind', [
 export type ShotAdjustment = z.infer<typeof adjustment>;
 
 const note = z.strictObject({
+  // Temporary translation of the picture, in fractions of its width and height.
+  canvasPan: z.strictObject({ x: z.number(), y: z.number() }).optional(),
   number: z.number().int().positive().optional(),
   completed: z.boolean().optional(),
   adjustments: z.array(adjustment).min(1).max(256).optional(),

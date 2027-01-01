@@ -13,6 +13,7 @@ import type { CameraView, Vector3, ViewportCaptureResult } from '../../shared/pr
 import { videoFrameSize, type VideoFrameRequest, type VideoFramePng } from '../../shared/video-export';
 
 export interface PreviewTile {
+  canvasPan?: { x: number; y: number };
   cameraId?: string;
   binding?: import('../../shared/cinematography').CameraBindings;
   cover?: boolean;

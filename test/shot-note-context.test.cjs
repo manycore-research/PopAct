@@ -182,3 +182,26 @@ test('note transforms keep sub-micrometre precision through JSON in both detail 
     assert.deepEqual(note.inline[0].ownerWorld.position, position);
   }
 });
+
+test('planar review preserves ordered references and marks without estimating a 3D camera', async () => {
+  const { scene, note, call } = fixture();
+  scene.webScene = { cameraSpace: '2d', camera: 'studio', durationMs: 6000, objects: [] };
+  scene.cinematography = { cameras: [], shots: [] };
+  note.cameraId = 'web';
+  note.canvasPan = { x: .2, y: -.1 };
+  const { inline, canvasPan } = (await call()).notes[0];
+  assert.deepEqual(canvasPan, note.canvasPan);
+  assert.equal(inline[0].ref.id, 'far');
+  assert.deepEqual(inline[1].mark, note.mark);
+  assert.equal(inline[1].unavailable, undefined);
+  assert.equal(inline[2], ' then');
+  assert.equal(inline[3].ref.id, 'near');
+});
+
+test('an implicit studio Web camera is available to annotation projection', () => {
+  const { noteView } = require('../dist/node/runtime/shot-note-context');
+  const { defaultWebView } = require('../dist/node/shared/web-camera');
+  const scene = { webScene: { camera: 'studio', cameraSpace: '3d', mode: 'seekable', durationMs: 6000 } };
+  assert.deepEqual(noteView(scene, { cameraId: 'camera-1', timeMs: 400 }), defaultWebView);
+  assert.equal(noteView(scene, { cameraId: 'deleted', timeMs: 400 }), undefined);
+});

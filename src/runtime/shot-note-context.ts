@@ -1,3 +1,4 @@
+import { hasSceneCamera } from '../shared/cinematography';
 import { eye } from '../shared/camera-geometry';
 import { sceneTargets } from '../shared/camera-targets';
 import { activeObjectTracks, objectFrames, objectPose, type ObjectTrack } from '../shared/object-animation';
@@ -50,13 +51,13 @@ function motion(track: ObjectTrack | undefined, time: number) {
 }
 
 export function noteView(scene: StudioProject, note: ShotNote) {
-  if (!scene.cinematography?.cameras.some(c => c.id === note.cameraId)) return;
   const web = scene.webScene;
   if (web) {
-    if (web.camera === 'studio' && web.cameraSpace !== '2d' && web.mode !== 'preview' && note.timeMs <= web.durationMs)
+    if (hasSceneCamera(scene, note.cameraId) && web.camera === 'studio' && web.cameraSpace !== '2d' && web.mode !== 'preview' && note.timeMs <= web.durationMs)
       return webCamera(scene, note.timeMs, note.cameraId).view;
     return;
   }
+  if (!scene.cinematography?.cameras.some(c => c.id === note.cameraId)) return;
   return planStill(scene, note.timeMs, note.cameraId).frame.view;
 }
 
@@ -135,7 +136,11 @@ function contextAt(scene: StudioProject, note: ShotNote, detail: boolean) {
 export function inlineNote(scene: StudioProject, note: ShotNote, format: 'inline' | 'context' | 'summary') {
   const drawings = noteDrawings(note);
   const refs = noteReferences(note);
-  const ctx = format === 'inline' ? undefined : contextAt(scene, note, format === 'context');
+  // Screen-space marks already carry normalized coordinates. There is no
+  // world-space projection to infer for a planar or page-controlled frame.
+  const web = scene.webScene;
+  const screenOnly = web && (web.cameraSpace === '2d' || web.camera !== 'studio');
+  const ctx = format === 'inline' || screenOnly ? undefined : contextAt(scene, note, format === 'context');
   const parts = note.content ?? [...drawings.map((_, drawing) => ({ drawing })),
     ...refs.map((_, reference) => ({ reference })), note.comment];
   let previous: string | undefined;
@@ -162,6 +167,7 @@ export function inlineNote(scene: StudioProject, note: ShotNote, format: 'inline
   });
   const { id, revision, timeMs, startMs, endMs, shot, cameraName, cameraId, aspect } = note;
   return { id, revision, timeMs, startMs, endMs, shot, cameraName, cameraId, aspect, completed: !!note.completed,
+    ...(note.canvasPan && { canvasPan: note.canvasPan, canvasPanSpace: 'Picture translation in UV, right/down. Subtract from marks to recover original film UV.' }),
     ...(note.adjustments && { adjustments: note.adjustments, adjustmentSpace: 'Preview intent, world Y up, metres, degrees, absolute scale. Not applied.' }),
     activeWindow: ctx && motionWindow(scene, timeMs),
     stale: revision !== scene.revision || undefined, guide: !drawings.length ? note.guide : undefined,

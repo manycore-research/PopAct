@@ -32,7 +32,9 @@ export function FilmSelectionMask({ snapshot, selected }: {
   return <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0"/>;
 }
 
-export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, pulsingId, resizing, panOnly, dragMode, pivot, scene, navigate, zoomBounds, tool, textLabel, exitLabel, exitKey, exitTool, aspect, marks, saved, selected, referenced = [], snapshot, describe, inspect, locate, erase, commit }: {
+export function Annotation({ hoverPick, highlightObject, addToNote, eraseTarget, noteId, blocked, inkLock, pulsingId, resizing, panOnly, panCanvas, dragMode, pivot, scene, navigate, zoomBounds, tool, textLabel, exitLabel, exitKey, exitTool, aspect, marks, saved, selected, referenced = [], snapshot, describe, inspect, locate, erase, commit }: {
+  hoverPick?(point: Point): Promise<ReferenceTarget | undefined>;
+  highlightObject?(id?: string): void;
   addToNote?: {
     anchor?: Point;
     target: SceneReference; label: string; hint: string; confirm(): void;
@@ -43,6 +45,7 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
   pulsingId?: string;
   resizing?: boolean;
   panOnly?: boolean;
+  panCanvas?(dx: number, dy: number): void;
   dragMode?: 'orbit' | 'pan' | 'locked';
   pivot?(point: Point): SceneView['target'] | undefined;
   scene?: SceneView;
@@ -125,7 +128,12 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
     }
     return pixels.current ??= snapshot([...owners.current]);
   }
-  const [hit, setHit] = useState<ReferenceTarget>();
+  const [hit, updateHit] = useState<ReferenceTarget>();
+  const hoverVersion = useRef(0);
+  function setHit(next?: ReferenceTarget) {
+    hoverVersion.current++;
+    updateHit(next);
+  }
   const [alt, setAlt] = useState(false);
   const hovered = hit && describe(hit, alt);
   const pinned = saved.flatMap(item => item.targets);
@@ -135,6 +143,18 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
   const outlined = pulsingId ? selected.filter(visible) : selected;
   const outlinedHover = hovered && visible(hovered) ? hovered : undefined;
   const boxed = pulsingId ? referenced.filter(visible) : referenced;
+  const focus = outlinedHover ?? outlined.filter(t => !boxed.some(b => b.id === t.id)).at(-1);
+  const outlineId = !moving && !tool && focus?.kind === 'object' ? focus.id : undefined;
+  const highlightRef = useRef(highlightObject);
+  useLayoutEffect(() => { highlightRef.current = highlightObject; });
+  useLayoutEffect(() => {
+    highlightRef.current?.(outlineId);
+    return () => highlightRef.current?.(undefined);
+  }, [outlineId]);
+  useLayoutEffect(() => {
+    if (moving) setHit(undefined);
+    return () => { hoverVersion.current++; };
+  }, [moving]);
   const targetKey = JSON.stringify([outlined, outlinedHover, pinned, boxed]);
   const selectionBar = useRef<HTMLDivElement>(null);
   const referenceKey = JSON.stringify([boxed, addToNote?.target, addToNote?.anchor]);
@@ -220,6 +240,13 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
     const p = position(event);
     if (!p) return setHit(undefined);
     pointer.current = p;
+    if (hoverPick) {
+      const version = ++hoverVersion.current;
+      void hoverPick(p).then(target => {
+        if (version === hoverVersion.current) setHit(target);
+      });
+      return;
+    }
     const target = mask()?.hit(p.x, p.y);
     setAlt(event.altKey);
     setHit(event.altKey && target?.kind === 'object' ? mask(target.id)?.hit(p.x, p.y) : target);
@@ -268,7 +295,11 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
     }
     start.moved = true;
     setNavigating(true);
-    if (kind === 'orbit') {
+    if (panCanvas) {
+      start.x = event.clientX;
+      start.y = event.clientY;
+      panCanvas(dx / rect.width, dy / rect.height);
+    } else if (kind === 'orbit') {
       start.view = orbitView(view, dx, dy, rect.width, rect.height, start.center);
       start.x = event.clientX;
       start.y = event.clientY;
@@ -323,7 +354,7 @@ export function Annotation({ addToNote, eraseTarget, noteId, blocked, inkLock, p
     }}
     onContextMenu={event => { if (scene) event.preventDefault(); }}
     onWheel={event => {
-      if (!navigable || tool || drag.current || orbit.current || !event.deltaY) return;
+      if (panCanvas || !navigable || tool || drag.current || orbit.current || !event.deltaY) return;
       if (blocked) return blocked();
       const [min, max] = zoomBounds?.() ?? [scene.near ?? .001, scene.far ?? 1e6];
       const distance = Math.max(min, Math.min(max, scene.distance * (pivot || panOnly ? Math.exp(event.deltaY * .001) : 1 + event.deltaY * .001)));

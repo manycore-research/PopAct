@@ -1638,6 +1638,12 @@ test('review navigation matches scene buttons and drawing tools lock the view', 
   assert.ok(views[1].distance < scene.distance);
   assert.equal(views[1].fov, scene.fov);
   assert.equal(scene.distance, 10);
+  const panCanvas = t.mock.fn();
+  const planar = Annotation({ snapshot: () => undefined, panOnly: true, panCanvas, scene, aspect: 2,
+    selected: [], saved: [], marks: [], navigate: () => assert.fail('No 3D navigation on a canvas') }).props;
+  drag(planar, 0);
+  planar.onWheel({ deltaY: -100 });
+  assert.equal(panCanvas.mock.callCount(), 1);
   const free = surface();
   const { renderToStaticMarkup } = require('react-dom/server');
   // A bottom-pivot model moves down on screen when scaled to 31%. The live

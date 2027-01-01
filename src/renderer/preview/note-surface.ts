@@ -16,7 +16,8 @@ export interface NoteSurface {
   freeView?: boolean;
   // Return frozen pixels for this exact frame, or undefined if unavailable.
   capture?(frame: NoteFrame): Promise<NotePixels | undefined>;
-  pick?(frame: NoteFrame, point: Point): Promise<ReferenceTarget | undefined>;
+  highlight?(cameraId: string, objectId?: string): void;
+  pick?(frame: NoteFrame, point: Point, passive?: boolean): Promise<ReferenceTarget | undefined>;
   mask?(frame: NoteFrame, parts?: string[], maxEdge?: number): ShotMask | undefined;
 }
 

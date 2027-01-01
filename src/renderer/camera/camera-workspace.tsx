@@ -10,7 +10,8 @@ import type { useFrameCapture } from '../preview/frame-capture';
 import { ShortcutPanel } from '../components/shortcut-panel';
 import { shotTitleFor } from './shot-title';
 import { ReviewScrubber } from '../preview/review-scrubber';
-import { ReviewPreview } from '../preview/review-preview';
+import { defaultWebView } from '../../shared/web-camera';
+import { ReviewPreview, type PreviewCamera } from '../preview/review-preview';
 import { WindowToast } from '../components/ui/toast';
 import { lightKey, mappedClipTime, timelineClipEdit, timelineClips } from '../../shared/timeline-clips';
 import { selectedClipKeys, type TimelineBatch } from '../timeline/timeline-clip-group';
@@ -194,9 +195,17 @@ export function CameraWorkspace({ project, port, children }: {
   const displayedCameras = previewView && placing ? previewCameras.map(camera => camera.id === placing.cameraId
     ? { ...camera, noFrame: false, view: shootingView(previewView, camera.depthOfField, range, sampleTime) } : camera) : previewCameras;
   const currentCamera = displayedCameras.find(camera => camera.id === (placing?.cameraId ?? shooting?.id));
+  // This identifies the rendered surface for notes only. It never enters the
+  // camera list, export settings, or the project's editable timeline.
+  const pagePreview = useMemo<PreviewCamera | undefined>(() => state.pageFilm ? {
+    id: 'web', name: t(project.webScene?.cameraSpace === '2d' ? 'web.canvasCamera' : 'note.film'),
+    view: defaultWebView,
+    activeShot: duration > 0 ? { id: 'web', name: project.name, start: 0, end: duration } : undefined
+  } : undefined, [state.pageFilm, project.webScene?.cameraSpace, project.name, duration, t]);
+  const reviewTarget = currentCamera ?? pagePreview;
   const paused = !!(saving || editingClips || placing || guideDraft || state.inspectorPreview || draft || previewLight ||
     framingCamera || previewRange || generating);
-  const interactive = !!port && !!currentCamera && !generating && !exportRange && !exporting;
+  const interactive = !!port && !!reviewTarget && !generating && !exportRange && !exporting;
   const loadingFilm = previewing && !port;
   const quick = interactive && previewing && !framingCamera;
   const annotating = quick;
@@ -206,7 +215,7 @@ export function CameraWorkspace({ project, port, children }: {
   const note = useShotNote({
     editableProject: !annotating || paused || locked || currentCamera?.noFrame ? undefined : project,
     sourceProject: project,
-    camera: currentCamera,
+    camera: reviewTarget,
     timeMs: sampleTime,
     aspect: outputAspect,
     port,
@@ -550,13 +559,14 @@ export function CameraWorkspace({ project, port, children }: {
   });
   const cuts = useMemo(() => filmCuts(ranges, cameras), [ranges, cameras]);
   const reviewShots = useMemo(() => {
+    if (pagePreview?.activeShot) return [{ start: 0, end: pagePreview.activeShot.end, name: project.name, transition: false }];
     const names = new Map(ranges.map(range => [range.shot.id, shotTitleFor(range, ranges, t)]));
     return cuts.map(({ shot, start, end }) => ({ start, end, name: names.get(shot.id)!, transition: !!shot.transition }));
-  }, [cuts, ranges, t]);
+  }, [cuts, ranges, t, pagePreview, project.name]);
   const cutTimes = useMemo(() => [...new Set(cuts.flatMap(cut => [cut.start, cut.end]))], [cuts]);
   const capture: Parameters<typeof useFrameCapture>[0] = {
     projectId: project.projectId, revision: project.revision, sampleTime, camera: currentCamera,
-    port, aspect: outputAspect, disabled: !interactive || saving,
+    port, aspect: outputAspect, disabled: !currentCamera || !interactive || saving,
     sampleObjects: () => objectFrames(displayedTracks, draft?.time ?? sampleTime, displayedModels),
     onScreenshotFinished: saved => announce(t(saved ? 'render.screenshotSaved' : 'render.captureFailed'))
   };
@@ -579,7 +589,7 @@ export function CameraWorkspace({ project, port, children }: {
         }
       } : undefined}
       aspect={<ProjectAspectControl projectAspect={state.projectAspect} changeAspect={edits.changeAspect}
-        locked={!canSwitch || headerInert}/>}
+        locked={!currentCamera || !canSwitch || headerInert}/>}
       projectMenu={<ProjectMenu key={project.projectId} actions={projectActions} />}
       locked={projectMenuLocked || !!framingCamera} inert={headerInert} restore={restore} shortcutsControl={<ShortcutPanel reviewing={annotating}/>}>
       {interactive && <WorkspaceModeButton value={mode} disabled={!canSwitch} change={switchMode}/>}
@@ -677,10 +687,10 @@ export function CameraWorkspace({ project, port, children }: {
             })
           ]} />}
       </div>
-      {previewing && port && currentCamera && pose && !generating && <div className="shooting-preview-space">
-        <ReviewPreview key={project.projectId} revision={project.revision} sampleTime={sampleTime} current={currentCamera}
+      {previewing && port && reviewTarget && (pagePreview || pose) && <div className="shooting-preview-space">
+        <ReviewPreview key={project.projectId} revision={project.revision} sampleTime={sampleTime} current={reviewTarget}
           port={port} note={note} reviewing={quick}
-          framing={quick && shooting && !currentCamera.noFrame ?
+          framing={quick && shooting && currentCamera && !currentCamera.noFrame ?
             <FramingPreview camera={shooting} title={currentCamera.name} range={range} view={currentCamera.view}
               timeMs={sampleTime} revision={project.revision} aspect={outputAspect} targets={targets} port={port}
               staged inline selection={note.filmSelection} stagedView={adjustments.view} reference={adjustments.stageView}

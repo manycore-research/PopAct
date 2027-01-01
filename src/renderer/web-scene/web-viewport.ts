@@ -9,7 +9,8 @@ import type { WebScene } from '../../shared/web-scene';
 import type { WebFrame, WebGuideDepth, WebPreviewSize, WebReply } from '../../shared/web-scene-protocol';
 import type { WebPoseSource } from '../../shared/web-pose-history';
 import { sameWebFrame } from '../../shared/web-frame-message';
-import { webObjectFrame, withWebCamera } from '../../shared/web-frame';
+import { panCanvasFrame, webObjectFrame, withWebCamera } from '../../shared/web-frame';
+import { sampleCanvasView } from '../../shared/web-canvas';
 import { webCamera } from '../../shared/web-camera';
 import { initialPreviewPose, wheelPixels, wheelZoom, type ObjectPreviewPose } from '../preview/object-preview-pose';
 import { webObjectPreview } from './web-object-preview';
@@ -56,7 +57,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   onEditorCrop?: EditorCrop, object?: { id: string; setType(kind: string): void }) {
   const inspector = object && webObjectPreview(object.id, scene.width / scene.height);
   let previewPose = initialPreviewPose;
-  type Draw = { frame: WebFrame; project: WebPoseSource; onFrame?: WebFrameReady };
+  type Draw = { selected?: string; highlight?: string; frame: WebFrame; project: WebPoseSource; onFrame?: WebFrameReady };
   let latestDraw: Draw | undefined;
   let previewType: string | undefined;
   let pageFit: number | undefined;
@@ -100,6 +101,9 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
   let crop = '';
   let resizePreview = false;
   let previewSize: WebPreviewSize | undefined;
+  let displayedHighlight: string | undefined;
+  let displayedSelection: string | undefined;
+  let changingFrame = false;
   let displayedSize: WebPreviewSize | undefined;
   function transformPage() {
     page.style.transform = 'scale(' + area.width / scene.width + ')' + crop;
@@ -211,11 +215,17 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
           : pendingFocus ? { ...source.frame, focusIds: pendingFocus.ids } : source.frame;
         if (!frame) continue;
         const size = previewSize;
-        if (!pendingFocus && size === displayedSize && session.hasPoseSource(source.project) && sameWebFrame(frame, displayedFrame)) {
+        const samePicture = sameWebFrame(frame, displayedFrame);
+        if (!pendingFocus && source.highlight === displayedHighlight && source.selected === displayedSelection &&
+            size === displayedSize && session.hasPoseSource(source.project) && samePicture) {
           if (inspector) positionInspector(frame, pose, state.bounds);
           continue;
         }
-        const reply = await session.render(frame, size, source.project);
+        // Ask the same adapter for projected bounds as the editor. Keep the
+        // transient highlight out of the frame used for covers and note images.
+        const subject = source.highlight ?? frame.selectedId;
+        changingFrame = !samePicture;
+        const reply = await session.render(source.highlight ? { ...frame, selectedId: subject } : frame, size, source.project);
         if (closed) return;
         if (pendingFocus && pendingFocus === focus && pendingFocus.current(frame)) {
           focus = undefined;
@@ -242,18 +252,31 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
             return name === undefined ? [] : [{ id, name, x, y }];
           });
         } else labelAnchors = [];
+        changingFrame = false;
+        displayedSelection = source.selected;
+        displayedHighlight = source.highlight;
         displayedFrame = frame;
         displayedProject = source.project;
         displayedSize = size;
         state = {
           ready: true, revision: frame.revision, timeMs: frame.timeMs,
-          selectedId: frame.previewObjectId ?? frame.selectedId, bounds: reply.bounds
+          selectedId: frame.previewObjectId ?? subject, bounds: reply.bounds
         };
         outline.style.display = 'none';
-        if (reply.bounds && frame.selectedId) {
+        if (reply.bounds && subject) {
           const [x, y, right, bottom] = reply.bounds;
           Object.assign(outline.style, { display: 'block', left: x * 100 + '%', top: y * 100 + '%',
-            width: (right - x) * 100 + '%', height: (bottom - y) * 100 + '%' });
+            width: (right - x) * 100 + '%', height: (bottom - y) * 100 + '%', transform: '' });
+          const pose = source.highlight && frame.objects.find(o => o.objectId === subject && o.transform)?.canvas;
+          if (pose && pose.rotation && source.selected === subject) {
+            const box = canvasHandleBox(pose, { left: x * scene.width, top: y * scene.height,
+              width: (right - x) * scene.width, height: (bottom - y) * scene.height });
+            if (box) {
+              const w = box.width / scene.width, h = box.height / scene.height;
+              Object.assign(outline.style, { left: (x + right - w) * 50 + '%', top: (y + bottom - h) * 50 + '%',
+                width: w * 100 + '%', height: h * 100 + '%', transform: 'rotate(' + box.rotation + 'deg)' });
+            }
+          }
         }
         source.onFrame?.(frame, reply.guideDepth);
       }
@@ -310,7 +333,7 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       resize();
     },
     currentFrame() {
-      return !closed && !drawing && latestDraw && sameWebFrame(latestDraw.frame, displayedFrame) ? displayedFrame : undefined;
+      return !closed && !failed && !changingFrame && latestDraw && sameWebFrame(latestDraw.frame, displayedFrame) ? displayedFrame : undefined;
     },
     state: () => state,
     frame: () => displayedFrame,
@@ -349,7 +372,11 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       const authored = new Map(displayedProject?.webScene?.objects.map(o => [o.objectId, o.visible]));
       const frame = onEditorCrop ? { ...displayedFrame, guideDepth: undefined, focusIds: undefined, selectedId: undefined,
         objects: displayedFrame.objects.map(o => ({ ...o, visible: authored.get(o.objectId) ?? o.visible })) } : displayedFrame;
-      return { sourceHash: scene.sourceHash, frame, crop: {
+      // A note screenshot follows the reviewer. The project cover follows the film.
+      const cover = !onEditorCrop && frame.canvasView
+        ? { ...frame, canvasView: sampleCanvasView(scene, displayedProject?.cinematography?.canvas?.camera, frame.timeMs) }
+        : frame;
+      return { sourceHash: scene.sourceHash, frame: cover, crop: {
         left: (left - bounds.left) / width, top: (top - bounds.top) / height,
         right: (right - bounds.left) / width, bottom: (bottom - bounds.top) / height
       }};
@@ -360,8 +387,8 @@ function webSurface(canvas: HTMLCanvasElement, scene: WebScene, fail: (message: 
       next = latestDraw;
       void draw();
     },
-    render(frame: WebFrame, project: WebPoseSource, onFrame?: WebFrameReady) {
-      latestDraw = next = { frame, project, onFrame };
+    render(frame: WebFrame, project: WebPoseSource, onFrame?: WebFrameReady, highlight?: string, selected?: string) {
+      latestDraw = next = { frame, project, onFrame, highlight, selected };
       void draw();
     },
     pick(x: number, y: number, passive: boolean) {
@@ -420,6 +447,7 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
   let inspectionId: string | undefined;
   let hidden: ReadonlySet<string> = new Set();
   let hovered: string | undefined;
+  let reviewHighlight: { cameraId: string; id: string } | undefined;
   let namesVisible = scene.cameraSpace === '2d';
   let queued = false;
   let closed = false;
@@ -495,7 +523,9 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
       for (const tile of tiles) {
         const surface = surfaces.get(tile.canvas) ?? webSurface(tile.canvas, scene, fail);
         surfaces.set(tile.canvas, surface);
-        surface.render(withWebCamera(frame, tile.view, tile.binding), current, tile.onFrame);
+        const preview = withWebCamera(frame, tile.view, tile.binding);
+        const highlight = tile.cover && reviewHighlight && reviewHighlight.cameraId === tile.cameraId ? reviewHighlight.id : undefined;
+        surface.render(panCanvasFrame(preview, scene, tile.canvasPan), current, tile.onFrame, highlight, highlight ? current.selectedObjectId : undefined);
       }
     });
   }
@@ -509,13 +539,20 @@ export function createWebViewport(canvas: HTMLCanvasElement, scene: WebScene, pr
     return hit.id;
   }
   return {
-    noteSurface: webNoteSurface(scene, project, cameraId => {
-      if (queued || closed) return;
-      const tile = tiles.find(t => t.cover && t.cameraId === cameraId);
-      const surface = tile && surfaces.get(tile.canvas);
-      const frame = surface?.currentFrame();
-      if (tile && surface && frame) return { tile, frame, pick: surface.pick };
-    }),
+    noteSurface: {
+      highlight(cameraId: string, id?: string) {
+        if (!id && reviewHighlight?.cameraId !== cameraId) return;
+        reviewHighlight = id ? { cameraId, id } : undefined;
+        invalidate();
+      },
+      ...webNoteSurface(scene, project, cameraId => {
+        if (queued || closed) return;
+        const tile = tiles.find(t => t.cover && t.cameraId === cameraId);
+        const surface = tile && surfaces.get(tile.canvas);
+        const frame = surface?.currentFrame();
+        if (tile && surface && frame) return { tile, frame, pick: surface.pick };
+      })
+    },
     coverFrame() {
       const tile = tiles.find(tile => tile.cover);
       const frame = tile && surfaces.get(tile.canvas)?.coverFrame();

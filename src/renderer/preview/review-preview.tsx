@@ -1,3 +1,5 @@
+import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ViewportTooltip } from '../viewport-controls/viewport-tooltip';
 import type { useShotNote } from './shot-note-editor';
 import { aspectRatio, projectAspectPresets, type ProjectAspect } from '../../shared/shot-aspect';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -33,7 +35,7 @@ export function ProjectAspectControl({ projectAspect, locked, changeAspect }: {
 }
 
 export function ReviewPreview({ note, reviewing, revision, sampleTime, current, port, projectAspect, framing }: {
-  note: Pick<ReturnType<typeof useShotNote>, 'layer'>;
+  note: Pick<ReturnType<typeof useShotNote>, 'layer' | 'plane'>;
   reviewing: boolean;
   revision: number;
   sampleTime: number;
@@ -43,18 +45,34 @@ export function ReviewPreview({ note, reviewing, revision, sampleTime, current, 
   framing?: ReactNode;
 }) {
   const { t } = useLanguage();
+  const { plane } = note;
   const main = useRef<HTMLCanvasElement>(null);
   const aspect = aspectRatio(projectAspect);
   useLayoutEffect(() => {
     if (framing) return;
     const canvas = main.current;
-    port.preview(canvas && !current.noFrame ? [{ canvas, view: current.view, aspect, binding: current.binding, cameraId: current.id, cover: true }] : []);
+    port.preview(canvas && !current.noFrame ? [{ canvas, canvasPan: plane?.canvasPan, view: current.view, aspect, binding: current.binding, cameraId: current.id, cover: true }] : []);
     return () => port.preview([]);
-  }, [port, current, framing, aspect, revision, sampleTime]);
+  }, [port, current, framing, aspect, revision, sampleTime, plane?.canvasPan]);
   return framing ?? <div className="primary-preview preview-tile">
       <canvas ref={main} data-note-time={Math.round(sampleTime)} data-note-revision={revision} data-camera={current.id}
         aria-label={t('note.film')} hidden={current.noFrame}/>
       {current.noFrame && <div className="preview-no-frame">{t('timeline.noFrame')}</div>}
       {reviewing && note.layer}
+      {reviewing && plane?.showControls && (plane.exploring ?
+        <div className="exploration-top" data-split>
+          <div className="exploration-back">
+            <Button type="button" variant="ghost" size="sm" className="exploration-reset" onClick={plane.leave}>
+              <ArrowLeft size={16}/>{t('preview.leaveExploration')}
+            </Button>
+            <ViewportTooltip label={t('preview.backToFilm')} side="bottom">
+              <Button type="button" variant="ghost" size="sm" className="exploration-reset" aria-label={t('preview.backToFilm')}
+                disabled={!plane.canvasPan} onClick={plane.reset}><RotateCcw size={16}/></Button>
+            </ViewportTooltip>
+          </div>
+        </div> :
+        <Button type="button" variant="ghost" size="sm" className="exploration-entry" onClick={plane.enter}>
+          <span className="free-view-icon" aria-hidden="true"><i/><i/><i/></span>{t('preview.enterFreeView')}
+        </Button>)}
   </div>;
 }

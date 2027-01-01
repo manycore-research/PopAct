@@ -187,7 +187,9 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
   useLayoutEffect(() => setInspectorPreview(undefined),
     [time, selection, locked, layout, project.revision, project.selectedObjectId]);
   const playbackEnd = framingCamera ? framingDuration : exportRange?.endMs ?? duration;
-  const previewing = !detailed && !generating && cameras.length > 0;
+  // A Web page renders its own frame even without a spatial camera or shot.
+  const pageFilm = !!project.webScene && cameras.length === 0;
+  const previewing = !detailed && !generating && (pageFilm || cameras.length > 0);
   const visibleLayout = previewing ? 'shooting' : !generating && port && cameras.length ? layout : 'editor';
   useLayoutEffect(() => {
     const canvas = editor.current?.querySelector('canvas');
@@ -485,7 +487,7 @@ export function useCameraWorkspaceState(project: DisplayedProject, port: CameraP
     selectedLight, setLightDraft, previewLight, displayedLight, inspectorObjects,
     pose, tracks, inspectorPreview, setInspectorPreview, liveCameras, previewCameras, playback, setPlayback, playing,
     saving, savingInspector, blockingSave, setPendingInspectorEdit, setSaving, savingRef, failed, setFailed, videoJob, exporting, busy,
-    locked, inspectionLocked, playbackEnd, visibleLayout, previewing, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
+    locked, inspectionLocked, playbackEnd, visibleLayout, pageFilm, previewing, sceneStationSelection, timelineSelection, selectTimelineClips, clearKeySelection, lightKeySelection, selectLightKey, selectTrajectory,
     framingCamera, framingRanges, framingDuration, setFramingCameraId,
     seek, seekPlayhead, seekObjectTime, selectCameraShots, previewSelection, setPreviewSelection, togglePlayback, beginExport, changeExportRange, cancelSelection,
     confirmExport, positioned, selectCamera, project, port,

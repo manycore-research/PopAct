@@ -48,11 +48,11 @@ export function webNoteSurface(scene: WebScene, project: () => DisplayedProject,
         page.width * scale, page.height * scale);
       return { source: canvas };
     },
-    async pick(note, point) {
+    async pick(note, point, passive = false) {
       const shot = locate(note);
       if (!shot) return;
       const { left, top, width, height } = shot.picture;
-      const id = await shot.pick(left + point.x * width, top + point.y * height, false);
+      const id = await shot.pick(left + point.x * width, top + point.y * height, passive);
       if (id && locate(note)?.frame === shot.frame && project().webScene?.objects.some(o => o.objectId === id && o.visible))
         return { kind: 'object', id };
     }
